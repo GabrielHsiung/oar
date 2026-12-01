@@ -1,0 +1,601 @@
+/**
+ * ⚠️ 假資料（Phase 1 UI Prototype 專用）
+ * 這裡產生的房間、成員、紀錄全部是示範用，日期以「今天」為基準往回推，
+ * 所以每次打開都像一段進行中的旅程。Phase 2 接上 Supabase 後，這個檔案只用於 Storybook/測試。
+ */
+import { addDays, todayKey } from "../dates";
+import type {
+  ActivityLog,
+  ChecklistItem,
+  JournalEntry,
+  PersonalGoal,
+  Profile,
+  PrototypeState,
+  Reaction,
+  Room,
+  RoomMember,
+  Task,
+  TaskRecord,
+  TaskSession,
+} from "../types";
+
+export const SEED_VERSION = 3;
+
+/** 可重現的亂數，讓每次產生的假資料一樣 */
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0xffffffff;
+  };
+}
+
+/** 某天某時刻的 ISO 時間 */
+function at(date: string, hour: number, minute = 0): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d, hour, minute).toISOString();
+}
+
+export function createSeed(now: Date = new Date()): PrototypeState {
+  const today = todayKey(now);
+  const rand = rng(20261201);
+  let seq = 0;
+  const id = (p: string) => `${p}-${++seq}`;
+
+  const ME = "u-me";
+  const profiles: Profile[] = [
+    { id: ME, displayName: "以約", avatarTone: "sea" },
+    { id: "u-ming", displayName: "小明", avatarTone: "leaf" },
+    { id: "u-hua", displayName: "小華", avatarTone: "sun" },
+    { id: "u-mei", displayName: "小美", avatarTone: "coral" },
+    { id: "u-zhe", displayName: "阿哲", avatarTone: "sand" },
+  ];
+
+  const rooms: Room[] = [];
+  const members: RoomMember[] = [];
+  const tasks: Task[] = [];
+  const personalGoals: PersonalGoal[] = [];
+  const records: TaskRecord[] = [];
+  const sessions: TaskSession[] = [];
+  const checklistItems: ChecklistItem[] = [];
+  const journalEntries: JournalEntry[] = [];
+  const reactions: Reaction[] = [];
+  const activities: ActivityLog[] = [];
+
+  const addMembers = (roomId: string, userIds: string[], start: string) => {
+    userIds.forEach((userId, i) =>
+      members.push({
+        id: id("m"),
+        roomId,
+        userId,
+        role: i === 0 ? "admin" : "member",
+        joinedAt: at(addDays(start, i === 0 ? -2 : -1), 20 + i),
+        restDates: [],
+      }),
+    );
+  };
+
+  /**
+   * 為每位成員產生從 start 到昨天的紀錄。diligence = 每天有紀錄的機率。
+   * todayDone：今天已完成的人；其餘今天沒有紀錄。
+   */
+  const fillDaily = (opts: {
+    roomId: string;
+    task: Task;
+    people: { userId: string; target: number; diligence: number }[];
+    start: string;
+    end: string;
+    todayDone: string[];
+    todayPartial?: Record<string, number>;
+    hour: number;
+  }) => {
+    const { roomId, task, people, start, end, todayDone, todayPartial = {}, hour } = opts;
+    for (let d = start; d <= end && d <= today; d = addDays(d, 1)) {
+      for (const p of people) {
+        const isToday = d === today;
+        if (isToday && !todayDone.includes(p.userId) && !(p.userId in todayPartial)) continue;
+        if (!isToday && rand() > p.diligence) continue;
+        let value = isToday && p.userId in todayPartial
+          ? todayPartial[p.userId]
+          : Math.round(p.target * (0.85 + rand() * 0.5));
+        if (task.trackingType === "quantity") value = Math.max(1, Math.round(value));
+        // 時間型：一天拆成 1–2 段，展示「分段累積」
+        const parts = task.trackingType === "time" && value > 25 && rand() > 0.5 ? 2 : 1;
+        for (let k = 0; k < parts; k++) {
+          const v = parts === 2 ? (k === 0 ? Math.round(value * 0.6) : value - Math.round(value * 0.6)) : value;
+          const manual = task.trackingType === "time" && rand() > 0.85;
+          records.push({
+            id: id("r"),
+            roomId,
+            taskId: task.id,
+            userId: p.userId,
+            value: v,
+            recordDate: d,
+            note: "",
+            recordSource: task.trackingType === "time" ? (manual ? "manual" : "timer") : "input",
+            createdAt: at(d, hour + k * 6 + Math.floor(rand() * 2), Math.floor(rand() * 59)),
+          });
+        }
+      }
+    }
+  };
+
+  /* ───────────── 房間 1：30 天讀經同行（時間型，進行中） ───────────── */
+  {
+    const start = addDays(today, -19);
+    const end = addDays(start, 29);
+    const roomId = "room-bible";
+    rooms.push({
+      id: roomId,
+      name: "30 天讀經同行",
+      description: "每天一起讀一點馬太福音，彼此提醒、彼此代禱。",
+      cover: "book",
+      mission: "30 天一起讀完馬太福音，五個人合計累積 50 小時讀經。",
+      motivation: "希望透過一起讀經，更認識耶穌，也建立穩定親近神的習慣。一個人常常讀兩天就停，所以想找夥伴一起。",
+      hopedChange: "每天早上不再先滑手機，而是先安靜讀經；遇到難處時，想得起讀過的經文。",
+      expectedOutcome: "完成馬太福音 28 章\n每人留下自己的閱讀心得\n建立旅程結束後也能持續的讀經習慣",
+      startDate: start,
+      endDate: end,
+      goalType: "time",
+      goalUnit: "分鐘",
+      goalTarget: 3000,
+      inviteCode: "SAIL28",
+      visibility: "private",
+      memberLimit: 8,
+      status: "active",
+      createdBy: ME,
+      createdAt: at(addDays(start, -3), 21),
+    });
+    addMembers(roomId, [ME, "u-ming", "u-hua", "u-mei", "u-zhe"], start);
+    members.find((m) => m.roomId === roomId && m.userId === "u-zhe")!.restDates.push(today);
+
+    const tRead: Task = {
+      id: "task-bible-read",
+      roomId,
+      title: "每日讀經",
+      description: "找一段安靜的時間讀經，可以分段累積。",
+      trackingType: "time",
+      targetValue: 20,
+      targetPeriod: "daily",
+      unit: "分鐘",
+      countsTowardRoom: true,
+      createdBy: ME,
+      createdAt: at(addDays(start, -3), 21),
+    };
+    const tChapters: Task = {
+      id: "task-bible-chapters",
+      roomId,
+      title: "讀完的章數",
+      description: "今天讀完幾章，就記幾章。",
+      trackingType: "quantity",
+      targetValue: 1,
+      targetPeriod: "daily",
+      unit: "章",
+      countsTowardRoom: false,
+      createdBy: ME,
+      createdAt: at(addDays(start, -3), 21),
+    };
+    const tNote: Task = {
+      id: "task-bible-note",
+      roomId,
+      title: "今天的領受",
+      description: "想到什麼就簡單記一句，不寫也沒關係。",
+      trackingType: "free",
+      targetValue: 0,
+      targetPeriod: "daily",
+      unit: "",
+      countsTowardRoom: false,
+      createdBy: ME,
+      createdAt: at(addDays(start, -3), 21),
+    };
+    tasks.push(tRead, tChapters, tNote);
+
+    const goals: Record<string, number> = { [ME]: 20, "u-ming": 30, "u-hua": 20, "u-mei": 15, "u-zhe": 20 };
+    for (const [userId, targetValue] of Object.entries(goals)) {
+      personalGoals.push({ id: id("pg"), roomId, taskId: tRead.id, userId, targetValue, active: true });
+    }
+
+    fillDaily({
+      roomId,
+      task: tRead,
+      start,
+      end,
+      hour: 6,
+      todayDone: ["u-hua"],
+      todayPartial: { [ME]: 8 },
+      people: [
+        { userId: ME, target: 20, diligence: 0.88 },
+        { userId: "u-ming", target: 30, diligence: 0.92 },
+        { userId: "u-hua", target: 20, diligence: 0.95 },
+        { userId: "u-mei", target: 15, diligence: 0.7 },
+        { userId: "u-zhe", target: 20, diligence: 0.8 },
+      ],
+    });
+    fillDaily({
+      roomId,
+      task: tChapters,
+      start,
+      end,
+      hour: 7,
+      todayDone: ["u-hua"],
+      people: [
+        { userId: ME, target: 1, diligence: 0.85 },
+        { userId: "u-ming", target: 1.3, diligence: 0.9 },
+        { userId: "u-hua", target: 1, diligence: 0.92 },
+        { userId: "u-mei", target: 1, diligence: 0.65 },
+        { userId: "u-zhe", target: 1, diligence: 0.75 },
+      ],
+    });
+
+    // 小明正在讀經，已經 25 分鐘
+    sessions.push({
+      id: "session-ming",
+      roomId,
+      taskId: tRead.id,
+      userId: "u-ming",
+      startTime: new Date(now.getTime() - 25 * 60_000).toISOString(),
+      resumedAt: new Date(now.getTime() - 25 * 60_000).toISOString(),
+      accumulatedSeconds: 0,
+      status: "running",
+    });
+
+    const j = (userId: string, daysAgo: number, content: string, visibility: "private" | "room", hour = 21) => {
+      const d = addDays(today, -daysAgo);
+      journalEntries.push({
+        id: id("j"),
+        roomId,
+        userId,
+        entryDate: d,
+        content,
+        visibility,
+        createdAt: at(d, hour),
+        updatedAt: at(d, hour),
+      });
+    };
+    j("u-hua", 0, "今天讀到馬太福音 20 章，葡萄園的工人。先來後到都得一樣的工錢，突然覺得很安慰：不是看我做了多少，而是主人的慷慨。", "room", 7);
+    j("u-ming", 1, "登山寶訓讀了三遍。『不要為明天憂慮』這句一直停在心裡，這週工作很亂，但今天比較平靜。", "room");
+    j(ME, 1, "早上差點又先滑手機，還好有人在群組裡說他在讀了，就也打開了。", "private");
+    j("u-mei", 2, "落後幾天，今天補讀了兩章。謝謝大家沒有催我，看到船還在往前就覺得可以再跟上。", "room");
+    j(ME, 3, "讀到彼得走在水面上又沉下去，好像就是我自己：一開始很有信心，看到風浪就怕了。", "room");
+    j("u-zhe", 4, "今天很累只讀了 10 分鐘，但有讀就好。", "room");
+    j(ME, 6, "第一週結束。比想像中容易持續，關鍵是早上起床先做。", "private");
+    j("u-hua", 8, "跟大家說：第 5 到第 7 章建議一次讀完，前後連起來很有感覺。", "room");
+
+    const act = (userId: string, minutesAgo: number, activityType: ActivityLog["activityType"], metadata: ActivityLog["metadata"]) =>
+      activities.push({
+        id: id("a"),
+        roomId,
+        userId,
+        activityType,
+        metadata,
+        createdAt: new Date(now.getTime() - minutesAgo * 60_000).toISOString(),
+      });
+    act("u-ming", 25, "task_started", { taskTitle: "每日讀經" });
+    act("u-hua", 90, "journal_shared", { preview: "今天讀到馬太福音 20 章，葡萄園的工人。" });
+    act("u-hua", 120, "task_completed", { taskTitle: "每日讀經", value: 22, unit: "分鐘" });
+    act(ME, 180, "record_added", { taskTitle: "每日讀經", value: 8, unit: "分鐘" });
+    act("u-zhe", 300, "rest_day", {});
+    act("u-ming", 60 * 22, "task_completed", { taskTitle: "每日讀經", value: 34, unit: "分鐘" });
+    act("u-mei", 60 * 46, "journal_shared", { preview: "落後幾天，今天補讀了兩章。" });
+    act(ME, 60 * 24 * 9, "milestone", { percent: 25 });
+    act(ME, 60 * 24 * 3, "milestone", { percent: 50 });
+
+    reactions.push(
+      { id: id("re"), roomId, senderId: "u-ming", targetUserId: "u-hua", relatedActivityId: activities[2].id, reactionType: "great", createdAt: new Date(now.getTime() - 100 * 60_000).toISOString() },
+      { id: id("re"), roomId, senderId: "u-mei", targetUserId: "u-hua", relatedActivityId: activities[2].id, reactionType: "heart", createdAt: new Date(now.getTime() - 95 * 60_000).toISOString() },
+      { id: id("re"), roomId, senderId: "u-hua", targetUserId: ME, relatedActivityId: activities[3].id, reactionType: "keep_going", createdAt: new Date(now.getTime() - 150 * 60_000).toISOString() },
+    );
+  }
+
+  /* ───────────── 房間 2：研究所備考 90 天（時間型＋數量型） ───────────── */
+  {
+    const start = addDays(today, -40);
+    const end = addDays(start, 89);
+    const roomId = "room-exam";
+    rooms.push({
+      id: roomId,
+      name: "研究所備考 90 天",
+      description: "三個人一起準備研究所考試，互相盯進度。",
+      cover: "pen",
+      mission: "90 天三個人合計累積 600 小時讀書，每人刷完兩輪考古題。",
+      motivation: "一個人在家讀書很容易分心，想讓彼此知道「現在有人也在讀」。",
+      hopedChange: "可以穩定專注三小時以上，考試那天心裡是踏實的。",
+      expectedOutcome: "三人都完成兩輪考古題\n留下每週的讀書紀錄與錯題心得",
+      startDate: start,
+      endDate: end,
+      goalType: "time",
+      goalUnit: "分鐘",
+      goalTarget: 36000,
+      inviteCode: "EXAM90",
+      visibility: "private",
+      memberLimit: 6,
+      status: "active",
+      createdBy: "u-hua",
+      createdAt: at(addDays(start, -2), 22),
+    });
+    addMembers(roomId, ["u-hua", ME, "u-zhe"], start);
+    const tStudy: Task = {
+      id: "task-exam-study",
+      roomId,
+      title: "每日讀書",
+      description: "早上、下午、晚上分段累積都可以。",
+      trackingType: "time",
+      targetValue: 180,
+      targetPeriod: "daily",
+      unit: "分鐘",
+      countsTowardRoom: true,
+      createdBy: "u-hua",
+      createdAt: at(addDays(start, -2), 22),
+    };
+    const tQuiz: Task = {
+      id: "task-exam-quiz",
+      roomId,
+      title: "考古題",
+      description: "每天至少 30 題。",
+      trackingType: "quantity",
+      targetValue: 30,
+      targetPeriod: "daily",
+      unit: "題",
+      countsTowardRoom: false,
+      createdBy: "u-hua",
+      createdAt: at(addDays(start, -2), 22),
+    };
+    tasks.push(tStudy, tQuiz);
+    personalGoals.push(
+      { id: id("pg"), roomId, taskId: tStudy.id, userId: ME, targetValue: 180, active: true },
+      { id: id("pg"), roomId, taskId: tStudy.id, userId: "u-hua", targetValue: 240, active: true },
+      { id: id("pg"), roomId, taskId: tStudy.id, userId: "u-zhe", targetValue: 150, active: true },
+    );
+    fillDaily({
+      roomId,
+      task: tStudy,
+      start,
+      end,
+      hour: 9,
+      todayDone: [],
+      todayPartial: { [ME]: 95, "u-hua": 140 },
+      people: [
+        { userId: ME, target: 170, diligence: 0.82 },
+        { userId: "u-hua", target: 230, diligence: 0.93 },
+        { userId: "u-zhe", target: 140, diligence: 0.75 },
+      ],
+    });
+    fillDaily({
+      roomId,
+      task: tQuiz,
+      start,
+      end,
+      hour: 20,
+      todayDone: [],
+      todayPartial: { [ME]: 12 },
+      people: [
+        { userId: ME, target: 30, diligence: 0.8 },
+        { userId: "u-hua", target: 35, diligence: 0.9 },
+        { userId: "u-zhe", target: 25, diligence: 0.7 },
+      ],
+    });
+    activities.push(
+      { id: id("a"), roomId, userId: "u-hua", activityType: "record_added", metadata: { taskTitle: "每日讀書", value: 140, unit: "分鐘" }, createdAt: new Date(now.getTime() - 50 * 60_000).toISOString() },
+      { id: id("a"), roomId, userId: ME, activityType: "record_added", metadata: { taskTitle: "考古題", value: 12, unit: "題" }, createdAt: new Date(now.getTime() - 130 * 60_000).toISOString() },
+      { id: id("a"), roomId, userId: "u-hua", activityType: "milestone", metadata: { percent: 25 }, createdAt: new Date(now.getTime() - 9 * 86_400_000).toISOString() },
+    );
+    journalEntries.push({
+      id: id("j"),
+      roomId,
+      userId: "u-hua",
+      entryDate: addDays(today, -1),
+      content: "線性代數第三章的錯題整理完了，特徵值那幾題真的要多練。",
+      visibility: "room",
+      createdAt: at(addDays(today, -1), 22),
+      updatedAt: at(addDays(today, -1), 22),
+    });
+  }
+
+  /* ───────────── 房間 3：30 天完成個人網站（Checklist 里程碑） ───────────── */
+  {
+    const start = addDays(today, -10);
+    const end = addDays(start, 29);
+    const roomId = "room-web";
+    rooms.push({
+      id: roomId,
+      name: "30 天完成個人網站",
+      description: "兩個人各自做自己的作品集網站，一起趕進度。",
+      cover: "code",
+      mission: "30 天內各自把個人作品集網站上線。",
+      motivation: "一直說要做網站，拖了一整年。這次約好一起，月底一定上線。",
+      hopedChange: "敢把自己的作品公開給別人看。",
+      expectedOutcome: "兩個可以公開分享的網站網址\n記錄每個里程碑卡住的地方",
+      startDate: start,
+      endDate: end,
+      goalType: "checklist",
+      goalUnit: "個里程碑",
+      goalTarget: 6,
+      inviteCode: "WEB30X",
+      visibility: "private",
+      memberLimit: 4,
+      status: "active",
+      createdBy: "u-zhe",
+      createdAt: at(addDays(start, -1), 23),
+    });
+    addMembers(roomId, ["u-zhe", ME], start);
+    const tMilestone: Task = {
+      id: "task-web-milestones",
+      roomId,
+      title: "共同里程碑",
+      description: "兩人一起推進的大目標。",
+      trackingType: "checklist",
+      targetValue: 6,
+      targetPeriod: "total",
+      unit: "項",
+      countsTowardRoom: true,
+      createdBy: "u-zhe",
+      createdAt: at(addDays(start, -1), 23),
+    };
+    const tTodo: Task = {
+      id: "task-web-todo",
+      roomId,
+      title: "我的待辦",
+      description: "自己這週要做的小事。",
+      trackingType: "checklist",
+      targetValue: 0,
+      targetPeriod: "weekly",
+      unit: "項",
+      countsTowardRoom: false,
+      createdBy: "u-zhe",
+      createdAt: at(addDays(start, -1), 23),
+    };
+    const tWork: Task = {
+      id: "task-web-work",
+      roomId,
+      title: "動手做",
+      description: "寫程式或設計的時間。",
+      trackingType: "time",
+      targetValue: 60,
+      targetPeriod: "daily",
+      unit: "分鐘",
+      countsTowardRoom: false,
+      createdBy: "u-zhe",
+      createdAt: at(addDays(start, -1), 23),
+    };
+    tasks.push(tMilestone, tTodo, tWork);
+    const milestones = ["確認網站架構與頁面", "完成設計稿", "完成首頁", "完成作品頁", "部署上線", "分享給朋友"];
+    milestones.forEach((title, i) =>
+      checklistItems.push({
+        id: id("c"),
+        taskId: tMilestone.id,
+        userId: null,
+        title,
+        isCompleted: i < 3,
+        completedAt: i < 3 ? at(addDays(start, 2 + i * 3), 22) : null,
+        completedBy: i < 3 ? (i % 2 ? ME : "u-zhe") : null,
+        sortOrder: i,
+      }),
+    );
+    ["挑選字體", "寫自我介紹", "整理三個作品截圖", "買網域"].forEach((title, i) =>
+      checklistItems.push({
+        id: id("c"),
+        taskId: tTodo.id,
+        userId: ME,
+        title,
+        isCompleted: i < 2,
+        completedAt: i < 2 ? at(addDays(today, -1 - i), 21) : null,
+        completedBy: i < 2 ? ME : null,
+        sortOrder: i,
+      }),
+    );
+    fillDaily({
+      roomId,
+      task: tWork,
+      start,
+      end,
+      hour: 20,
+      todayDone: [],
+      people: [
+        { userId: ME, target: 60, diligence: 0.7 },
+        { userId: "u-zhe", target: 80, diligence: 0.85 },
+      ],
+    });
+    activities.push(
+      { id: id("a"), roomId, userId: "u-zhe", activityType: "task_completed", metadata: { taskTitle: "完成首頁" }, createdAt: new Date(now.getTime() - 26 * 3_600_000).toISOString() },
+      { id: id("a"), roomId, userId: "u-zhe", activityType: "milestone", metadata: { percent: 50 }, createdAt: new Date(now.getTime() - 26 * 3_600_000).toISOString() },
+    );
+  }
+
+  /* ───────────── 房間 4：21 天運動同行（已結束，示範成果頁） ───────────── */
+  {
+    const end = addDays(today, -6);
+    const start = addDays(end, -20);
+    const roomId = "room-run";
+    rooms.push({
+      id: roomId,
+      name: "21 天運動同行",
+      description: "下班後一起動起來，跑步、重訓、散步都算。",
+      cover: "run",
+      mission: "21 天三個人合計運動 2,200 分鐘。",
+      motivation: "久坐太久，身體一直在提醒我們。想用三週把運動變成生活的一部分。",
+      hopedChange: "不用靠意志力也會想出門動一動。",
+      expectedOutcome: "每人至少運動 15 天\n留下每週的身體感受紀錄",
+      startDate: start,
+      endDate: end,
+      goalType: "time",
+      goalUnit: "分鐘",
+      goalTarget: 2200,
+      inviteCode: "RUN21G",
+      visibility: "private",
+      memberLimit: 6,
+      status: "ended",
+      createdBy: "u-mei",
+      createdAt: at(addDays(start, -2), 21),
+    });
+    addMembers(roomId, ["u-mei", ME, "u-ming"], start);
+    const tMove: Task = {
+      id: "task-run-move",
+      roomId,
+      title: "運動時間",
+      description: "任何讓心跳變快的運動都算。",
+      trackingType: "time",
+      targetValue: 30,
+      targetPeriod: "daily",
+      unit: "分鐘",
+      countsTowardRoom: true,
+      createdBy: "u-mei",
+      createdAt: at(addDays(start, -2), 21),
+    };
+    tasks.push(tMove);
+    fillDaily({
+      roomId,
+      task: tMove,
+      start,
+      end,
+      hour: 19,
+      todayDone: [],
+      people: [
+        { userId: "u-mei", target: 35, diligence: 0.9 },
+        { userId: ME, target: 30, diligence: 0.85 },
+        { userId: "u-ming", target: 40, diligence: 0.8 },
+      ],
+    });
+    const notes: [string, number, string][] = [
+      ["u-mei", 20, "第一天跑了 2 公里就喘到不行，但很開心有人一起。"],
+      [ME, 14, "這週第一次覺得「想去運動」而不是「該去運動」。"],
+      ["u-ming", 9, "下雨改在家做重訓，記錄一下也算數。"],
+      [ME, 2, "最後一天，比三週前多跑了一公里。謝謝兩位。"],
+      ["u-mei", 0, "21 天完成！下一段旅程想挑戰 10K。"],
+    ];
+    for (const [userId, dayIdx, content] of notes) {
+      const d = addDays(start, dayIdx);
+      journalEntries.push({ id: id("j"), roomId, userId, entryDate: d, content, visibility: "room", createdAt: at(d, 22), updatedAt: at(d, 22) });
+    }
+    activities.push(
+      { id: id("a"), roomId, userId: "u-mei", activityType: "journey_ended", metadata: {}, createdAt: at(end, 23) },
+      { id: id("a"), roomId, userId: "u-mei", activityType: "milestone", metadata: { percent: 100 }, createdAt: at(addDays(end, -1), 21) },
+    );
+  }
+
+  return {
+    version: SEED_VERSION,
+    currentUserId: ME,
+    profiles,
+    rooms,
+    missionRevisions: [
+      {
+        id: "rev-1",
+        roomId: "room-bible",
+        field: "mission",
+        before: "30 天一起讀完馬太福音。",
+        after: "30 天一起讀完馬太福音，五個人合計累積 50 小時讀經。",
+        editedBy: ME,
+        editedAt: at(addDays(today, -15), 22),
+      },
+    ],
+    members,
+    tasks,
+    personalGoals,
+    sessions,
+    records,
+    checklistItems,
+    journalEntries,
+    reactions,
+    activities,
+  };
+}

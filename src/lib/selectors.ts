@@ -1,0 +1,277 @@
+/**
+ * 純函式：從資料快照計算進度。頁面只呼叫這裡，不自己算。
+ * Phase 2 時，共同進度改由資料庫 view / RPC 計算（PRD §15：不完全信任前端數字），
+ * 但計算規則必須與這裡一致。
+ */
+import { eachDay, todayKey } from "./dates";
+import type {
+  ActivityLog,
+  ChecklistItem,
+  DateKey,
+  ID,
+  JournalEntry,
+  MemberDayStatus,
+  Profile,
+  PrototypeState,
+  Room,
+  RoomMember,
+  Task,
+  TaskRecord,
+  TaskSession,
+} from "./types";
+
+/* ───────── 基本查詢 ───────── */
+
+export const getRoom = (s: PrototypeState, roomId: ID): Room | undefined => s.rooms.find((r) => r.id === roomId);
+
+export const getProfile = (s: PrototypeState, userId: ID): Profile | undefined =>
+  s.profiles.find((p) => p.id === userId);
+
+export const getRoomTasks = (s: PrototypeState, roomId: ID): Task[] => s.tasks.filter((t) => t.roomId === roomId);
+
+export const getTask = (s: PrototypeState, taskId: ID): Task | undefined => s.tasks.find((t) => t.id === taskId);
+
+export interface MemberWithProfile extends RoomMember {
+  profile: Profile;
+}
+
+export function getRoomMembers(s: PrototypeState, roomId: ID): MemberWithProfile[] {
+  return s.members
+    .filter((m) => m.roomId === roomId)
+    .map((m) => ({ ...m, profile: getProfile(s, m.userId)! }))
+    .filter((m) => m.profile);
+}
+
+export function isMember(s: PrototypeState, roomId: ID, userId: ID = s.currentUserId): boolean {
+  return s.members.some((m) => m.roomId === roomId && m.userId === userId);
+}
+
+export function isAdmin(s: PrototypeState, roomId: ID, userId: ID = s.currentUserId): boolean {
+  return s.members.some((m) => m.roomId === roomId && m.userId === userId && m.role === "admin");
+}
+
+/** 我加入的房間：進行中在前 */
+export function getMyRooms(s: PrototypeState): Room[] {
+  const ids = new Set(s.members.filter((m) => m.userId === s.currentUserId).map((m) => m.roomId));
+  return s.rooms
+    .filter((r) => ids.has(r.id))
+    .sort((a, b) => (a.status === b.status ? b.startDate.localeCompare(a.startDate) : a.status === "active" ? -1 : 1));
+}
+
+/* ───────── 目標與紀錄 ───────── */
+
+/** 個人在某任務的目標值（有 PersonalGoal 用個人的，沒有用任務預設） */
+export function personalTarget(s: PrototypeState, task: Task, userId: ID): number {
+  const g = s.personalGoals.find((p) => p.taskId === task.id && p.userId === userId && p.active);
+  return g ? g.targetValue : task.targetValue;
+}
+
+export function recordsFor(s: PrototypeState, filter: { roomId?: ID; taskId?: ID; userId?: ID; date?: DateKey }): TaskRecord[] {
+  return s.records.filter(
+    (r) =>
+      (!filter.roomId || r.roomId === filter.roomId) &&
+      (!filter.taskId || r.taskId === filter.taskId) &&
+      (!filter.userId || r.userId === filter.userId) &&
+      (!filter.date || r.recordDate === filter.date),
+  );
+}
+
+const sum = (rs: TaskRecord[]) => rs.reduce((acc, r) => acc + r.value, 0);
+
+/** 進行中計時的已經過秒數（以時間戳記計算） */
+export function sessionElapsedSeconds(session: TaskSession, now: Date = new Date()): number {
+  const running = session.status === "running" && session.resumedAt
+    ? (now.getTime() - new Date(session.resumedAt).getTime()) / 1000
+    : 0;
+  return session.accumulatedSeconds + Math.max(0, running);
+}
+
+export function getActiveSession(s: PrototypeState, userId: ID = s.currentUserId): TaskSession | undefined {
+  return s.sessions.find((x) => x.userId === userId);
+}
+
+export function getRoomSessions(s: PrototypeState, roomId: ID): TaskSession[] {
+  return s.sessions.filter((x) => x.roomId === roomId);
+}
+
+/* ───────── 任務今日狀態 ───────── */
+
+export interface TaskDayProgress {
+  task: Task;
+  /** 今日已完成量（time 型為分鐘，不含進行中的計時） */
+  value: number;
+  /** 今日目標；free 型為 0 */
+  target: number;
+  /** 0..∞；checklist 型為完成項目比例 */
+  ratio: number;
+  done: boolean;
+  /** checklist 型才有 */
+  checklist?: { total: number; completed: number; items: ChecklistItem[] };
+  records: TaskRecord[];
+}
+
+export function checklistFor(s: PrototypeState, task: Task, userId: ID): ChecklistItem[] {
+  return s.checklistItems
+    .filter((c) => c.taskId === task.id && (c.userId === null || c.userId === userId))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+export function taskDayProgress(s: PrototypeState, task: Task, userId: ID, date: DateKey = todayKey()): TaskDayProgress {
+  if (task.trackingType === "checklist") {
+    const items = checklistFor(s, task, userId);
+    const completed = items.filter((i) => i.isCompleted).length;
+    const ratio = items.length ? completed / items.length : 0;
+    return {
+      task,
+      value: completed,
+      target: items.length,
+      ratio,
+      done: items.length > 0 && completed === items.length,
+      checklist: { total: items.length, completed, items },
+      records: [],
+    };
+  }
+  const records = recordsFor(s, { taskId: task.id, userId, date });
+  const value = sum(records);
+  const target = task.trackingType === "free" ? 0 : personalTarget(s, task, userId);
+  const ratio = target > 0 ? value / target : 0;
+  return { task, value, target, ratio, done: target > 0 ? value >= target : records.length > 0, records };
+}
+
+/* ───────── 共同船隻進度（PRD §8.2） ───────── */
+
+export interface RoomProgress {
+  /** 已完成量 */
+  completed: number;
+  target: number;
+  /** 0..∞（允許超額） */
+  ratio: number;
+  /** 船的位置：0..1 */
+  boatPosition: number;
+  remaining: number;
+  unit: string;
+  /** checklist 型且全部完成 */
+  finished: boolean;
+}
+
+export function roomProgress(s: PrototypeState, roomId: ID): RoomProgress {
+  const room = getRoom(s, roomId);
+  if (!room) return { completed: 0, target: 0, ratio: 0, boatPosition: 0, remaining: 0, unit: "", finished: false };
+  const counted = getRoomTasks(s, roomId).filter((t) => t.countsTowardRoom);
+  let completed = 0;
+  let target = room.goalTarget;
+  if (room.goalType === "checklist") {
+    const ids = new Set(counted.map((t) => t.id));
+    const items = s.checklistItems.filter((c) => ids.has(c.taskId) && c.userId === null);
+    completed = items.filter((c) => c.isCompleted).length;
+    target = items.length || room.goalTarget;
+  } else {
+    const ids = new Set(counted.map((t) => t.id));
+    completed = sum(s.records.filter((r) => r.roomId === roomId && ids.has(r.taskId)));
+  }
+  const ratio = target > 0 ? completed / target : 0;
+  return {
+    completed,
+    target,
+    ratio,
+    boatPosition: Math.min(1, ratio),
+    remaining: Math.max(0, target - completed),
+    unit: room.goalUnit,
+    finished: room.goalType === "checklist" ? completed >= target && target > 0 : ratio >= 1,
+  };
+}
+
+/* ───────── 成員狀態（PRD §9.1） ───────── */
+
+export interface MemberToday {
+  member: MemberWithProfile;
+  status: MemberDayStatus;
+  /** 主要任務（第一個計入共同進度的任務）的今日進度 */
+  main?: TaskDayProgress;
+  session?: TaskSession;
+  /** 個人累積貢獻（計入共同進度的部分） */
+  contributed: number;
+}
+
+export function mainTask(s: PrototypeState, roomId: ID): Task | undefined {
+  const tasks = getRoomTasks(s, roomId);
+  return tasks.find((t) => t.countsTowardRoom) ?? tasks[0];
+}
+
+export function memberContribution(s: PrototypeState, roomId: ID, userId: ID): number {
+  const room = getRoom(s, roomId);
+  const counted = getRoomTasks(s, roomId).filter((t) => t.countsTowardRoom);
+  if (room?.goalType === "checklist") {
+    const ids = new Set(counted.map((t) => t.id));
+    return s.checklistItems.filter((c) => ids.has(c.taskId) && c.userId === null && c.completedBy === userId).length;
+  }
+  const ids = new Set(counted.map((t) => t.id));
+  return sum(s.records.filter((r) => r.roomId === roomId && r.userId === userId && ids.has(r.taskId)));
+}
+
+export function membersToday(s: PrototypeState, roomId: ID, date: DateKey = todayKey()): MemberToday[] {
+  const task = mainTask(s, roomId);
+  return getRoomMembers(s, roomId).map((member) => {
+    const session = s.sessions.find((x) => x.roomId === roomId && x.userId === member.userId);
+    const main = task ? taskDayProgress(s, task, member.userId, date) : undefined;
+    let status: MemberDayStatus = "not_started";
+    if (session?.status === "running") status = "active";
+    else if (main?.done) status = "done";
+    else if (member.restDates.includes(date)) status = "resting";
+    else if (main && (main.value > 0 || session)) status = "in_progress";
+    return { member, status, main, session, contributed: memberContribution(s, roomId, member.userId) };
+  });
+}
+
+/* ───────── 個人進度與歷史（My Progress） ───────── */
+
+export interface DayPoint {
+  date: DateKey;
+  value: number;
+  target: number;
+}
+
+/** 某任務每天的完成量，從旅程開始到今天（或結束日） */
+export function dailySeries(s: PrototypeState, task: Task, userId: ID, room: Room, today: DateKey = todayKey()): DayPoint[] {
+  const last = room.endDate < today ? room.endDate : today;
+  if (last < room.startDate) return [];
+  const target = personalTarget(s, task, userId);
+  return eachDay(room.startDate, last).map((date) => ({
+    date,
+    value: sum(recordsFor(s, { taskId: task.id, userId, date })),
+    target,
+  }));
+}
+
+/** 連續完成天數（從今天或昨天往回數） */
+export function streak(points: DayPoint[]): number {
+  let n = 0;
+  for (let i = points.length - 1; i >= 0; i--) {
+    const p = points[i];
+    const ok = p.target > 0 ? p.value >= p.target : p.value > 0;
+    if (ok) n++;
+    else if (i === points.length - 1) continue; // 今天還沒做不打斷
+    else break;
+  }
+  return n;
+}
+
+/* ───────── 日誌與動態 ───────── */
+
+/** 我看得到的日誌：自己的全部 + 別人的房間共享（PRD §10.2） */
+export function visibleJournal(s: PrototypeState, roomId: ID): JournalEntry[] {
+  return s.journalEntries
+    .filter((j) => j.roomId === roomId && (j.userId === s.currentUserId || j.visibility === "room"))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function roomActivities(s: PrototypeState, roomId: ID, limit = 20): ActivityLog[] {
+  return s.activities
+    .filter((a) => a.roomId === roomId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit);
+}
+
+export function reactionsFor(s: PrototypeState, activityId: ID) {
+  return s.reactions.filter((r) => r.relatedActivityId === activityId);
+}

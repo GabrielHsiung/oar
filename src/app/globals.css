@@ -1,26 +1,84 @@
 @import "tailwindcss";
 
+/*
+ * 同航 OAR — Design tokens
+ * 海洋藍（主色）、米白（底）、柔和綠（進度）、深灰（文字）。
+ * 只用這些 token，不要在元件裡寫任意色碼。
+ */
+@theme {
+  /* 海洋藍：主色、連結、主要按鈕 */
+  --color-sea-50: #f2f8fc;
+  --color-sea-100: #e3effa;
+  --color-sea-200: #c8e0f2;
+  --color-sea-300: #9fc8e6;
+  --color-sea-400: #73acd6;
+  --color-sea-500: #4f8fc2;
+  --color-sea-600: #3e76a5;
+  --color-sea-700: #335f85;
+
+  /* 米白：背景、次要區塊 */
+  --color-sand-50: #fbfaf6;
+  --color-sand-100: #f5f2ea;
+  --color-sand-200: #ebe5d8;
+  --color-sand-300: #ddd4c2;
+
+  /* 柔和綠：進度、完成 */
+  --color-leaf-50: #f0f8f2;
+  --color-leaf-100: #dff1e5;
+  --color-leaf-300: #a9d8b8;
+  --color-leaf-500: #63ad7f;
+  --color-leaf-600: #4f9468;
+
+  /* 深灰：文字與線條 */
+  --color-ink-900: #2b3037;
+  --color-ink-700: #4b525b;
+  --color-ink-500: #7b838d;
+  --color-ink-300: #b8bec5;
+  --color-line: #e8e4db;
+
+  /* 點綴：愛心、提醒（少量使用） */
+  --color-coral-100: #fbe7e1;
+  --color-coral-400: #e48f7a;
+  --color-sun-100: #fbf1d6;
+  --color-sun-400: #e3b54f;
+
+  --font-sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+
+  --radius-card: 1rem;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-sand-50);
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 數字用等寬，計時器才不會跳動 */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 底部導覽列給 iPhone 安全區留空間 */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
