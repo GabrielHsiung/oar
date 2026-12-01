@@ -1,0 +1,231 @@
+-- 資料庫權限與流程測試（對應 PRD §18 驗收清單）
+-- A = 房間建立者、B = 透過邀請碼加入、C = 外人
+
+\set A '''aaaaaaaa-0000-0000-0000-000000000001'''
+\set B '''bbbbbbbb-0000-0000-0000-000000000002'''
+\set C '''cccccccc-0000-0000-0000-000000000003'''
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  (:A, 'a@example.com', '{"display_name":"小明"}'),
+  (:B, 'b@example.com', '{}'),
+  (:C, 'c@example.com', '{}');
+
+do $$ begin
+  assert (select count(*) from public.profiles) = 3, '註冊後應自動建立 profile';
+  assert (select display_name from public.profiles where id = 'bbbbbbbb-0000-0000-0000-000000000002') = 'b', '沒填名字時用 email 前綴';
+end $$;
+
+-- 以某人身分執行
+create function pg_temp.login(u uuid) returns void language sql as $$
+  select set_config('request.jwt.claim.sub', u::text, false);
+$$;
+create function pg_temp.expect_error(sql text, label text) returns void language plpgsql as $$
+begin
+  execute sql;
+  raise exception '應該失敗卻成功：%', label;
+exception when others then
+  if sqlerrm like '應該失敗卻成功%' then raise; end if;
+end;
+$$;
+create table pg_temp.ctx (k text primary key, v text);
+grant all on pg_temp.ctx to authenticated;
+grant execute on all functions in schema pg_temp to authenticated;
+
+-- ── 1. A 建立房間（使用者 A 可以註冊並建立房間、設定初衷及目標）
+select pg_temp.login(:A);
+set role authenticated;
+insert into pg_temp.ctx values ('room', public.create_room(jsonb_build_object(
+  'name', '30 天讀經同行', 'mission', '30 天一起讀完馬太福音', 'motivation', '更認識耶穌',
+  'startDate', current_date - 3, 'endDate', current_date + 26,
+  'goalType', 'time', 'goalUnit', '分鐘', 'goalTarget', 1000,
+  'tasks', jsonb_build_array(
+    jsonb_build_object('title', '每日讀經', 'trackingType', 'time', 'targetValue', 20, 'countsTowardRoom', true),
+    jsonb_build_object('title', '章數', 'trackingType', 'quantity', 'targetValue', 1, 'unit', '章'),
+    jsonb_build_object('title', '里程碑', 'trackingType', 'checklist', 'checklist', jsonb_build_array('第 1–7 章', '第 8–14 章'))
+  ))
+)::text);
+insert into pg_temp.ctx select 'code', invite_code from public.rooms;
+insert into pg_temp.ctx select 'task', id::text from public.tasks where title = '每日讀經';
+insert into pg_temp.ctx select 'qty', id::text from public.tasks where title = '章數';
+do $$ begin
+  assert (select count(*) from public.rooms) = 1, 'A 看得到自己的房間';
+  assert (select role from public.room_members) = 'admin', '建立者是管理員';
+  assert (select count(*) from public.checklist_items) = 2, '初始 checklist';
+  assert (select invite_code ~ '^[A-Z0-9]{6}$' from public.rooms), '邀請碼格式';
+end $$;
+reset role;
+
+-- ── 2. 外人看不到房間，也不能用直接查詢猜邀請碼
+select pg_temp.login(:B);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.rooms) = 0, '非成員看不到房間';
+  assert (select count(*) from public.tasks) = 0, '非成員看不到任務';
+end $$;
+select pg_temp.expect_error($$select public.join_room('ZZZZZZ')$$, '錯誤邀請碼');
+
+-- ── 3. B 用邀請碼加入，看到相同的房間
+select public.join_room((select v from pg_temp.ctx where k = 'code'));
+do $$ begin
+  assert (select count(*) from public.rooms) = 1, 'B 加入後看得到房間';
+  assert (select count(*) from public.room_members) = 2, 'B 看得到兩位成員';
+  assert (select count(*) from public.profiles) = 2, 'B 看得到 A 的 profile，看不到 C';
+end $$;
+-- B 不能把自己升為管理員
+select pg_temp.expect_error($$update public.room_members set role = 'admin' where user_id = auth.uid()$$, '自己升管理員');
+-- B 可以設休息日
+update public.room_members set rest_dates = array[current_date] where user_id = auth.uid();
+-- B 不能改共同使命（不是管理員）：RLS 讓更新筆數為 0
+do $$
+declare n int;
+begin
+  update public.rooms set mission = '被竄改' where true;
+  get diagnostics n = row_count;
+  assert n = 0, '一般成員不能改共同使命';
+end $$;
+reset role;
+
+-- ── 4. A 開始計時；B 看得到 A 正在進行任務；同時只能一個計時器
+select pg_temp.login(:A);
+set role authenticated;
+select public.start_timer((select v::uuid from pg_temp.ctx where k = 'task'));
+select pg_temp.expect_error($$select public.start_timer((select v::uuid from pg_temp.ctx where k = 'task'))$$, '重複開始計時');
+select pg_temp.expect_error($$insert into public.task_sessions (room_id, task_id, user_id, status, resumed_at) select room_id, id, auth.uid(), 'running', now() from public.tasks limit 1$$, '直接寫 sessions');
+reset role;
+
+select pg_temp.login(:B);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.task_sessions where status = 'running') = 1, 'B 看得到 A 正在計時';
+end $$;
+select pg_temp.expect_error($$select public.pause_timer()$$, 'B 不能暫停 A 的計時');
+reset role;
+
+-- 模擬已經過 25 分鐘（只有測試用超級使用者能改）
+update public.task_sessions set start_time = now() - interval '25 minutes', resumed_at = now() - interval '25 minutes';
+
+-- ── 5. A 暫停、繼續、結束 → 紀錄正確保存
+select pg_temp.login(:A);
+set role authenticated;
+select public.pause_timer();
+select public.resume_timer();
+reset role;
+update public.task_sessions set resumed_at = now() - interval '5 minutes';
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare m numeric;
+begin
+  m := public.finish_timer('Asia/Taipei');
+  assert m between 29.9 and 30.2, format('暫停前 25 分＋暫停後 5 分應約 30 分鐘，實際 %s', m);
+  assert (select count(*) from public.task_sessions) = 0, '結束後 session 移除';
+  assert (select record_source from public.task_records) = 'timer', '計時紀錄來源';
+end $$;
+-- 不到 1 分鐘不存
+select public.start_timer((select v::uuid from pg_temp.ctx where k = 'task'));
+do $$ begin assert public.finish_timer() = 0, '不到 1 分鐘回傳 0'; end $$;
+
+-- ── 6. A 手動新增時間（標示為手動）
+insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
+  select room_id, id, auth.uid(), 45, current_date, 'manual' from public.tasks where title = '每日讀經';
+-- 不能替別人新增紀錄
+select pg_temp.expect_error($$insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
+  select room_id, id, 'bbbbbbbb-0000-0000-0000-000000000002', 10, current_date, 'manual' from public.tasks where title = '每日讀經'$$, '替別人新增紀錄');
+-- 不能把紀錄寫到另一個房間的任務（任務與房間必須相符）
+select pg_temp.expect_error($$insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
+  values (gen_random_uuid(), (select v::uuid from pg_temp.ctx where k = 'task'), auth.uid(), 10, current_date, 'manual')$$, '房間與任務不符');
+do $$ begin
+  assert (select sum(value) from public.task_records where record_date = current_date) between 74.9 and 75.2, 'A 今日累積約 75 分鐘';
+end $$;
+-- 私人與共享日誌
+insert into public.journal_entries (room_id, user_id, entry_date, content, visibility)
+  select id, auth.uid(), current_date, 'A 的私人心得', 'private' from public.rooms;
+insert into public.journal_entries (room_id, user_id, entry_date, content, visibility)
+  select id, auth.uid(), current_date, 'A 的共享心得', 'room' from public.rooms;
+-- 修改共同使命 → 自動留下紀錄
+update public.rooms set mission = '30 天一起讀完馬太福音，合計 1000 分鐘';
+do $$ begin
+  assert (select count(*) from public.mission_revisions) = 1, '共同使命修改留下紀錄';
+  assert (select before from public.mission_revisions) = '30 天一起讀完馬太福音', '紀錄保留原本內容';
+end $$;
+-- 不能直接偽造修改紀錄
+select pg_temp.expect_error($$insert into public.mission_revisions (room_id, field, before, after, edited_by) select id, 'mission', 'x', 'y', auth.uid() from public.rooms$$, '偽造修改紀錄');
+reset role;
+
+-- ── 7. B 的紀錄形成共同進度；B 不能改 A 的紀錄；私人心得看不到
+select pg_temp.login(:B);
+set role authenticated;
+insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
+  select room_id, id, auth.uid(), 25, current_date, 'manual' from public.tasks where title = '每日讀經';
+do $$
+declare n int;
+begin
+  update public.task_records set value = 999 where user_id <> auth.uid();
+  get diagnostics n = row_count;
+  assert n = 0, 'B 不能修改 A 的紀錄';
+  delete from public.task_records where user_id <> auth.uid();
+  get diagnostics n = row_count;
+  assert n = 0, 'B 不能刪除 A 的紀錄';
+  assert (select completed from public.room_progress) between 99.9 and 100.2, format('共同進度應約 100 分鐘，實際 %s', (select completed from public.room_progress));
+  assert (select count(*) from public.journal_entries) = 1, 'B 只看得到 A 的共享心得';
+  assert (select content from public.journal_entries) = 'A 的共享心得', '私人心得不會被其他成員看見';
+  assert (select count(*) from public.mission_revisions) = 1, '成員看得到使命修改紀錄';
+end $$;
+-- 共同里程碑：成員可以勾選
+update public.checklist_items set is_completed = true, completed_at = now(), completed_by = auth.uid() where sort_order = 0;
+-- 不能冒名勾選
+select pg_temp.expect_error($$update public.checklist_items set is_completed = true, completed_by = 'aaaaaaaa-0000-0000-0000-000000000001' where sort_order = 1$$, '冒名勾選');
+-- 鼓勵：送給 A 可以，送給自己不行
+insert into public.reactions (room_id, sender_id, target_user_id, reaction_type)
+  select id, auth.uid(), 'aaaaaaaa-0000-0000-0000-000000000001', 'cheer' from public.rooms;
+select pg_temp.expect_error($$insert into public.reactions (room_id, sender_id, target_user_id, reaction_type) select id, auth.uid(), auth.uid(), 'cheer' from public.rooms$$, '替自己加油');
+-- 不能以 A 的名義寫動態
+select pg_temp.expect_error($$insert into public.activity_logs (room_id, user_id, activity_type) select id, 'aaaaaaaa-0000-0000-0000-000000000001', 'milestone' from public.rooms$$, '冒名動態');
+-- 不能結束旅程
+select pg_temp.expect_error($$select public.end_journey((select id from public.rooms))$$, '一般成員結束旅程');
+reset role;
+
+-- ── 8. 外人 C：不同房間的資料不能互相讀取
+select pg_temp.login(:C);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.rooms) = 0, 'C 看不到房間';
+  assert (select count(*) from public.task_records) = 0, 'C 看不到紀錄';
+  assert (select count(*) from public.journal_entries) = 0, 'C 看不到日誌';
+  assert (select count(*) from public.activity_logs) = 0, 'C 看不到動態';
+  assert (select count(*) from public.task_sessions) = 0, 'C 看不到計時狀態';
+  assert (select count(*) from public.room_progress) = 0, 'C 看不到進度';
+  assert (select count(*) from public.profiles) = 1, 'C 只看得到自己';
+end $$;
+select pg_temp.expect_error($$insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
+  values ((select v::uuid from pg_temp.ctx where k = 'room'), (select v::uuid from pg_temp.ctx where k = 'task'), auth.uid(), 10, current_date, 'manual')$$, '外人寫紀錄');
+select pg_temp.expect_error($$select public.start_timer((select v::uuid from pg_temp.ctx where k = 'task'))$$, '外人開始計時');
+-- C 自己的房間，A／B 也看不到
+select public.create_room(jsonb_build_object('name', 'C 的房間', 'mission', 'x', 'motivation', 'y',
+  'startDate', current_date, 'endDate', current_date + 6, 'goalType', 'count', 'goalUnit', '次', 'goalTarget', 7));
+reset role;
+select pg_temp.login(:A);
+set role authenticated;
+do $$ begin assert (select count(*) from public.rooms) = 1, 'A 看不到 C 的房間'; end $$;
+
+-- ── 9. 匿名（未登入）什麼都讀不到
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role anon;
+do $$ begin assert (select count(*) from public.rooms) = 0, '未登入看不到房間'; end $$;
+select pg_temp.expect_error($$select public.join_room('ABCDEF')$$, '未登入加入房間');
+reset role;
+
+-- ── 10. 旅程結束：只能檢視，不能再新增紀錄，也不能重新打開
+select pg_temp.login(:A);
+set role authenticated;
+select public.end_journey((select v::uuid from pg_temp.ctx where k = 'room'));
+select pg_temp.expect_error($$insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
+  select room_id, id, auth.uid(), 10, current_date, 'manual' from public.tasks where title = '每日讀經'$$, '結束後新增紀錄');
+select pg_temp.expect_error($$update public.rooms set status = 'active' where id = (select v::uuid from pg_temp.ctx where k = 'room')$$, '重新打開旅程');
+select pg_temp.expect_error($$select public.start_timer((select v::uuid from pg_temp.ctx where k = 'task'))$$, '結束後計時');
+do $$ begin
+  assert (select status from public.rooms where id = (select v::uuid from pg_temp.ctx where k = 'room')) = 'ended', '旅程已結束';
+  assert (select count(*) from public.task_records) = 3, '結束後紀錄仍保留可回顧';
+end $$;
+reset role;
