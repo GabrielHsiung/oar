@@ -229,3 +229,29 @@ do $$ begin
   assert (select count(*) from public.task_records) = 3, '結束後紀錄仍保留可回顧';
 end $$;
 reset role;
+
+-- ── 11. 補強（20261201010000_hardening）
+select pg_temp.login(:B);
+set role authenticated;
+select pg_temp.expect_error($$insert into public.activity_logs (room_id, user_id, activity_type) select id, auth.uid(), 'journey_ended' from public.rooms limit 1$$, '前端偽造結束旅程動態');
+insert into public.activity_logs (room_id, user_id, activity_type, created_at)
+  select id, auth.uid(), 'rest_day', now() - interval '30 days' from public.rooms limit 1;
+do $$ begin
+  assert (select max(created_at) > now() - interval '1 minute' from public.activity_logs where activity_type = 'rest_day'), '建立時間由伺服器決定';
+end $$;
+select pg_temp.expect_error($$update public.rooms set status = 'ended'$$, 'B 直接改狀態');
+reset role;
+select pg_temp.login(:C);
+set role authenticated;
+do $$
+declare r uuid;
+begin
+  r := public.create_room(jsonb_build_object('name', '里程碑房', 'mission', 'x', 'motivation', 'y',
+    'startDate', current_date, 'endDate', current_date + 6, 'goalType', 'checklist', 'goalUnit', '個里程碑', 'goalTarget', 0,
+    'tasks', jsonb_build_array(jsonb_build_object('title', '里程碑', 'trackingType', 'checklist', 'countsTowardRoom', true,
+      'checklist', jsonb_build_array('一', '二', '三')))));
+  assert (select goal_target from public.rooms where id = r) = 3, 'checklist 房間目標＝里程碑數';
+end $$;
+-- 管理員也不能直接改狀態（要走 end_journey）
+select pg_temp.expect_error($$update public.rooms set status = 'ended' where name = '里程碑房'$$, '管理員直接改狀態');
+reset role;

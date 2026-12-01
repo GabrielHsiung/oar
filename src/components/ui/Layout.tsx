@@ -1,6 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 /** 頁面內容欄：手機全寬，桌面置中最寬 32rem */
 export function Page({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -106,8 +107,9 @@ export function Tag({ children, tone = "sand", className }: { children: React.Re
   return <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs", t, className)}>{children}</span>;
 }
 
-/** 標示「這是示範資料」——Phase 1 每個用到假資料的頁面都要有 */
+/** 標示「這是示範資料」——只在示範模式顯示 */
 export function PrototypeBadge({ className }: { className?: string }) {
+  if (isSupabaseConfigured) return null;
   return (
     <span
       className={cn("inline-flex items-center rounded-full bg-sun-100 px-2 py-0.5 text-[11px] font-medium text-sun-700", className)}

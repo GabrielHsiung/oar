@@ -75,38 +75,48 @@
 - [x] F-2　`next build` 通過、README 安裝與部署說明（main）
 
 ### G　資料庫與登入（Phase 2）
-- [ ] G-1　建立 Supabase 專案、環境變數（`.env.local`）
-- [ ] G-2　Migration：PRD §15 全部資料表＋`mission_revisions`
-- [ ] G-3　RLS：只有成員能讀房間；私人日誌只有作者；只能改自己的紀錄
-- [ ] G-4　Supabase Auth（Email magic link）＋ profiles 觸發器
-- [ ] G-5　建立房間、邀請碼加入改走資料庫（RPC：`join_room(code)`）
-- [ ] G-6　資料層替換：`usePrototype()` 的 actions 換成 Supabase 呼叫
+- [ ] G-1　建立 Supabase 專案、環境變數（⏳ 等使用者：README 第 3 節）
+- [x] G-2　Migration：PRD §15 全部資料表＋`mission_revisions`
+- [x] G-3　RLS：只有成員能讀房間；私人日誌只有作者；只能改自己的紀錄
+- [x] G-4　Supabase Auth（Email magic link）＋ profiles 觸發器
+- [x] G-5　建立房間、邀請碼加入改走資料庫（RPC：`join_room(code)`）
+- [x] G-6　資料層替換：`usePrototype()` 的 actions 換成 Supabase 呼叫
 
 ### H　任務系統上線（Phase 3）
-- [ ] H-1　計時器存資料庫：同時只能一個（partial unique index）、時間戳記計算、時區
-- [ ] H-2　手動新增、數量、Checklist 寫入資料庫
-- [ ] H-3　個人目標與進度由資料庫計算
+- [x] H-1　計時器存資料庫：同時只能一個（partial unique index）、時間戳記計算、時區
+- [x] H-2　手動新增、數量、Checklist 寫入資料庫
+- [x] H-3　個人目標與進度由資料庫計算
 
 ### I　共同旅程即時化（Phase 4）
-- [ ] I-1　共同進度由資料庫 view 計算
-- [ ] I-2　Supabase Realtime：成員狀態、動態即時更新
-- [ ] I-3　鼓勵反應寫入資料庫
+- [x] I-1　共同進度由資料庫 view 計算
+- [x] I-2　Supabase Realtime：成員狀態、動態即時更新
+- [x] I-3　鼓勵反應寫入資料庫
 
 ### J　日誌與成果上線（Phase 5）
-- [ ] J-1　日誌存資料庫（私人 RLS）
-- [ ] J-2　成果頁資料庫版
-- [ ] J-3　分享成果卡圖片
+- [x] J-1　日誌存資料庫（私人 RLS）
+- [x] J-2　成果頁資料庫版
+- [x] J-3　分享成果卡圖片
 
 ### K　測試與部署（Phase 6）
 - [ ] K-1　多帳號測試（PRD §18 驗收清單）
 - [ ] K-2　權限測試：不同房間資料不可互讀
-- [ ] K-3　部署 Vercel
+- [ ] K-3　部署 Vercel（⏳ 等使用者在 Vercel 匯入 repo）
+- [ ] K-4　接上真的 Supabase 後，兩個帳號實機跑 PRD §18 驗收清單
+
+### L　PWA（P1）
+- [x] L-1　manifest、App 圖示、加到主畫面（不含離線）
 
 ## 進度紀錄
 
 - 2026-12-01　A-1～A-8 完成：骨架、設計系統、假資料層、船隻插畫、房間外框。
 - 2026-12-01　B、C、D、E 區由 entry／room／tasks／journal 四個 agent 平行完成；F-1 手機版 390px 逐頁截圖檢查、F-2 `next build` 通過。
 - 2026-12-01　整合修正：進度頁共同成果版面、色碼改 token（sun-700／coral-700）、已結束房間擋計時與紀錄、私人改共享會產生動態、邀請連結 `/join?code=` 自動帶入、任務頁不重複顯示底部計時列。
+
+- 2026-12-01　Phase 2～5 程式完成（sync／auth／share 三個 agent 平行＋main 整合）：
+  - 資料庫：`supabase/migrations/` 兩支 migration，12 張表＋RLS＋計時器／建房／加入 RPC＋使命修改 trigger＋`room_progress` view；`bash supabase/tests/run-local.sh` 本機跑完 PRD §18 權限與流程測試全數通過。
+  - 雙模式：沒有 Supabase 環境變數＝示範模式（行為與 Phase 1 相同，已回歸測試）；有＝正式模式（magic link＋6 位數驗證碼登入、/welcome 設名字、樂觀更新＋差異同步、Realtime）。
+  - 成果卡 PNG（Canvas，可分享或下載）、PWA 安裝。
+  - 尚未在真的 Supabase 專案實機驗證（K-4）。
 
 ## 待決定（下一輪）
 - 時間型／自由紀錄目前不能修改或刪除（只有數量型可以）；手動補登填錯要不要開放修改？

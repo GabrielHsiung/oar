@@ -1,12 +1,14 @@
 "use client";
 
 import { LogIn, Plus, Sailboat } from "lucide-react";
+import { SignOutButton } from "@/components/auth/SignOutButton";
 import { ResetDemoButton } from "@/components/entry/ResetDemoButton";
 import { RoomRow } from "@/components/entry/RoomRow";
 import { Button } from "@/components/ui/Button";
 import { Divider, EmptyState, Page, PrototypeBadge, Section } from "@/components/ui/Layout";
 import { getMyRooms, getProfile } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 /** B-3 我的房間：進行中與已完成的旅程 */
 export default function RoomsPage() {
@@ -26,7 +28,7 @@ export default function RoomsPage() {
           </div>
           {me && <p className="text-[13px] text-ink-500">{me.displayName}，今天也一起往前吧</p>}
         </div>
-        <ResetDemoButton />
+        {isSupabaseConfigured ? <SignOutButton /> : <ResetDemoButton />}
       </header>
 
       <div className="grid grid-cols-2 gap-3 py-2">

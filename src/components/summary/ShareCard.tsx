@@ -1,13 +1,71 @@
+"use client";
+
+import { useState } from "react";
+import { LoaderCircle, Share2 } from "lucide-react";
 import { Voyage } from "@/components/boat/Voyage";
+import { Button } from "@/components/ui/Button";
+import { useToast } from "@/components/ui/Toast";
 import { formatDateFull } from "@/lib/dates";
 import { formatAmount, formatPercent } from "@/lib/format";
 import type { JourneySummary } from "./compute";
+import { shareCardImage, type ShareCardData } from "./share-image";
 
-/** 可截圖的成果卡（純 HTML/CSS）。圖片分享在 Phase 5 */
+function totalOf({ room, progress }: JourneySummary): string {
+  return room.goalType === "checklist" ? `${progress.completed} ${progress.unit}` : formatAmount(progress.completed, progress.unit);
+}
+
+/** 成果卡與圖片共用的資料（J-3） */
+export function shareCardData(summary: JourneySummary): ShareCardData {
+  const { room, progress, totalDays, members, journalCount } = summary;
+  const ended = room.status === "ended";
+  return {
+    roomName: room.name,
+    dateRange: `${formatDateFull(room.startDate)} – ${formatDateFull(room.endDate)}`,
+    mission: room.mission,
+    ongoing: !ended,
+    boatPosition: progress.boatPosition,
+    arrived: progress.finished,
+    stats: [
+      { value: `${members.length}`, label: "位夥伴" },
+      { value: `${totalDays}`, label: "天" },
+      { value: formatPercent(progress.ratio), label: "完成率" },
+      { value: `${journalCount}`, label: "篇心得" },
+    ],
+    totalText: `一起累積了 ${totalOf(summary)}`,
+    closing: ended ? "我們一起完成了這段旅程。" : "我們正一起往前划。",
+  };
+}
+
+/** 「分享成果卡」：產生 1080×1350 PNG，能分享檔案就分享，否則下載 */
+export function ShareCardButton({ summary }: { summary: JourneySummary }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+
+  async function onClick() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await shareCardImage(shareCardData(summary));
+      if (result === "downloaded") toast("成果卡已下載", "success");
+    } catch {
+      toast("成果卡產生失敗，請再試一次", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Button block variant="secondary" onClick={onClick} disabled={busy} aria-busy={busy}>
+      {busy ? <LoaderCircle size={18} className="animate-spin" /> : <Share2 size={18} />}
+      {busy ? "成果卡產生中…" : "分享成果卡"}
+    </Button>
+  );
+}
+
+/** 畫面上的成果卡（純 HTML/CSS）；圖片版見 share-image.ts */
 export function ShareCard({ summary }: { summary: JourneySummary }) {
   const { room, progress, totalDays, members, journalCount } = summary;
-  const total =
-    room.goalType === "checklist" ? `${progress.completed} ${progress.unit}` : formatAmount(progress.completed, progress.unit);
+  const total = totalOf(summary);
 
   return (
     <figure className="mx-auto max-w-sm overflow-hidden rounded-3xl bg-white ring-1 ring-line" aria-label="旅程成果卡">

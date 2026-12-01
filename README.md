@@ -93,29 +93,35 @@ docs/                         PRD、工作書、模組合約
 
 ---
 
-## 3. 設定 Supabase（Phase 2 開始時做）
+## 3. 設定 Supabase（開啟正式模式：真帳號、多人同步）
+
+沒設定時網站是「示範模式」；設定好兩個環境變數就自動切成「正式模式」。
 
 1. 到 <https://supabase.com> 用 GitHub 登入 → **New project**。Region 選 **Northeast Asia (Tokyo)**，記下資料庫密碼。
-2. 專案建立後，到 **Project Settings → API** 複製：
-   - `Project URL`
-   - `anon public` key
-3. 在專案根目錄建立 `.env.local`（這個檔案不會被 git 追蹤，不要上傳）：
+2. **SQL Editor** → New query，依序貼上並執行（Run）：
+   1. `supabase/migrations/20261201000000_init.sql`
+   2. `supabase/migrations/20261201010000_hardening.sql`
+3. **Project Settings → API** 複製 `Project URL` 與 `anon public` key，填進本機 `.env.local`（照 `.env.example`）與 Vercel 的 Environment Variables：
    ```bash
    NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
    NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
    ```
-4. **Authentication → URL Configuration**：Site URL 填 `http://localhost:3000`（部署後再加上 Vercel 網址）。
-5. Phase 2 的工作（WORKBOOK G 區）會產生 `supabase/migrations/*.sql`：在 Supabase **SQL Editor** 貼上執行，或用 Supabase CLI：
-   ```bash
-   brew install supabase/tap/supabase
-   supabase login
-   supabase link --project-ref 你的專案ID
-   supabase db push
+4. **Authentication → URL Configuration**
+   - Site URL：你的 Vercel 網址（例如 `https://oar-xxx.vercel.app`）
+   - Redirect URLs：加上 `https://你的網址/auth/callback**` 和 `http://localhost:3000/auth/callback**`
+5. **Authentication → Providers → Email**：開啟 Email，**Email OTP Length 設 6**，不要開密碼登入。
+6. **Authentication → Emails → Templates**：「Magic Link」和「Confirm signup」兩個範本的內容都換成下面這段（手機從 Email App 開到別的瀏覽器也能登入，信裡也有 6 位數驗證碼可以手動輸入）：
+   ```html
+   <h2>登入同航 OAR</h2>
+   <p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">點這裡登入</a></p>
+   <p>或在登入頁輸入驗證碼：<strong>{{ .Token }}</strong></p>
    ```
+7. 內建寄信每小時只能寄幾封，只適合測試。給朋友正式用之前，到 **Authentication → SMTP Settings** 接自己的寄信服務（例如 Resend 免費方案）。
+8. Vercel 重新部署（Deployments → 最新一筆 → Redeploy）。
 
 `service_role` key 有完整權限，**永遠不要**放進前端或 `NEXT_PUBLIC_` 變數。
 
----
+資料庫權限有自動測試：在有 PostgreSQL 15+ 的電腦執行 `bash supabase/tests/run-local.sh`（Mac：`brew install postgresql@16`）。
 
 ## 4. 部署到 Vercel
 
@@ -128,14 +134,11 @@ Phase 1 不需要任何環境變數，現在就可以部署給朋友看介面（
 
 ---
 
-## 5. 下一步：Phase 2（資料庫與登入）
+## 5. 目前進度與下一步
 
-照 `docs/WORKBOOK.md` 的 G 區進行：
+- ✅ Phase 1 UI Prototype
+- ✅ Phase 2–5 程式：資料庫、權限、登入、計時器、即時同步、日誌、成果頁、成果卡圖片、PWA
+- ⏳ 你要做的：Vercel 匯入（公開網址）、Supabase 專案（第 3 節）
+- ⏳ Phase 6：接上 Supabase 後，用兩個帳號跑 PRD §18 驗收清單
 
-1. G-1 建立 Supabase 專案與環境變數（上面第 3 節）。
-2. G-2 寫 migration：PRD §15 的資料表，加上 `mission_revisions`（共同使命修改紀錄）。
-3. G-3 RLS：只有成員能讀房間資料；私人日誌只有作者能讀；只能新增／修改自己的紀錄；邀請碼加入走 `security definer` 的 RPC。
-4. G-4 Supabase Auth（Email magic link）與 `profiles` 自動建立。
-5. G-5／G-6 把 `lib/store/prototype-store.tsx` 的 actions 逐一換成 Supabase 呼叫，`mock/seed.ts` 只留給測試。
-
-跟 Claude 說「繼續同航 Phase 2」，並讓它先讀 `docs/WORKBOOK.md`。
+架構細節見 `docs/PHASE2.md`；進度以 `docs/WORKBOOK.md` 為準。跟 Claude 說「繼續同航」，並讓它先讀 WORKBOOK。

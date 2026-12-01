@@ -414,7 +414,7 @@ declare
   task_id uuid;
   item text;
   idx int;
-  goal_target numeric;
+  v_goal numeric;
 begin
   if me is null then raise exception '請先登入'; end if;
 
@@ -445,9 +445,9 @@ begin
 
   -- Checklist 型房間：共同目標＝里程碑數量
   if p ->> 'goalType' = 'checklist' then
-    select count(*) into goal_target from checklist_items c join tasks k on k.id = c.task_id
+    select count(*) into v_goal from checklist_items c join tasks k on k.id = c.task_id
       where c.room_id = new_room and c.user_id is null and k.counts_toward_room;
-    if goal_target > 0 then update rooms set goal_target = goal_target where id = new_room; end if;
+    if v_goal > 0 then update rooms set goal_target = v_goal where id = new_room; end if;
   end if;
 
   insert into activity_logs (room_id, user_id, activity_type) values (new_room, me, 'joined');

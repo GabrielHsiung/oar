@@ -5,9 +5,14 @@ import { Button } from "@/components/ui/Button";
 import { Panel } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
 
+/** 伺服器還沒回傳邀請碼時的佔位（見 src/lib/store/live-sync.ts） */
+const PENDING_CODE = "------";
+
 /** 建立成功後：大字邀請碼＋複製＋進入房間 */
 export function InviteResult({ roomName, code, roomId }: { roomName: string; code: string; roomId: string }) {
   const toast = useToast();
+  // 正式模式：邀請碼由伺服器產生，本地先放 "------"，重新讀取後會換成真的碼
+  const pending = code === PENDING_CODE;
 
   const copy = async () => {
     try {
@@ -27,10 +32,16 @@ export function InviteResult({ roomName, code, roomId }: { roomName: string; cod
 
       <Panel tone="sand" className="mt-8 w-full">
         <p className="text-[13px] text-ink-500">把邀請碼傳給夥伴，他們在「加入房間」輸入就能上船</p>
-        <p className="tabular mt-3 font-mono text-4xl font-semibold tracking-[0.3em] text-sea-700" aria-label={`邀請碼 ${code.split("").join(" ")}`}>
-          {code}
-        </p>
-        <Button variant="secondary" size="sm" className="mt-4" onClick={copy}>
+        {pending ? (
+          <p className="mt-3 flex h-10 items-center justify-center text-[15px] text-ink-500" aria-live="polite" aria-busy="true">
+            產生中…
+          </p>
+        ) : (
+          <p className="tabular mt-3 font-mono text-4xl font-semibold tracking-[0.3em] text-sea-700" aria-label={`邀請碼 ${code.split("").join(" ")}`}>
+            {code}
+          </p>
+        )}
+        <Button variant="secondary" size="sm" className="mt-4" onClick={copy} disabled={pending}>
           <Copy size={18} aria-hidden />
           複製邀請碼
         </Button>

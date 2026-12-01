@@ -1,15 +1,14 @@
 "use client";
 
-import { Plus, Share2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Divider, Page, PageHeader, PrototypeBadge, Section } from "@/components/ui/Layout";
-import { useToast } from "@/components/ui/Toast";
 import { journeySummary, pickJournal } from "@/components/summary/compute";
 import { CompletedChecklist, Highlights, SharedJournalList } from "@/components/summary/JourneyMoments";
 import { MemberResults } from "@/components/summary/MemberResults";
 import { MissionRecall } from "@/components/summary/MissionRecall";
-import { ShareCard } from "@/components/summary/ShareCard";
+import { ShareCard, ShareCardButton } from "@/components/summary/ShareCard";
 import { SummaryOverview } from "@/components/summary/SummaryOverview";
 import { usePrototype } from "@/lib/store/prototype-store";
 
@@ -17,7 +16,6 @@ import { usePrototype } from "@/lib/store/prototype-store";
 export default function SummaryPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const { state } = usePrototype();
-  const toast = useToast();
   const summary = journeySummary(state, roomId);
   if (!summary) return null;
 
@@ -85,10 +83,7 @@ export default function SummaryPage() {
       <Section title="成果卡">
         <ShareCard summary={summary} />
         <div className="mt-5 space-y-2">
-          <Button block variant="secondary" onClick={() => toast("圖片分享將在 Phase 5 推出，現在可以先截圖這張卡片", "info")}>
-            <Share2 size={18} />
-            分享成果卡
-          </Button>
+          <ShareCardButton summary={summary} />
           <Button block href="/rooms/new">
             <Plus size={18} />
             建立下一段旅程

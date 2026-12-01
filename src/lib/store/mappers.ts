@@ -1,0 +1,308 @@
+/**
+ * 資料表 row（snake_case）⇄ 領域型別（camelCase）。純函式，不碰 Supabase client。
+ * - numeric 欄位 PostgREST 可能回傳 string，一律轉 number。
+ * - timestamptz 一律正規化成 toISOString()，和示範模式的格式一致（selectors 用字串排序）。
+ * - date 欄位本來就是 YYYY-MM-DD。
+ */
+import type {
+  ActivityLog,
+  ChecklistItem,
+  JournalEntry,
+  MissionRevision,
+  PersonalGoal,
+  Profile,
+  Reaction,
+  Room,
+  RoomMember,
+  Task,
+  TaskRecord,
+  TaskSession,
+} from "../types";
+
+export type Row = Record<string, unknown>;
+
+/* ───────── 小工具 ───────── */
+
+export const num = (v: unknown): number => {
+  if (typeof v === "number") return v;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+const str = (v: unknown): string => (v == null ? "" : String(v));
+const strOrNull = (v: unknown): string | null => (v == null ? null : String(v));
+const bool = (v: unknown): boolean => v === true || v === "true";
+/** timestamptz → ISO（Z 結尾）；解析失敗就原樣保留 */
+export const iso = (v: unknown): string => {
+  if (v == null) return "";
+  const d = new Date(String(v));
+  return Number.isNaN(d.getTime()) ? String(v) : d.toISOString();
+};
+const isoOrNull = (v: unknown): string | null => (v == null ? null : iso(v));
+const dateKey = (v: unknown): string => str(v).slice(0, 10);
+const dateList = (v: unknown): string[] => (Array.isArray(v) ? v.map(dateKey) : []);
+const metadataOf = (v: unknown): ActivityLog["metadata"] => {
+  let obj: unknown = v;
+  if (typeof v === "string") {
+    try {
+      obj = JSON.parse(v);
+    } catch {
+      obj = {};
+    }
+  }
+  const out: ActivityLog["metadata"] = {};
+  if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+    for (const [k, val] of Object.entries(obj as Record<string, unknown>)) {
+      if (typeof val === "number" || typeof val === "string") out[k] = val;
+      else if (val != null) out[k] = String(val);
+    }
+  }
+  return out;
+};
+
+/* ───────── row → 型別 ───────── */
+
+export const fromProfile = (r: Row): Profile => ({
+  id: str(r.id),
+  displayName: str(r.display_name),
+  avatarTone: (str(r.avatar_tone) || "sea") as Profile["avatarTone"],
+});
+
+export const fromRoom = (r: Row): Room => ({
+  id: str(r.id),
+  name: str(r.name),
+  description: str(r.description),
+  cover: str(r.cover) as Room["cover"],
+  mission: str(r.mission),
+  motivation: str(r.motivation),
+  hopedChange: str(r.hoped_change),
+  expectedOutcome: str(r.expected_outcome),
+  startDate: dateKey(r.start_date),
+  endDate: dateKey(r.end_date),
+  goalType: str(r.goal_type) as Room["goalType"],
+  goalUnit: str(r.goal_unit),
+  goalTarget: num(r.goal_target),
+  inviteCode: str(r.invite_code),
+  visibility: str(r.visibility) as Room["visibility"],
+  memberLimit: num(r.member_limit),
+  status: str(r.status) as Room["status"],
+  createdBy: str(r.created_by),
+  createdAt: iso(r.created_at),
+});
+
+export const fromMissionRevision = (r: Row): MissionRevision => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  field: str(r.field) as MissionRevision["field"],
+  before: str(r.before),
+  after: str(r.after),
+  editedBy: str(r.edited_by),
+  editedAt: iso(r.edited_at),
+});
+
+export const fromMember = (r: Row): RoomMember => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  userId: str(r.user_id),
+  role: str(r.role) as RoomMember["role"],
+  joinedAt: iso(r.joined_at),
+  restDates: dateList(r.rest_dates),
+});
+
+export const fromTask = (r: Row): Task => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  title: str(r.title),
+  description: str(r.description),
+  trackingType: str(r.tracking_type) as Task["trackingType"],
+  targetValue: num(r.target_value),
+  targetPeriod: str(r.target_period) as Task["targetPeriod"],
+  unit: str(r.unit),
+  countsTowardRoom: bool(r.counts_toward_room),
+  createdBy: str(r.created_by),
+  createdAt: iso(r.created_at),
+});
+
+export const fromPersonalGoal = (r: Row): PersonalGoal => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  taskId: str(r.task_id),
+  userId: str(r.user_id),
+  targetValue: num(r.target_value),
+  active: bool(r.active),
+});
+
+export const fromSession = (r: Row): TaskSession => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  taskId: str(r.task_id),
+  userId: str(r.user_id),
+  startTime: iso(r.start_time),
+  resumedAt: isoOrNull(r.resumed_at),
+  accumulatedSeconds: num(r.accumulated_seconds),
+  status: str(r.status) as TaskSession["status"],
+});
+
+export const fromRecord = (r: Row): TaskRecord => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  taskId: str(r.task_id),
+  userId: str(r.user_id),
+  value: num(r.value),
+  recordDate: dateKey(r.record_date),
+  note: str(r.note),
+  recordSource: str(r.record_source) as TaskRecord["recordSource"],
+  createdAt: iso(r.created_at),
+});
+
+/** checklist_items 的 room_id 不進型別（型別從 task 推得） */
+export const fromChecklistItem = (r: Row): ChecklistItem => ({
+  id: str(r.id),
+  taskId: str(r.task_id),
+  userId: strOrNull(r.user_id),
+  title: str(r.title),
+  isCompleted: bool(r.is_completed),
+  completedAt: isoOrNull(r.completed_at),
+  completedBy: strOrNull(r.completed_by),
+  sortOrder: num(r.sort_order),
+});
+
+export const fromJournal = (r: Row): JournalEntry => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  userId: str(r.user_id),
+  entryDate: dateKey(r.entry_date),
+  content: str(r.content),
+  visibility: str(r.visibility) as JournalEntry["visibility"],
+  createdAt: iso(r.created_at),
+  updatedAt: iso(r.updated_at),
+});
+
+export const fromActivity = (r: Row): ActivityLog => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  userId: str(r.user_id),
+  activityType: str(r.activity_type) as ActivityLog["activityType"],
+  metadata: metadataOf(r.metadata),
+  createdAt: iso(r.created_at),
+});
+
+export const fromReaction = (r: Row): Reaction => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  senderId: str(r.sender_id),
+  targetUserId: str(r.target_user_id),
+  relatedActivityId: strOrNull(r.related_activity_id),
+  reactionType: str(r.reaction_type) as Reaction["reactionType"],
+  createdAt: iso(r.created_at),
+});
+
+/* ───────── 型別 → row（insert 用的完整欄位） ───────── */
+
+export const toRoom = (x: Room): Row => ({
+  id: x.id,
+  name: x.name,
+  description: x.description,
+  cover: x.cover,
+  mission: x.mission,
+  motivation: x.motivation,
+  hoped_change: x.hopedChange,
+  expected_outcome: x.expectedOutcome,
+  start_date: x.startDate,
+  end_date: x.endDate,
+  goal_type: x.goalType,
+  goal_unit: x.goalUnit,
+  goal_target: x.goalTarget,
+  invite_code: x.inviteCode,
+  visibility: x.visibility,
+  member_limit: x.memberLimit,
+  status: x.status,
+  created_by: x.createdBy,
+  created_at: x.createdAt,
+});
+
+export const toMember = (x: RoomMember): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  user_id: x.userId,
+  role: x.role,
+  joined_at: x.joinedAt,
+  rest_dates: x.restDates,
+});
+
+export const toTask = (x: Task): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  title: x.title,
+  description: x.description,
+  tracking_type: x.trackingType,
+  target_value: x.targetValue,
+  target_period: x.targetPeriod,
+  unit: x.unit,
+  counts_toward_room: x.countsTowardRoom,
+  created_by: x.createdBy,
+  created_at: x.createdAt,
+});
+
+export const toPersonalGoal = (x: PersonalGoal): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  task_id: x.taskId,
+  user_id: x.userId,
+  target_value: x.targetValue,
+  active: x.active,
+});
+
+export const toRecord = (x: TaskRecord): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  task_id: x.taskId,
+  user_id: x.userId,
+  value: x.value,
+  record_date: x.recordDate,
+  note: x.note,
+  record_source: x.recordSource,
+  created_at: x.createdAt,
+});
+
+/** roomId 由呼叫端從 task 查出（checklist_items 多一個 room_id 給 RLS 用） */
+export const toChecklistItem = (x: ChecklistItem, roomId: string): Row => ({
+  id: x.id,
+  room_id: roomId,
+  task_id: x.taskId,
+  user_id: x.userId,
+  title: x.title,
+  is_completed: x.isCompleted,
+  completed_at: x.completedAt,
+  completed_by: x.completedBy,
+  sort_order: x.sortOrder,
+});
+
+export const toJournal = (x: JournalEntry): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  user_id: x.userId,
+  entry_date: x.entryDate,
+  content: x.content,
+  visibility: x.visibility,
+  created_at: x.createdAt,
+  updated_at: x.updatedAt,
+});
+
+export const toActivity = (x: ActivityLog): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  user_id: x.userId,
+  activity_type: x.activityType,
+  metadata: x.metadata,
+  created_at: x.createdAt,
+});
+
+export const toReaction = (x: Reaction): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  sender_id: x.senderId,
+  target_user_id: x.targetUserId,
+  related_activity_id: x.relatedActivityId,
+  reaction_type: x.reactionType,
+  created_at: x.createdAt,
+});
