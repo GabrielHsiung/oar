@@ -1,3 +1,8 @@
-export default function Placeholder() {
-  return <main className="p-6">TODO：建立房間</main>;
+"use client";
+
+import { CreateRoomWizard } from "@/components/entry/CreateRoomWizard";
+
+/** B-4 建立房間流程 */
+export default function NewRoomPage() {
+  return <CreateRoomWizard />;
 }

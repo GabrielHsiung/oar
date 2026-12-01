@@ -4,8 +4,8 @@ import type { AvatarTone, MemberDayStatus } from "@/lib/types";
 const tones: Record<AvatarTone, string> = {
   sea: "bg-sea-100 text-sea-700",
   leaf: "bg-leaf-100 text-leaf-600",
-  sun: "bg-sun-100 text-[#9a7420]",
-  coral: "bg-coral-100 text-[#a85c48]",
+  sun: "bg-sun-100 text-sun-700",
+  coral: "bg-coral-100 text-coral-700",
   sand: "bg-sand-200 text-ink-700",
 };
 

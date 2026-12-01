@@ -1,0 +1,364 @@
+/**
+ * 建立房間流程（PRD §5.1）的草稿資料、範本、驗證與轉換。
+ * 純資料與純函式，畫面元件只負責顯示與輸入。
+ */
+import { addDays, todayKey } from "@/lib/dates";
+import type { CreateRoomInput, NewTaskInput } from "@/lib/store/prototype-store";
+import type { CoverKey, DateKey, GoalType, TrackingType } from "@/lib/types";
+
+export type ExtraType = TrackingType;
+
+export interface ExtraTaskDraft {
+  key: string;
+  title: string;
+  trackingType: ExtraType;
+  /** 每日目標；time 型為分鐘；checklist / free 不用 */
+  target: string;
+  /** quantity 型的單位 */
+  unit: string;
+}
+
+export type DayPreset = "7" | "21" | "30" | "90" | "custom";
+
+export interface RoomDraft {
+  /* 1 基本資料 */
+  name: string;
+  description: string;
+  cover: CoverKey;
+  memberLimit: string;
+  /* 2 共同使命 */
+  mission: string;
+  motivation: string;
+  hopedChange: string;
+  expectedOutcome: string;
+  /* 3 目標期間 */
+  startDate: DateKey;
+  dayPreset: DayPreset;
+  customDays: string;
+  /* 4 共同進度 */
+  goalType: GoalType;
+  goalUnit: string;
+  goalTarget: string;
+  /** 時間型的共同目標用小時或分鐘輸入 */
+  timeInput: "hour" | "minute";
+  milestones: string[];
+  mainTitle: string;
+  /** 主任務每日目標（時間型為分鐘） */
+  mainTarget: string;
+  extras: ExtraTaskDraft[];
+}
+
+export type DraftErrors = Partial<Record<string, string>>;
+
+export const STEPS = ["基本資料", "共同使命", "目標期間", "共同進度", "確認與邀請"] as const;
+
+export const MAX_EXTRAS = 2;
+
+/* ───────── 計量方式 ───────── */
+
+export const GOAL_TYPES: { value: GoalType; label: string; hint: string }[] = [
+  { value: "time", label: "時間", hint: "累積分鐘數，例如讀書、讀經、練琴" },
+  { value: "count", label: "次數", hint: "完成幾次，例如運動、禱告" },
+  { value: "quantity", label: "數量", hint: "例如單字、題目、杯水" },
+  { value: "pages", label: "頁數／章節", hint: "例如讀了幾頁、幾章" },
+  { value: "distance", label: "距離", hint: "例如跑步、騎車的公里數" },
+  { value: "checklist", label: "里程碑", hint: "一起完成一份清單，例如專案階段" },
+];
+
+/** 切換計量方式時帶入的預設值 */
+export const GOAL_DEFAULTS: Record<GoalType, { unit: string; mainTitle: string; mainTarget: string; unitOptions?: string[] }> = {
+  time: { unit: "分鐘", mainTitle: "每日專注時間", mainTarget: "30" },
+  count: { unit: "次", mainTitle: "每日完成", mainTarget: "1", unitOptions: ["次", "回", "組"] },
+  quantity: { unit: "個", mainTitle: "每日數量", mainTarget: "10", unitOptions: ["個", "題", "字", "杯"] },
+  pages: { unit: "章", mainTitle: "每日閱讀", mainTarget: "1", unitOptions: ["章", "頁", "節"] },
+  distance: { unit: "公里", mainTitle: "每日距離", mainTarget: "3", unitOptions: ["公里", "公尺"] },
+  checklist: { unit: "個里程碑", mainTitle: "共同里程碑", mainTarget: "0" },
+};
+
+export const EXTRA_TYPES: { value: ExtraType; label: string }[] = [
+  { value: "time", label: "時間" },
+  { value: "quantity", label: "數量" },
+  { value: "checklist", label: "清單" },
+  { value: "free", label: "自由紀錄" },
+];
+
+export const DAY_PRESETS: { value: DayPreset; label: string }[] = [
+  { value: "7", label: "7 天" },
+  { value: "21", label: "21 天" },
+  { value: "30", label: "30 天" },
+  { value: "90", label: "90 天" },
+  { value: "custom", label: "自訂" },
+];
+
+let seq = 0;
+export const newKey = () => `x${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+export function emptyExtra(type: ExtraType = "free"): ExtraTaskDraft {
+  return { key: newKey(), title: "", trackingType: type, target: type === "time" ? "15" : type === "quantity" ? "1" : "", unit: type === "quantity" ? "個" : "" };
+}
+
+export function emptyDraft(): RoomDraft {
+  return {
+    name: "",
+    description: "",
+    cover: "boat",
+    memberLimit: "8",
+    mission: "",
+    motivation: "",
+    hopedChange: "",
+    expectedOutcome: "",
+    startDate: todayKey(),
+    dayPreset: "30",
+    customDays: "",
+    goalType: "time",
+    goalUnit: "分鐘",
+    goalTarget: "",
+    timeInput: "hour",
+    milestones: ["", "", ""],
+    mainTitle: GOAL_DEFAULTS.time.mainTitle,
+    mainTarget: GOAL_DEFAULTS.time.mainTarget,
+    extras: [],
+  };
+}
+
+/* ───────── 範本 ───────── */
+
+export interface RoomTemplate {
+  id: string;
+  label: string;
+  apply: () => Omit<RoomDraft, "startDate">;
+}
+
+export const TEMPLATES: RoomTemplate[] = [
+  {
+    id: "bible",
+    label: "30 天讀經同行",
+    apply: () => ({
+      name: "30 天讀經同行",
+      description: "每天一起讀一點經文，彼此提醒、彼此代禱。",
+      cover: "book",
+      memberLimit: "8",
+      mission: "30 天一起讀完馬太福音，大家合計累積 50 小時讀經。",
+      motivation: "希望透過一起讀經，更認識耶穌，也建立穩定親近神的習慣。",
+      hopedChange: "每天早上先安靜讀經，而不是先滑手機。",
+      expectedOutcome: "完成馬太福音 28 章\n每人留下閱讀心得\n建立持續讀經的習慣",
+      dayPreset: "30",
+      customDays: "",
+      goalType: "time",
+      goalUnit: "分鐘",
+      goalTarget: "50",
+      timeInput: "hour",
+      milestones: ["", "", ""],
+      mainTitle: "每日讀經",
+      mainTarget: "20",
+      extras: [
+        { key: newKey(), title: "讀完的章數", trackingType: "quantity", target: "1", unit: "章" },
+        { key: newKey(), title: "今天的領受", trackingType: "free", target: "", unit: "" },
+      ],
+    }),
+  },
+  {
+    id: "run",
+    label: "21 天運動習慣",
+    apply: () => ({
+      name: "21 天運動同行",
+      description: "每天動一動，不求快，只求不斷。",
+      cover: "run",
+      memberLimit: "10",
+      mission: "21 天每個人每天至少運動一次，大家合計完成 100 次。",
+      motivation: "工作久坐、體力變差，想找夥伴一起把運動變成習慣。",
+      hopedChange: "不用靠意志力，也會自然地出門走走或跑步。",
+      expectedOutcome: "每人完成 21 天運動紀錄\n找到一個自己喜歡的運動方式",
+      dayPreset: "21",
+      customDays: "",
+      goalType: "count",
+      goalUnit: "次",
+      goalTarget: "100",
+      timeInput: "hour",
+      milestones: ["", "", ""],
+      mainTitle: "今天運動",
+      mainTarget: "1",
+      extras: [{ key: newKey(), title: "運動時間", trackingType: "time", target: "30", unit: "" }],
+    }),
+  },
+  {
+    id: "exam",
+    label: "90 天備考",
+    apply: () => ({
+      name: "90 天備考同行",
+      description: "一起準備考試，讓彼此知道「現在有人也在讀」。",
+      cover: "pen",
+      memberLimit: "6",
+      mission: "90 天大家合計累積 600 小時讀書，每人刷完兩輪考古題。",
+      motivation: "一個人在家讀書很容易分心，想要有夥伴互相陪伴。",
+      hopedChange: "可以穩定專注三小時以上，考試那天心裡是踏實的。",
+      expectedOutcome: "每人完成兩輪考古題\n留下每週的讀書紀錄與錯題心得",
+      dayPreset: "90",
+      customDays: "",
+      goalType: "time",
+      goalUnit: "分鐘",
+      goalTarget: "600",
+      timeInput: "hour",
+      milestones: ["", "", ""],
+      mainTitle: "每日讀書",
+      mainTarget: "180",
+      extras: [{ key: newKey(), title: "完成題數", trackingType: "quantity", target: "20", unit: "題" }],
+    }),
+  },
+  {
+    id: "web",
+    label: "30 天網站專案",
+    apply: () => ({
+      name: "30 天完成網站",
+      description: "各自做自己的網站，一起趕進度、一起上線。",
+      cover: "code",
+      memberLimit: "4",
+      mission: "30 天內把網站做完並公開上線。",
+      motivation: "一直說要做，拖了好久。這次約好一起，月底一定上線。",
+      hopedChange: "敢把自己的作品公開給別人看。",
+      expectedOutcome: "一個可以公開分享的網站網址\n記錄每個階段卡住的地方",
+      dayPreset: "30",
+      customDays: "",
+      goalType: "checklist",
+      goalUnit: "個里程碑",
+      goalTarget: "",
+      timeInput: "hour",
+      milestones: ["決定網站架構與內容", "完成設計稿", "完成首頁", "完成內頁", "部署上線", "分享給朋友"],
+      mainTitle: "共同里程碑",
+      mainTarget: "0",
+      extras: [{ key: newKey(), title: "今天寫程式", trackingType: "time", target: "60", unit: "" }],
+    }),
+  },
+];
+
+/* ───────── 計算 ───────── */
+
+export function draftDays(d: RoomDraft): number {
+  const raw = d.dayPreset === "custom" ? d.customDays : d.dayPreset;
+  const n = Number(raw);
+  return Number.isInteger(n) ? n : NaN;
+}
+
+export function draftEndDate(d: RoomDraft): DateKey | null {
+  const n = draftDays(d);
+  if (!(n >= 1) || !/^\d{4}-\d{2}-\d{2}$/.test(d.startDate)) return null;
+  return addDays(d.startDate, n - 1);
+}
+
+/** 共同目標換算成實際存的數值（時間型一律分鐘） */
+export function goalTargetValue(d: RoomDraft): number {
+  if (d.goalType === "checklist") return cleanMilestones(d).length;
+  const n = Number(d.goalTarget);
+  if (d.goalType === "time" && d.timeInput === "hour") return Math.round(n * 60);
+  return n;
+}
+
+export function cleanMilestones(d: RoomDraft): string[] {
+  return d.milestones.map((m) => m.trim()).filter(Boolean);
+}
+
+export function goalUnitOf(d: RoomDraft): string {
+  if (d.goalType === "time") return "分鐘";
+  if (d.goalType === "checklist") return "個里程碑";
+  return d.goalUnit.trim();
+}
+
+/* ───────── 驗證（每一步） ───────── */
+
+const positive = (v: string) => {
+  const n = Number(v);
+  return v.trim() !== "" && Number.isFinite(n) && n > 0;
+};
+
+export function validateStep(step: number, d: RoomDraft): DraftErrors {
+  const e: DraftErrors = {};
+  if (step === 0) {
+    if (!d.name.trim()) e.name = "幫房間取個名字吧。";
+    else if (d.name.trim().length > 30) e.name = "名稱最多 30 個字。";
+    const limit = Number(d.memberLimit);
+    if (!Number.isInteger(limit) || limit < 2 || limit > 50) e.memberLimit = "人數上限請填 2–50 之間的整數。";
+  }
+  if (step === 1) {
+    if (!d.mission.trim()) e.mission = "寫一句你們想一起完成的事。";
+    if (!d.motivation.trim()) e.motivation = "寫下出發的原因，累的時候會想回來看。";
+  }
+  if (step === 2) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.startDate)) e.startDate = "請選擇開始日期。";
+    const n = draftDays(d);
+    if (!(n >= 1 && n <= 365)) e.days = "天數請填 1–365 之間的整數。";
+  }
+  if (step === 3) {
+    if (d.goalType === "checklist") {
+      if (cleanMilestones(d).length === 0) e.milestones = "至少寫下一個里程碑。";
+    } else {
+      if (d.goalType !== "time" && !d.goalUnit.trim()) e.goalUnit = "請填寫單位。";
+      if (!positive(d.goalTarget)) e.goalTarget = "共同目標要大於 0。";
+      else if (goalTargetValue(d) < 1) e.goalTarget = "共同目標至少 1 分鐘。";
+      if (!positive(d.mainTarget)) e.mainTarget = "每日目標要大於 0。";
+    }
+    if (!d.mainTitle.trim()) e.mainTitle = "請填寫任務名稱。";
+    d.extras.forEach((x) => {
+      if (!x.title.trim()) e[`extra-${x.key}-title`] = "請填寫任務名稱。";
+      if ((x.trackingType === "time" || x.trackingType === "quantity") && !positive(x.target))
+        e[`extra-${x.key}-target`] = "每日目標要大於 0。";
+      if (x.trackingType === "quantity" && !x.unit.trim()) e[`extra-${x.key}-unit`] = "請填寫單位。";
+    });
+  }
+  return e;
+}
+
+/* ───────── 轉成 actions.createRoom 的輸入 ───────── */
+
+export function toCreateInput(d: RoomDraft): CreateRoomInput {
+  const unit = goalUnitOf(d);
+  const milestones = cleanMilestones(d);
+  const main: NewTaskInput =
+    d.goalType === "checklist"
+      ? {
+          title: d.mainTitle.trim(),
+          description: "大家一起推進的里程碑。",
+          trackingType: "checklist",
+          targetValue: milestones.length,
+          targetPeriod: "total",
+          unit: "項",
+          countsTowardRoom: true,
+          checklist: milestones,
+        }
+      : {
+          title: d.mainTitle.trim(),
+          trackingType: d.goalType === "time" ? "time" : "quantity",
+          targetValue: Number(d.mainTarget),
+          targetPeriod: "daily",
+          unit,
+          countsTowardRoom: true,
+        };
+  const extras: NewTaskInput[] = d.extras.map((x) => ({
+    title: x.title.trim(),
+    description: x.trackingType === "checklist" ? "每個人可以加入自己的項目。" : "",
+    trackingType: x.trackingType,
+    targetValue: x.trackingType === "time" || x.trackingType === "quantity" ? Number(x.target) : 0,
+    targetPeriod: "daily",
+    unit: x.trackingType === "time" ? "分鐘" : x.trackingType === "quantity" ? x.unit.trim() : x.trackingType === "checklist" ? "項" : "",
+    countsTowardRoom: false,
+  }));
+  return {
+    name: d.name.trim(),
+    description: d.description.trim(),
+    cover: d.cover,
+    mission: d.mission.trim(),
+    motivation: d.motivation.trim(),
+    hopedChange: d.hopedChange.trim(),
+    expectedOutcome: d.expectedOutcome
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .join("\n"),
+    startDate: d.startDate,
+    endDate: draftEndDate(d) ?? d.startDate,
+    goalType: d.goalType,
+    goalUnit: unit,
+    goalTarget: goalTargetValue(d),
+    memberLimit: Number(d.memberLimit),
+    tasks: [main, ...extras],
+  };
+}

@@ -100,8 +100,8 @@ export function Tag({ children, tone = "sand", className }: { children: React.Re
     sand: "bg-sand-100 text-ink-700",
     sea: "bg-sea-100 text-sea-700",
     leaf: "bg-leaf-100 text-leaf-600",
-    sun: "bg-sun-100 text-[#8a6a1c]",
-    coral: "bg-coral-100 text-[#a85c48]",
+    sun: "bg-sun-100 text-sun-700",
+    coral: "bg-coral-100 text-coral-700",
   }[tone];
   return <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs", t, className)}>{children}</span>;
 }
@@ -110,7 +110,7 @@ export function Tag({ children, tone = "sand", className }: { children: React.Re
 export function PrototypeBadge({ className }: { className?: string }) {
   return (
     <span
-      className={cn("inline-flex items-center rounded-full bg-sun-100 px-2 py-0.5 text-[11px] font-medium text-[#8a6a1c]", className)}
+      className={cn("inline-flex items-center rounded-full bg-sun-100 px-2 py-0.5 text-[11px] font-medium text-sun-700", className)}
       title="Phase 1 UI Prototype：資料只存在你的瀏覽器，尚未連接資料庫"
     >
       示範資料

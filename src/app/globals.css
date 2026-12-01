@@ -39,8 +39,10 @@
   /* 點綴：愛心、提醒（少量使用） */
   --color-coral-100: #fbe7e1;
   --color-coral-400: #e48f7a;
+  --color-coral-700: #a85c48;
   --color-sun-100: #fbf1d6;
   --color-sun-400: #e3b54f;
+  --color-sun-700: #8a6a1c;
 
   --font-sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui,
     -apple-system, "Segoe UI", sans-serif;

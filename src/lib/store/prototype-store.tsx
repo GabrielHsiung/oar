@@ -190,6 +190,7 @@ export function PrototypeProvider({ children }: { children: React.ReactNode }) {
         }
         const t = taskOf(s, taskId);
         if (!t || t.trackingType !== "time") return fail("這個任務不是時間型。");
+        if (getRoom(s, roomId)?.status === "ended") return fail("這段旅程已經結束了。");
         const start = nowIso();
         commit({
           ...s,
@@ -258,6 +259,7 @@ export function PrototypeProvider({ children }: { children: React.ReactNode }) {
         const s = get();
         const t = taskOf(s, taskId);
         if (!t) return fail("找不到任務。");
+        if (getRoom(s, roomId)?.status === "ended") return fail("這段旅程已經結束了。");
         if (t.trackingType !== "free" && (!Number.isFinite(value) || value <= 0)) return fail("請輸入大於 0 的數字。");
         if (t.trackingType === "time" && value > 24 * 60) return fail("一次最多記 24 小時。");
         if (t.trackingType === "free" && !note.trim()) return fail("寫一句今天完成的事吧。");
@@ -350,9 +352,13 @@ export function PrototypeProvider({ children }: { children: React.ReactNode }) {
         if (id) {
           const existing = s.journalEntries.find((j) => j.id === id);
           if (!existing || existing.userId !== me()) return fail("只能編輯自己的日誌。");
+          const nowShared = existing.visibility === "private" && visibility === "room";
           commit({
             ...s,
             journalEntries: s.journalEntries.map((j) => (j.id === id ? { ...j, content: content.trim(), visibility, updatedAt: time } : j)),
+            activities: nowShared
+              ? [...s.activities, activity(roomId, me(), "journal_shared", { preview: content.trim().slice(0, 40) })]
+              : s.activities,
           });
           return ok;
         }
@@ -505,7 +511,7 @@ export function PrototypeProvider({ children }: { children: React.ReactNode }) {
           ...s,
           rooms: s.rooms.map((r) => (r.id === roomId ? updated : r)),
           missionRevisions: [...s.missionRevisions, ...revisions],
-          activities: [...s.activities, activity(roomId, me(), "mission_updated", { fields: fields.length })],
+          activities: [...s.activities, activity(roomId, me(), "mission_updated", { fields: fields.length, fieldNames: fields.join(",") })],
         });
         return ok;
       },

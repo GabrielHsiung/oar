@@ -2,6 +2,7 @@
 
 import { Pause, Play, Square } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
 import { formatMinutes, formatStopwatch } from "@/lib/format";
 import { useNow } from "@/lib/hooks/useNow";
@@ -16,8 +17,10 @@ export function ActiveTimerBar({ roomId }: { roomId: string }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
   const now = useNow(1000);
+  const pathname = usePathname();
   const session = getActiveSession(state);
-  if (!session) return null;
+  // 任務頁本身已有完整計時區，同房間時不重複顯示
+  if (!session || (session.roomId === roomId && pathname.endsWith("/tasks"))) return null;
   const task = getTask(state, session.taskId);
   const room = getRoom(state, session.roomId);
   const elapsed = sessionElapsedSeconds(session, now);
