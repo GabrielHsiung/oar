@@ -3,14 +3,16 @@
  * Phase 2 時，共同進度改由資料庫 view / RPC 計算（PRD §15：不完全信任前端數字），
  * 但計算規則必須與這裡一致。
  */
-import { eachDay, journeyLength, todayKey } from "./dates";
+import { addDays, diffDays, eachDay, fromDateKey, journeyLength, todayKey } from "./dates";
 import type {
   ActivityLog,
+  ChecklistCheck,
   ChecklistItem,
   DateKey,
   ID,
   JournalEntry,
   MemberDayStatus,
+  PostKind,
   Profile,
   PrototypeState,
   Room,
@@ -128,7 +130,7 @@ export function checklistFor(s: PrototypeState, task: Task, userId: ID): Checkli
 export function taskDayProgress(s: PrototypeState, task: Task, userId: ID, date: DateKey = todayKey()): TaskDayProgress {
   if (task.trackingType === "checklist") {
     const items = checklistFor(s, task, userId);
-    const completed = items.filter((i) => i.isCompleted).length;
+    const completed = items.filter((i) => itemDoneOn(s, i, userId, date)).length;
     const ratio = items.length ? completed / items.length : 0;
     return {
       task,
@@ -182,7 +184,7 @@ export function roomProgress(s: PrototypeState, roomId: ID, today: DateKey = tod
   let completed = 0;
   let target = room.goalTarget;
   if (room.goalType === "checklist") {
-    const items = s.checklistItems.filter((c) => ids.has(c.taskId) && c.userId === null);
+    const items = s.checklistItems.filter((c) => ids.has(c.taskId) && c.userId === null && !c.isDaily);
     completed = items.filter((c) => c.isCompleted).length;
     target = items.length || room.goalTarget;
   } else {
@@ -340,4 +342,211 @@ export function unreadCount(s: PrototypeState, roomId?: ID, kinds?: string[]) {
 
 export function reactionsFor(s: PrototypeState, activityId: ID) {
   return s.reactions.filter((r) => r.relatedActivityId === activityId);
+}
+
+/* ───────── 排程、每日清單、連續天數（v5） ───────── */
+
+/** 0＝週日 … 6＝週六 */
+export const weekdayOf = (date: DateKey): number => fromDateKey(date).getDay();
+
+/** 那天有沒有排這個任務（一週 N 天的任務每天都可以做） */
+export function isScheduledOn(task: Task, date: DateKey): boolean {
+  if (task.timesPerWeek) return true;
+  return !task.scheduleDays.length || task.scheduleDays.includes(weekdayOf(date));
+}
+
+/** 排程的人話：「每天」「平日」「週一、三、五」「一週 3 天」 */
+export function scheduleLabel(task: Task): string {
+  if (task.timesPerWeek) return `一週 ${task.timesPerWeek} 天`;
+  const d = [...task.scheduleDays].sort();
+  if (!d.length || d.length === 7) return "每天";
+  if (d.join() === "1,2,3,4,5") return "平日";
+  if (d.join() === "0,6") return "週末";
+  const names = ["日", "一", "二", "三", "四", "五", "六"];
+  const order = [1, 2, 3, 4, 5, 6, 0].filter((x) => d.includes(x));
+  return `週${order.map((x) => names[x]).join("、")}`;
+}
+
+/** 那天所在的一週（週一到週日） */
+export function weekOf(date: DateKey): DateKey[] {
+  const offset = (weekdayOf(date) + 6) % 7;
+  const monday = addDays(date, -offset);
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}
+
+/** 每日清單：至少有一個項目是每天重新打勾的 */
+export function isDailyChecklist(s: PrototypeState, task: Task): boolean {
+  return task.trackingType === "checklist" && s.checklistItems.some((c) => c.taskId === task.id && c.isDaily);
+}
+
+export function checksFor(s: PrototypeState, filter: { itemId?: ID; userId?: ID; date?: DateKey; roomId?: ID }): ChecklistCheck[] {
+  return s.checklistChecks.filter(
+    (c) =>
+      (!filter.itemId || c.itemId === filter.itemId) &&
+      (!filter.userId || c.userId === filter.userId) &&
+      (!filter.date || c.checkDate === filter.date) &&
+      (!filter.roomId || c.roomId === filter.roomId),
+  );
+}
+
+/** 清單項目在某天算不算完成：每日項目看那天的勾，一般項目看 isCompleted */
+export function itemDoneOn(s: PrototypeState, item: ChecklistItem, userId: ID, date: DateKey = todayKey()): boolean {
+  if (!item.isDaily) return item.isCompleted;
+  return s.checklistChecks.some((c) => c.itemId === item.id && c.userId === userId && c.checkDate === date);
+}
+
+/** 一週 N 天任務：這週做了幾天 */
+export interface WeekProgress {
+  days: { date: DateKey; done: boolean; scheduled: boolean }[];
+  doneDays: number;
+  /** 一週要幾天（timesPerWeek，或排程的天數） */
+  target: number;
+  done: boolean;
+}
+
+export function weekProgress(s: PrototypeState, task: Task, userId: ID, date: DateKey = todayKey()): WeekProgress {
+  const days = weekOf(date).map((d) => ({
+    date: d,
+    done: taskDayProgress(s, task, userId, d).done,
+    scheduled: task.timesPerWeek ? true : isScheduledOn(task, d),
+  }));
+  const doneDays = days.filter((d) => d.done).length;
+  const target = task.timesPerWeek ?? days.filter((d) => d.scheduled).length;
+  return { days, doneDays, target, done: target > 0 && doneDays >= target };
+}
+
+/** 那天「該做」的任務：排到那天、有目標的任務（自由紀錄、一般里程碑清單、一週 N 天的不算） */
+export function requiredTasksOn(s: PrototypeState, roomId: ID, userId: ID, date: DateKey): Task[] {
+  return getMyTasks(s, roomId, userId).filter((t) => {
+    if (t.trackingType === "free" || t.timesPerWeek) return false;
+    if (t.trackingType === "checklist" && !isDailyChecklist(s, t)) return false;
+    if (t.createdAt && t.createdAt.slice(0, 10) > date) return false;
+    if (t.trackingType !== "checklist" && !(personalTarget(s, t, userId) > 0)) return false;
+    return isScheduledOn(t, date);
+  });
+}
+
+export interface DayStatus {
+  date: DateKey;
+  tasks: TaskDayProgress[];
+  doneCount: number;
+  total: number;
+  /** 0..1：完成任務數 ÷ 該做任務數（每個任務最多算 1） */
+  ratio: number;
+  allDone: boolean;
+  /** 那天有任何紀錄或打勾 */
+  anyActivity: boolean;
+  resting: boolean;
+}
+
+export function dayStatus(s: PrototypeState, roomId: ID, userId: ID, date: DateKey = todayKey()): DayStatus {
+  const tasks = requiredTasksOn(s, roomId, userId, date).map((t) => taskDayProgress(s, t, userId, date));
+  const doneCount = tasks.filter((t) => t.done).length;
+  const partial = tasks.reduce((a, t) => a + Math.min(1, t.ratio), 0);
+  const member = s.members.find((m) => m.roomId === roomId && m.userId === userId);
+  const anyActivity =
+    s.records.some((r) => r.roomId === roomId && r.userId === userId && r.recordDate === date) ||
+    s.checklistChecks.some((c) => c.roomId === roomId && c.userId === userId && c.checkDate === date);
+  return {
+    date,
+    tasks,
+    doneCount,
+    total: tasks.length,
+    ratio: tasks.length ? partial / tasks.length : anyActivity ? 1 : 0,
+    allDone: tasks.length > 0 && doneCount === tasks.length,
+    anyActivity,
+    resting: !!member?.restDates.includes(date),
+  };
+}
+
+/** 連續天數的慶祝點 */
+export const STREAK_MILESTONES = [3, 7, 14, 21, 30, 50, 100, 200, 365];
+
+/**
+ * 🔥 連續完成天數（某人在某房間）：
+ * - 那天至少完成一個該做的任務 → +1（全部完成另外顯示，不要求才算數，免得一忙就斷）
+ * - 休息日、沒有排任務的日子 → 不加也不斷（那天有做事的話照樣 +1）
+ * - 今天還沒完成 → 不斷（從昨天往回數）
+ */
+export function roomStreak(s: PrototypeState, roomId: ID, userId: ID = s.currentUserId, today: DateKey = todayKey()): number {
+  const room = getRoom(s, roomId);
+  if (!room) return 0;
+  const last = room.endDate !== null && room.endDate < today ? room.endDate : today;
+  let n = 0;
+  for (let d = last, i = 0; d >= room.startDate && i < 400; d = addDays(d, -1), i++) {
+    const st = dayStatus(s, roomId, userId, d);
+    if (st.doneCount > 0 || (st.total === 0 && st.anyActivity)) n++;
+    else if (st.resting || st.total === 0) continue;
+    else if (d === today) continue;
+    else break;
+  }
+  return n;
+}
+
+/** 首頁用：所有進行中房間裡最長的連續天數 */
+export function bestStreak(s: PrototypeState, userId: ID = s.currentUserId): { roomId: ID | null; days: number } {
+  let best = { roomId: null as ID | null, days: 0 };
+  for (const m of s.members.filter((x) => x.userId === userId)) {
+    const room = getRoom(s, m.roomId);
+    if (!room || room.status !== "active") continue;
+    const days = roomStreak(s, room.id, userId);
+    if (days > best.days) best = { roomId: room.id, days };
+  }
+  return best;
+}
+
+/** 今天的團隊看板：每個人完成幾趴 */
+export interface TeamMemberToday {
+  member: MemberWithProfile;
+  status: MemberDayStatus;
+  day: DayStatus;
+  /** 0..100 */
+  percent: number;
+  session?: TaskSession;
+  streak: number;
+}
+
+export function teamToday(s: PrototypeState, roomId: ID, date: DateKey = todayKey()): TeamMemberToday[] {
+  return getRoomMembers(s, roomId)
+    .map((member) => {
+      const day = dayStatus(s, roomId, member.userId, date);
+      const session = s.sessions.find((x) => x.roomId === roomId && x.userId === member.userId);
+      let status: MemberDayStatus = "not_started";
+      if (session?.status === "running") status = "active";
+      else if (day.allDone) status = "done";
+      else if (day.resting) status = "resting";
+      else if (day.ratio > 0 || session) status = "in_progress";
+      return { member, status, day, percent: Math.round(Math.min(1, day.ratio) * 100), session, streak: roomStreak(s, roomId, member.userId, date) };
+    })
+    .sort((a, b) => (a.member.userId === s.currentUserId ? -1 : b.member.userId === s.currentUserId ? 1 : b.percent - a.percent));
+}
+
+/** 航行背景：依時段（清晨／白天／夕陽／夜晚）＋快到終點時出現森林島 */
+export type SkyPhase = "dawn" | "day" | "sunset" | "night";
+
+export function skyPhase(now: Date = new Date()): SkyPhase {
+  const h = now.getHours();
+  if (h >= 5 && h < 8) return "dawn";
+  if (h >= 8 && h < 17) return "day";
+  if (h >= 17 && h < 19) return "sunset";
+  return "night";
+}
+
+/** 旅程第幾週（1 起算） */
+export function journeyWeek(room: Room, today: DateKey = todayKey()): number {
+  return Math.max(1, Math.floor(Math.max(0, diffDays(room.startDate, today)) / 7) + 1);
+}
+
+/* ───────── 貼文愛心與留言 ───────── */
+
+export function likesOf(s: PrototypeState, kind: PostKind, targetId: ID) {
+  return s.postLikes.filter((l) => l.targetKind === kind && l.targetId === targetId);
+}
+
+export function likedByMe(s: PrototypeState, kind: PostKind, targetId: ID) {
+  return s.postLikes.some((l) => l.targetKind === kind && l.targetId === targetId && l.userId === s.currentUserId);
+}
+
+export function commentsOf(s: PrototypeState, kind: PostKind, targetId: ID) {
+  return s.postComments.filter((c) => c.targetKind === kind && c.targetId === targetId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }

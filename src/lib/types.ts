@@ -98,6 +98,10 @@ export interface RoomMember {
   restDates: DateKey[];
   /** 通知設定 */
   notifyPrefs: NotifyPrefs;
+  /** 每日提醒時間 "HH:MM"；null＝不提醒（伺服器每 5 分鐘檢查，今天還沒有紀錄才推播） */
+  reminderTime: string | null;
+  /** 提醒用的時區（IANA） */
+  reminderTz: string;
 }
 
 export interface NotifyPrefs {
@@ -135,6 +139,15 @@ export interface Task {
    * - cumulative：輸入「做到第幾」（例如讀到第 56 頁），系統用 cumulativeDelta() 算出這次的量再存成紀錄
    */
   inputMode: InputMode;
+  /**
+   * 排程：空陣列＝每天；有值＝只有這些星期（0＝週日 … 6＝週六）。
+   * 不在排程的那天任務會收起來，也不影響連續天數。
+   */
+  scheduleDays: number[];
+  /** 一週 N 天（哪天做都可以）；null＝不用。設定時 scheduleDays 不使用 */
+  timesPerWeek: number | null;
+  /** 打勾型：數量型、目標 1，畫面顯示成一個大勾勾 */
+  simpleCheck: boolean;
   createdBy: ID;
   createdAt: ISOTime;
 }
@@ -194,6 +207,17 @@ export interface ChecklistItem {
   completedAt: ISOTime | null;
   completedBy: ID | null;
   sortOrder: number;
+  /** 每日清單：每天重新打勾（勾選存在 ChecklistCheck），isCompleted 不使用 */
+  isDaily: boolean;
+}
+
+/** 每日清單某一天的打勾 */
+export interface ChecklistCheck {
+  id: ID;
+  roomId: ID;
+  itemId: ID;
+  userId: ID;
+  checkDate: DateKey;
 }
 
 export type JournalVisibility = "private" | "room";
@@ -205,8 +229,34 @@ export interface JournalEntry {
   entryDate: DateKey;
   content: string;
   visibility: JournalVisibility;
+  /** 照片參照；null＝沒有 */
+  photo: string | null;
+  /** 從計時備註來的心得會連到任務 */
+  taskId: ID | null;
   createdAt: ISOTime;
   updatedAt: ISOTime;
+}
+
+/** 貼文（日誌心得／行動紀錄）的愛心與留言 */
+export type PostKind = "journal" | "record";
+
+export interface PostLike {
+  id: ID;
+  roomId: ID;
+  userId: ID;
+  targetKind: PostKind;
+  targetId: ID;
+  createdAt: ISOTime;
+}
+
+export interface PostComment {
+  id: ID;
+  roomId: ID;
+  userId: ID;
+  targetKind: PostKind;
+  targetId: ID;
+  content: string;
+  createdAt: ISOTime;
 }
 
 export type ReactionType = "cheer" | "great" | "keep_going" | "heart";
@@ -283,9 +333,12 @@ export interface PrototypeState {
   sessions: TaskSession[];
   records: TaskRecord[];
   checklistItems: ChecklistItem[];
+  checklistChecks: ChecklistCheck[];
   journalEntries: JournalEntry[];
   reactions: Reaction[];
   activities: ActivityLog[];
   messages: ChatMessage[];
   notifications: AppNotification[];
+  postLikes: PostLike[];
+  postComments: PostComment[];
 }

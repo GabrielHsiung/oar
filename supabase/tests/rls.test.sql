@@ -408,3 +408,34 @@ do $$ begin
   assert public.send_daily_reminders() = 0, '同一天不重複寄';
   assert (select count(*) from public.notifications where target_user_id = 'cccccccc-0000-0000-0000-000000000003' and sender_id is null and kind = 'nudge') = 1, '系統提醒';
 end $$;
+
+-- ── 15. v5 RPC：結束計時一起存備註、create_room 帶排程與每日清單
+select pg_temp.login(:C);
+set role authenticated;
+do $$
+declare r uuid; t uuid;
+begin
+  select id into r from public.rooms where name = 'C 的房間';
+  insert into public.tasks (room_id, title, tracking_type, target_value, unit, created_by) values (r, '專注', 'time', 30, '分鐘', auth.uid()) returning id into t;
+  perform public.start_timer(t);
+end $$;
+reset role;
+update public.task_sessions set accumulated_seconds = 600, status = 'paused', resumed_at = null where user_id = 'cccccccc-0000-0000-0000-000000000003';
+set role authenticated;
+do $$
+declare rid uuid := gen_random_uuid(); mins numeric; nr uuid;
+begin
+  mins := public.finish_timer_v2(rid, 'UTC', '讀完一章', null);
+  assert mins = 10, '10 分鐘';
+  assert (select note from public.task_records where id = rid) = '讀完一章', '紀錄 id 與備註由前端給';
+  nr := public.create_room(jsonb_build_object('name', '排程房', 'mission', 'm', 'motivation', 'x', 'startDate', current_date::text,
+    'goalMode', 'none', 'goalType', 'count', 'goalUnit', '次', 'goalTarget', 1,
+    'tasks', jsonb_build_array(
+      jsonb_build_object('title', '運動', 'trackingType', 'quantity', 'targetValue', 1, 'unit', '次', 'timesPerWeek', 3, 'simpleCheck', true),
+      jsonb_build_object('title', '平日讀書', 'trackingType', 'checklist', 'scheduleDays', jsonb_build_array(1,2,3,4,5), 'checklist', jsonb_build_array('單字', '閱讀'), 'checklistDaily', true))));
+  assert (select times_per_week from public.tasks where room_id = nr and title = '運動') = 3, '一週 N 天';
+  assert (select simple_check from public.tasks where room_id = nr and title = '運動'), '打勾型';
+  assert (select schedule_days from public.tasks where room_id = nr and title = '平日讀書') = '{1,2,3,4,5}', '平日';
+  assert (select bool_and(is_daily) from public.checklist_items where room_id = nr), '每日清單';
+end $$;
+reset role;

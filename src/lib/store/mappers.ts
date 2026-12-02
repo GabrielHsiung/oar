@@ -8,8 +8,11 @@ import type {
   ActivityLog,
   AppNotification,
   ChatMessage,
+  ChecklistCheck,
   ChecklistItem,
   JournalEntry,
+  PostComment,
+  PostLike,
   MissionRevision,
   PersonalGoal,
   Profile,
@@ -42,6 +45,9 @@ export const iso = (v: unknown): string => {
 const isoOrNull = (v: unknown): string | null => (v == null ? null : iso(v));
 const dateKey = (v: unknown): string => str(v).slice(0, 10);
 const dateList = (v: unknown): string[] => (Array.isArray(v) ? v.map(dateKey) : []);
+const intList = (v: unknown): number[] => (Array.isArray(v) ? v.map(num).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6) : []);
+/** time "HH:MM:SS" → "HH:MM" */
+const hhmm = (v: unknown): string | null => (v == null || v === "" ? null : String(v).slice(0, 5));
 const metadataOf = (v: unknown): ActivityLog["metadata"] => {
   let obj: unknown = v;
   if (typeof v === "string") {
@@ -134,6 +140,8 @@ export const fromMember = (r: Row): RoomMember => ({
   joinedAt: iso(r.joined_at),
   restDates: dateList(r.rest_dates),
   notifyPrefs: prefsOf(r.notify_prefs),
+  reminderTime: hhmm(r.reminder_time),
+  reminderTz: str(r.reminder_tz) || "Asia/Taipei",
 });
 
 export const fromTask = (r: Row): Task => ({
@@ -148,6 +156,9 @@ export const fromTask = (r: Row): Task => ({
   countsTowardRoom: bool(r.counts_toward_room),
   ownerId: strOrNull(r.owner_id),
   inputMode: (str(r.input_mode) || "amount") as Task["inputMode"],
+  scheduleDays: intList(r.schedule_days),
+  timesPerWeek: r.times_per_week == null ? null : num(r.times_per_week),
+  simpleCheck: bool(r.simple_check),
   createdBy: str(r.created_by),
   createdAt: iso(r.created_at),
 });
@@ -195,6 +206,61 @@ export const fromChecklistItem = (r: Row): ChecklistItem => ({
   completedAt: isoOrNull(r.completed_at),
   completedBy: strOrNull(r.completed_by),
   sortOrder: num(r.sort_order),
+  isDaily: bool(r.is_daily),
+});
+
+export const fromChecklistCheck = (r: Row): ChecklistCheck => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  itemId: str(r.item_id),
+  userId: str(r.user_id),
+  checkDate: dateKey(r.check_date),
+});
+
+export const toChecklistCheck = (x: ChecklistCheck): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  item_id: x.itemId,
+  user_id: x.userId,
+  check_date: x.checkDate,
+});
+
+export const fromPostLike = (r: Row): PostLike => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  userId: str(r.user_id),
+  targetKind: str(r.target_kind) as PostLike["targetKind"],
+  targetId: str(r.target_id),
+  createdAt: iso(r.created_at),
+});
+
+export const toPostLike = (x: PostLike): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  user_id: x.userId,
+  target_kind: x.targetKind,
+  target_id: x.targetId,
+  created_at: x.createdAt,
+});
+
+export const fromPostComment = (r: Row): PostComment => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  userId: str(r.user_id),
+  targetKind: str(r.target_kind) as PostComment["targetKind"],
+  targetId: str(r.target_id),
+  content: str(r.content),
+  createdAt: iso(r.created_at),
+});
+
+export const toPostComment = (x: PostComment): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  user_id: x.userId,
+  target_kind: x.targetKind,
+  target_id: x.targetId,
+  content: x.content,
+  created_at: x.createdAt,
 });
 
 export const fromJournal = (r: Row): JournalEntry => ({
@@ -204,6 +270,8 @@ export const fromJournal = (r: Row): JournalEntry => ({
   entryDate: dateKey(r.entry_date),
   content: str(r.content),
   visibility: str(r.visibility) as JournalEntry["visibility"],
+  photo: strOrNull(r.photo),
+  taskId: strOrNull(r.task_id),
   createdAt: iso(r.created_at),
   updatedAt: iso(r.updated_at),
 });
@@ -288,6 +356,8 @@ export const toMember = (x: RoomMember): Row => ({
   joined_at: x.joinedAt,
   rest_dates: x.restDates,
   notify_prefs: x.notifyPrefs,
+  reminder_time: x.reminderTime,
+  reminder_tz: x.reminderTz,
 });
 
 export const toTask = (x: Task): Row => ({
@@ -302,6 +372,9 @@ export const toTask = (x: Task): Row => ({
   counts_toward_room: x.countsTowardRoom,
   owner_id: x.ownerId,
   input_mode: x.inputMode,
+  schedule_days: x.scheduleDays,
+  times_per_week: x.timesPerWeek,
+  simple_check: x.simpleCheck,
   created_by: x.createdBy,
   created_at: x.createdAt,
 });
@@ -339,6 +412,7 @@ export const toChecklistItem = (x: ChecklistItem, roomId: string): Row => ({
   completed_at: x.completedAt,
   completed_by: x.completedBy,
   sort_order: x.sortOrder,
+  is_daily: x.isDaily,
 });
 
 export const toJournal = (x: JournalEntry): Row => ({
@@ -348,6 +422,8 @@ export const toJournal = (x: JournalEntry): Row => ({
   entry_date: x.entryDate,
   content: x.content,
   visibility: x.visibility,
+  photo: x.photo,
+  task_id: x.taskId,
   created_at: x.createdAt,
   updated_at: x.updatedAt,
 });

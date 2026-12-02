@@ -9,6 +9,9 @@
 import type { ChecklistItem, ID, PrototypeState } from "../types";
 import {
   toActivity,
+  toChecklistCheck,
+  toPostComment,
+  toPostLike,
   toChecklistItem,
   toJournal,
   toMember,
@@ -29,6 +32,9 @@ export type SyncedKey =
   | "tasks"
   | "personalGoals"
   | "checklistItems"
+  | "checklistChecks"
+  | "postLikes"
+  | "postComments"
   | "records"
   | "journalEntries"
   | "activities"
@@ -43,6 +49,9 @@ export type TableName =
   | "tasks"
   | "personal_goals"
   | "checklist_items"
+  | "checklist_checks"
+  | "post_likes"
+  | "post_comments"
   | "task_records"
   | "journal_entries"
   | "activity_logs"
@@ -112,14 +121,14 @@ export const TABLE_SPECS: TableSpec[] = [
     key: "members",
     table: "room_members",
     toRow: (x) => toMember(x as PrototypeState["members"][number]),
-    updatable: ["rest_dates", "notify_prefs"],
+    updatable: ["rest_dates", "notify_prefs", "reminder_time", "reminder_tz"],
     canDelete: true,
   },
   {
     key: "tasks",
     table: "tasks",
     toRow: (x) => toTask(x as PrototypeState["tasks"][number]),
-    updatable: ["title", "description", "target_value", "target_period", "unit", "counts_toward_room", "input_mode"],
+    updatable: ["title", "description", "target_value", "target_period", "unit", "counts_toward_room", "input_mode", "schedule_days", "times_per_week", "simple_check"],
     canDelete: true,
   },
   {
@@ -141,6 +150,13 @@ export const TABLE_SPECS: TableSpec[] = [
     canDelete: true,
   },
   {
+    key: "checklistChecks",
+    table: "checklist_checks",
+    toRow: (x) => toChecklistCheck(x as PrototypeState["checklistChecks"][number]),
+    updatable: [],
+    canDelete: true,
+  },
+  {
     key: "records",
     table: "task_records",
     toRow: (x) => toRecord(x as PrototypeState["records"][number]),
@@ -151,7 +167,7 @@ export const TABLE_SPECS: TableSpec[] = [
     key: "journalEntries",
     table: "journal_entries",
     toRow: (x) => toJournal(x as PrototypeState["journalEntries"][number]),
-    updatable: ["content", "visibility", "updated_at"],
+    updatable: ["content", "visibility", "updated_at", "photo"],
     canDelete: true,
   },
   {
@@ -172,6 +188,20 @@ export const TABLE_SPECS: TableSpec[] = [
     key: "messages",
     table: "messages",
     toRow: (x) => toMessage(x as PrototypeState["messages"][number]),
+    updatable: [],
+    canDelete: true,
+  },
+  {
+    key: "postLikes",
+    table: "post_likes",
+    toRow: (x) => toPostLike(x as PrototypeState["postLikes"][number]),
+    updatable: [],
+    canDelete: true,
+  },
+  {
+    key: "postComments",
+    table: "post_comments",
+    toRow: (x) => toPostComment(x as PrototypeState["postComments"][number]),
     updatable: [],
     canDelete: true,
   },

@@ -6,8 +6,11 @@
 import { addDays, todayKey } from "../dates";
 import type {
   ActivityLog,
+  ChecklistCheck,
   ChecklistItem,
   JournalEntry,
+  PostComment,
+  PostLike,
   PersonalGoal,
   Profile,
   PrototypeState,
@@ -19,7 +22,13 @@ import type {
   TaskSession,
 } from "../types";
 
-export const SEED_VERSION = 5;
+export const SEED_VERSION = 6;
+
+/** 假資料寫起來省略 v5 新欄位，最後再補上預設值 */
+type SeedTask = Omit<Task, "scheduleDays" | "timesPerWeek" | "simpleCheck"> & Partial<Pick<Task, "scheduleDays" | "timesPerWeek" | "simpleCheck">>;
+type SeedMember = Omit<RoomMember, "reminderTime" | "reminderTz"> & Partial<Pick<RoomMember, "reminderTime" | "reminderTz">>;
+type SeedItem = Omit<ChecklistItem, "isDaily"> & Partial<Pick<ChecklistItem, "isDaily">>;
+type SeedJournal = Omit<JournalEntry, "photo" | "taskId"> & Partial<Pick<JournalEntry, "photo" | "taskId">>;
 
 /** 可重現的亂數，讓每次產生的假資料一樣 */
 function rng(seed: number) {
@@ -52,13 +61,14 @@ export function createSeed(now: Date = new Date()): PrototypeState {
   ];
 
   const rooms: Room[] = [];
-  const members: RoomMember[] = [];
-  const tasks: Task[] = [];
+  const members: SeedMember[] = [];
+  const tasks: SeedTask[] = [];
   const personalGoals: PersonalGoal[] = [];
   const records: TaskRecord[] = [];
   const sessions: TaskSession[] = [];
-  const checklistItems: ChecklistItem[] = [];
-  const journalEntries: JournalEntry[] = [];
+  const checklistItems: SeedItem[] = [];
+  const checklistChecks: ChecklistCheck[] = [];
+  const journalEntries: SeedJournal[] = [];
   const reactions: Reaction[] = [];
   const activities: ActivityLog[] = [];
 
@@ -82,7 +92,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
    */
   const fillDaily = (opts: {
     roomId: string;
-    task: Task;
+    task: SeedTask;
     people: { userId: string; target: number; diligence: number }[];
     start: string;
     end: string;
@@ -154,7 +164,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
     addMembers(roomId, [ME, "u-ming", "u-hua", "u-mei", "u-zhe"], start);
     members.find((m) => m.roomId === roomId && m.userId === "u-zhe")!.restDates.push(today);
 
-    const tRead: Task = {
+    const tRead: SeedTask = {
       id: "task-bible-read",
       roomId,
       title: "每日讀經",
@@ -169,7 +179,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       createdBy: ME,
       createdAt: at(addDays(start, -3), 21),
     };
-    const tChapters: Task = {
+    const tChapters: SeedTask = {
       id: "task-bible-chapters",
       roomId,
       title: "讀完的章數",
@@ -184,7 +194,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       createdBy: ME,
       createdAt: at(addDays(start, -3), 21),
     };
-    const tNote: Task = {
+    const tNote: SeedTask = {
       id: "task-bible-note",
       roomId,
       title: "今天的領受",
@@ -349,7 +359,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       createdAt: at(addDays(start, -2), 22),
     });
     addMembers(roomId, ["u-hua", ME, "u-zhe"], start);
-    const tStudy: Task = {
+    const tStudy: SeedTask = {
       id: "task-exam-study",
       roomId,
       title: "每日讀書",
@@ -364,7 +374,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       createdBy: "u-hua",
       createdAt: at(addDays(start, -2), 22),
     };
-    const tQuiz: Task = {
+    const tQuiz: SeedTask = {
       id: "task-exam-quiz",
       roomId,
       title: "考古題",
@@ -439,6 +449,64 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       { id: id("a"), roomId, userId: ME, activityType: "record_added", metadata: { taskTitle: "考古題", value: 12, unit: "題" }, createdAt: new Date(now.getTime() - 130 * 60_000).toISOString() },
       { id: id("a"), roomId, userId: "u-hua", activityType: "milestone", metadata: { percent: 25 }, createdAt: new Date(now.getTime() - 9 * 86_400_000).toISOString() },
     );
+    // v5：打勾型「運動」一週 3 天（我的個人任務）、平日的「每日讀書清單」
+    tasks.push(
+      {
+        id: "task-exam-gym",
+        roomId,
+        title: "運動",
+        description: "一週三天，動一動就打勾。",
+        trackingType: "quantity",
+        targetValue: 1,
+        targetPeriod: "daily",
+        unit: "次",
+        countsTowardRoom: false,
+        ownerId: ME,
+        inputMode: "amount",
+        timesPerWeek: 3,
+        simpleCheck: true,
+        createdBy: ME,
+        createdAt: at(addDays(start, 1), 21),
+      },
+      {
+        id: "task-exam-daily",
+        roomId,
+        title: "每日讀書清單",
+        description: "平日三件小事，全部勾完就是今天完成。",
+        trackingType: "checklist",
+        targetValue: 0,
+        targetPeriod: "daily",
+        unit: "項",
+        countsTowardRoom: false,
+        ownerId: null,
+        inputMode: "amount",
+        scheduleDays: [1, 2, 3, 4, 5],
+        createdBy: "u-hua",
+        createdAt: at(addDays(start, -2), 22),
+      },
+    );
+    for (let d = 1; d < 40; d++) {
+      const day = addDays(start, d);
+      if (day >= today || rand() > 0.45) continue;
+      records.push({ id: id("r"), roomId, taskId: "task-exam-gym", userId: ME, value: 1, recordDate: day, note: "", photo: null, recordSource: "input", createdAt: at(day, 19) });
+    }
+    const dailyItems = ["背 30 個單字", "讀一篇論文摘要", "整理今天的錯題"].map((title, i) => {
+      const item: SeedItem = { id: `c-exam-daily-${i}`, taskId: "task-exam-daily", userId: null, title, isCompleted: false, completedAt: null, completedBy: null, sortOrder: i, isDaily: true };
+      checklistItems.push(item);
+      return item;
+    });
+    for (let back = 0; back <= 9; back++) {
+      const day = addDays(today, -back);
+      const wd = new Date(day + "T12:00:00").getDay();
+      if (wd === 0 || wd === 6) continue;
+      for (const [userId, p] of [[ME, 0.97], ["u-hua", 0.9], ["u-zhe", 0.6]] as const) {
+        dailyItems.forEach((it, i) => {
+          if (back === 0 && (userId === ME ? i > 0 : userId === "u-zhe")) return;
+          if (back > 0 && rand() > p) return;
+          checklistChecks.push({ id: id("ck"), roomId, itemId: it.id, userId, checkDate: day });
+        });
+      }
+    }
     journalEntries.push({
       id: id("j"),
       roomId,
@@ -481,7 +549,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       createdAt: at(addDays(start, -1), 23),
     });
     addMembers(roomId, ["u-zhe", ME], start);
-    const tMilestone: Task = {
+    const tMilestone: SeedTask = {
       id: "task-web-milestones",
       roomId,
       title: "共同里程碑",
@@ -496,7 +564,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       createdBy: "u-zhe",
       createdAt: at(addDays(start, -1), 23),
     };
-    const tTodo: Task = {
+    const tTodo: SeedTask = {
       id: "task-web-todo",
       roomId,
       title: "我的待辦",
@@ -511,7 +579,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       createdBy: "u-zhe",
       createdAt: at(addDays(start, -1), 23),
     };
-    const tWork: Task = {
+    const tWork: SeedTask = {
       id: "task-web-work",
       roomId,
       title: "動手做",
@@ -600,7 +668,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       createdAt: at(addDays(start, -2), 21),
     });
     addMembers(roomId, ["u-mei", ME, "u-ming"], start);
-    const tMove: Task = {
+    const tMove: SeedTask = {
       id: "task-run-move",
       roomId,
       title: "運動時間",
@@ -679,6 +747,22 @@ export function createSeed(now: Date = new Date()): PrototypeState {
     readAt: null,
   }));
 
+  // 貼文互動：幾則日誌的愛心與留言
+  const shared = journalEntries.filter((j) => j.roomId === "room-bible" && j.visibility === "room");
+  const postLikes: PostLike[] = [];
+  const postComments: PostComment[] = [];
+  shared.forEach((j, i) => {
+    ["u-ming", "u-hua", ME, "u-mei"].slice(0, 1 + (i % 4)).forEach((userId) => {
+      if (userId !== j.userId) postLikes.push({ id: id("lk"), roomId: j.roomId, userId, targetKind: "journal", targetId: j.id, createdAt: j.createdAt });
+    });
+  });
+  if (shared[0]) {
+    postComments.push(
+      { id: id("cm"), roomId: "room-bible", userId: "u-ming", targetKind: "journal", targetId: shared[0].id, content: "這段我也好有感！", createdAt: new Date(now.getTime() - 40 * 60_000).toISOString() },
+      { id: id("cm"), roomId: "room-bible", userId: ME, targetKind: "journal", targetId: shared[0].id, content: "主人的慷慨 🙏", createdAt: new Date(now.getTime() - 20 * 60_000).toISOString() },
+    );
+  }
+
   return {
     version: SEED_VERSION,
     currentUserId: ME,
@@ -695,16 +779,19 @@ export function createSeed(now: Date = new Date()): PrototypeState {
         editedAt: at(addDays(today, -15), 22),
       },
     ],
-    members,
-    tasks,
+    members: members.map((m) => ({ reminderTime: m.userId === ME && m.roomId === "room-bible" ? "21:00" : null, reminderTz: "Asia/Taipei", ...m })),
+    tasks: tasks.map((t) => ({ scheduleDays: [], timesPerWeek: null, simpleCheck: false, ...t })),
     personalGoals,
     sessions,
     records,
-    checklistItems,
-    journalEntries,
+    checklistItems: checklistItems.map((c) => ({ isDaily: false, ...c })),
+    checklistChecks,
+    journalEntries: journalEntries.map((j) => ({ photo: null, taskId: null, ...j })),
     reactions,
     activities,
     messages,
     notifications,
+    postLikes,
+    postComments,
   };
 }

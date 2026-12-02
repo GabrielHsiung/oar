@@ -7,10 +7,9 @@
  * - Realtime 變更防抖 600ms 重新讀取；寫入進行中時延到佇列清空後再讀，避免蓋掉樂觀狀態。
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ActivityLog, PrototypeState } from "../types";
+import type { PrototypeState } from "../types";
 import { buildBaseActions, fail, type JoinResult, type PrototypeActions, type Result } from "./actions";
 import { diffStates } from "./diff";
-import { toActivity } from "./mappers";
 import { applyOps, callRpc, createRoomPayload, emptyState, loadSnapshot, subscribeChanges, SyncError } from "./supabase-backend";
 
 export interface LiveListeners {
@@ -236,6 +235,12 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
     sendReaction: guard(base.sendReaction),
     setRestToday: guard(base.setRestToday),
     addTask: guard(base.addTask),
+    toggleDailyCheck: guard(base.toggleDailyCheck),
+    toggleSimpleCheck: guard(base.toggleSimpleCheck),
+    toggleLike: guard(base.toggleLike),
+    addComment: guard(base.addComment),
+    deleteComment: guard(base.deleteComment),
+    setReminder: guard(base.setReminder),
 
     startTimer(roomId, taskId) {
       if (!me()) return needLogin;
@@ -255,20 +260,31 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
       if (r.ok) engine.rpc("resume_timer");
       return r;
     },
-    finishTimer() {
+    finishTimer(opts = {}) {
       if (!me()) return needLogin;
       const prev = engine.get();
-      if (!prev.sessions.some((x) => x.userId === me())) return base.finishTimer();
-      const r = localOnly(() => base.finishTimer());
-      // 伺服器的 finish_timer 不會寫里程碑動態：本地算出的里程碑在 RPC 成功存下紀錄後補寫
-      const before = new Set(prev.activities.map((a) => a.id));
-      const milestones: ActivityLog[] = engine.get().activities.filter((a) => !before.has(a.id) && a.activityType === "milestone");
+      const cur = prev.sessions.find((x) => x.userId === me());
+      if (!cur) return base.finishTimer(opts);
+      const r = localOnly(() => base.finishTimer(opts));
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (!r.ok || !r.recordId) {
+        // 不到 1 分鐘：伺服器一樣只刪掉計時、不存紀錄
+        engine.rpc("finish_timer_v2", { p_id: null, p_tz: tz });
+        return r;
+      }
+      const main = engine.get().records.find((x) => x.id === r.recordId)!;
+      // 主紀錄由 RPC 寫（順便刪掉計時）；其他（同時算進的任務、私人心得、動態、里程碑）走差異同步
+      const ops = diffStates(prev, engine.get())
+        .map((op) => (op.kind === "insert" && op.table === "task_records" ? { ...op, rows: op.rows.filter((row) => row.id !== main.id) } : op))
+        .filter((op) => op.kind !== "insert" || op.rows.length > 0);
       engine.write(async () => {
-        const minutes = await callRpc<number | string>(engine.client, "finish_timer", { p_tz: tz });
-        if (Number(minutes) > 0 && milestones.length) {
-          await applyOps(engine.client, [{ kind: "insert", table: "activity_logs", rows: milestones.map(toActivity) }]);
-        }
+        const minutes = await callRpc<number | string>(engine.client, "finish_timer_v2", {
+          p_id: main.id,
+          p_tz: tz,
+          p_note: main.note,
+          p_photo: main.photo,
+        });
+        if (Number(minutes) > 0 && ops.length) await applyOps(engine.client, ops);
       }, true);
       return r;
     },

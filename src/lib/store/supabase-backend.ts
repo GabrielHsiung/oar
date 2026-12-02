@@ -8,7 +8,10 @@ import type { ChecklistItem, ID, PrototypeState, Room, Task } from "../types";
 import type { SyncOp } from "./diff";
 import {
   fromActivity,
+  fromChecklistCheck,
   fromChecklistItem,
+  fromPostComment,
+  fromPostLike,
   fromJournal,
   fromMember,
   fromMessage,
@@ -57,11 +60,14 @@ export function emptyState(currentUserId: ID = ""): PrototypeState {
     sessions: [],
     records: [],
     checklistItems: [],
+    checklistChecks: [],
     journalEntries: [],
     reactions: [],
     activities: [],
     messages: [],
     notifications: [],
+    postLikes: [],
+    postComments: [],
   };
 }
 
@@ -89,7 +95,7 @@ async function fetchAll(client: SupabaseClient, table: string, order: string[]):
 
 /** 平行讀取所有我看得到的資料（RLS 會過濾），組成 PrototypeState */
 export async function loadSnapshot(client: SupabaseClient, userId: ID): Promise<PrototypeState> {
-  const [profiles, rooms, members, revisions, tasks, goals, sessions, records, checklist, journal, activities, reactions, messages, notifications] =
+  const [profiles, rooms, members, revisions, tasks, goals, sessions, records, checklist, journal, activities, reactions, messages, notifications, checks, likes, comments] =
     await Promise.all([
       fetchAll(client, "profiles", ["id"]),
       fetchAll(client, "rooms", ["created_at", "id"]),
@@ -105,6 +111,9 @@ export async function loadSnapshot(client: SupabaseClient, userId: ID): Promise<
       fetchAll(client, "reactions", ["created_at", "id"]),
       fetchAll(client, "messages", ["created_at", "id"]),
       fetchAll(client, "notifications", ["created_at", "id"]),
+      fetchAll(client, "checklist_checks", ["check_date", "id"]),
+      fetchAll(client, "post_likes", ["created_at", "id"]),
+      fetchAll(client, "post_comments", ["created_at", "id"]),
     ]);
   return {
     version: SEED_VERSION,
@@ -123,6 +132,9 @@ export async function loadSnapshot(client: SupabaseClient, userId: ID): Promise<
     activities: activities.map(fromActivity),
     messages: messages.map(fromMessage),
     notifications: notifications.map(fromNotification),
+    checklistChecks: checks.map(fromChecklistCheck),
+    postLikes: likes.map(fromPostLike),
+    postComments: comments.map(fromPostComment),
   };
 }
 
@@ -177,6 +189,11 @@ export function createRoomPayload(room: Room, tasks: Task[], items: ChecklistIte
       targetPeriod: t.targetPeriod,
       unit: t.unit,
       countsTowardRoom: t.countsTowardRoom,
+      inputMode: t.inputMode,
+      scheduleDays: t.scheduleDays,
+      timesPerWeek: t.timesPerWeek,
+      simpleCheck: t.simpleCheck,
+      checklistDaily: items.some((c) => c.taskId === t.id && c.isDaily),
       checklist: items
         .filter((c) => c.taskId === t.id)
         .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -203,6 +220,9 @@ export const REALTIME_TABLES = [
   "notifications",
   "personal_goals",
   "profiles",
+  "checklist_checks",
+  "post_likes",
+  "post_comments",
 ] as const;
 
 /** 任何一張表有變更就呼叫 onChange；回傳取消訂閱函式 */
