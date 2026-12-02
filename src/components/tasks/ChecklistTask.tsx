@@ -1,16 +1,15 @@
 "use client";
 
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Lock, Pencil, Plus, Trash2, Users, X } from "lucide-react";
 import { useState } from "react";
-import { Button, IconButton } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Field";
+import { Pill } from "@/components/ui/App";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { ChecklistItem, Room, Task } from "@/lib/types";
 import { ConfirmSheet } from "./ConfirmSheet";
-import { TaskBlock } from "./TaskBlock";
+import { RoundButton, TaskCard } from "./TaskCard";
 
 /**
  * D-4 Checklist：勾選、新增、改名、刪除。
@@ -64,34 +63,41 @@ export function ChecklistTask({ task, readOnly }: { room: Room; task: Task; read
   };
 
   return (
-    <TaskBlock task={task} value={p.value} target={p.target} ratio={p.ratio} done={p.done}>
-      <div className="mb-1 flex items-center justify-between">
-        <p className="text-[13px] text-ink-500">{shared ? "共同項目：大家都看得到，誰完成都算。" : "只有你看得到的個人項目。"}</p>
+    <TaskCard task={task} value={p.value} target={p.target} ratio={p.ratio} done={p.done}>
+      <div className="-mt-1 mb-1 flex items-center justify-between">
+        {shared ? (
+          <Pill icon={Users} tone="sea">
+            共同
+          </Pill>
+        ) : (
+          <Pill icon={Lock} tone="sand">
+            私人
+          </Pill>
+        )}
         {!readOnly && items.length > 0 && (
-          <button
-            type="button"
+          <RoundButton
+            icon={editMode ? Check : Pencil}
+            label={editMode ? "完成編輯" : "編輯項目"}
+            variant={editMode ? "sea" : "ghost"}
+            iconSize={18}
+            aria-pressed={editMode}
             onClick={() => {
               setEditMode((v) => !v);
               setRenaming(null);
             }}
-            className="shrink-0 text-[13px] font-medium text-sea-600 hover:underline"
-          >
-            {editMode ? "完成編輯" : "編輯"}
-          </button>
+          />
         )}
       </div>
 
-      {items.length === 0 ? (
-        <p className="py-2 text-[13px] text-ink-500">還沒有項目{readOnly ? "。" : "，在下面新增第一個吧。"}</p>
-      ) : (
+      {items.length > 0 && (
         <ul className="divide-y divide-line">
           {items.map((item) => {
             const isRenaming = renaming?.id === item.id;
             return (
-              <li key={item.id} className="flex min-h-12 items-center gap-2">
+              <li key={item.id} className="flex min-h-14 items-center gap-2">
                 {isRenaming ? (
                   <>
-                    <Input
+                    <input
                       aria-label="項目名稱"
                       autoFocus
                       value={renaming.title}
@@ -100,14 +106,10 @@ export function ChecklistTask({ task, readOnly }: { room: Room; task: Task; read
                         if (e.key === "Enter") saveRename();
                         if (e.key === "Escape") setRenaming(null);
                       }}
-                      className="my-1.5 flex-1"
+                      className="my-1.5 h-11 min-w-0 flex-1 rounded-full bg-sand-100 px-4 text-[15px] text-ink-900 focus:outline-none focus:ring-2 focus:ring-sea-400"
                     />
-                    <IconButton label="儲存名稱" onClick={saveRename} className="text-leaf-600">
-                      <Check size={20} />
-                    </IconButton>
-                    <IconButton label="取消" onClick={() => setRenaming(null)}>
-                      <X size={20} />
-                    </IconButton>
+                    <RoundButton icon={Check} label="儲存名稱" variant="leaf" onClick={saveRename} />
+                    <RoundButton icon={X} label="取消" variant="soft" onClick={() => setRenaming(null)} />
                   </>
                 ) : (
                   <>
@@ -115,18 +117,18 @@ export function ChecklistTask({ task, readOnly }: { room: Room; task: Task; read
                       type="button"
                       role="checkbox"
                       aria-checked={item.isCompleted}
-                      disabled={readOnly}
+                      disabled={readOnly || editMode}
                       onClick={() => toggle(item)}
-                      className="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left disabled:cursor-default"
+                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left transition-transform active:scale-[0.98] disabled:cursor-default disabled:active:scale-100"
                     >
                       <span
                         className={cn(
-                          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-2",
-                          item.isCompleted ? "bg-leaf-500 text-white ring-leaf-500" : "bg-white ring-ink-300",
+                          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors",
+                          item.isCompleted ? "bg-leaf-500 text-white" : "bg-white ring-2 ring-ink-300 ring-inset",
                         )}
                         aria-hidden
                       >
-                        {item.isCompleted && <Check size={16} strokeWidth={3} />}
+                        {item.isCompleted && <Check size={18} strokeWidth={3} />}
                       </span>
                       <span className={cn("min-w-0 text-[15px] break-words", item.isCompleted ? "text-ink-500 line-through" : "text-ink-900")}>
                         {item.title}
@@ -134,12 +136,8 @@ export function ChecklistTask({ task, readOnly }: { room: Room; task: Task; read
                     </button>
                     {editMode && !readOnly && (
                       <>
-                        <IconButton label="改名" onClick={() => setRenaming({ id: item.id, title: item.title })}>
-                          <Pencil size={18} />
-                        </IconButton>
-                        <IconButton label="刪除" onClick={() => setDeleting(item)} className="text-ink-500">
-                          <Trash2 size={18} />
-                        </IconButton>
+                        <RoundButton icon={Pencil} label="改名" variant="ghost" iconSize={18} onClick={() => setRenaming({ id: item.id, title: item.title })} />
+                        <RoundButton icon={Trash2} label="刪除" variant="ghost" iconSize={18} onClick={() => setDeleting(item)} />
                       </>
                     )}
                   </>
@@ -149,20 +147,21 @@ export function ChecklistTask({ task, readOnly }: { room: Room; task: Task; read
           })}
         </ul>
       )}
+      {readOnly && items.length === 0 && <p className="text-[13px] text-ink-500">沒有項目</p>}
 
       {!readOnly && (
-        <form onSubmit={add} className="mt-3 flex gap-2">
-          <Input
+        <form onSubmit={add} className={cn("flex min-h-14 items-center gap-3", items.length > 0 && "border-t border-line")}>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sea-50 text-sea-600" aria-hidden>
+            <Plus size={18} strokeWidth={2.4} />
+          </span>
+          <input
             aria-label={shared ? "新增共同項目" : "新增項目"}
             placeholder={shared ? "新增共同項目" : "新增項目"}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            className="flex-1"
+            className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-ink-900 placeholder:text-ink-300 focus:outline-none"
           />
-          <Button type="submit" variant="secondary" disabled={!draft.trim()}>
-            <Plus size={18} />
-            新增
-          </Button>
+          {draft.trim() && <RoundButton icon={Check} type="submit" label="新增" variant="sea" />}
         </form>
       )}
 
@@ -178,6 +177,6 @@ export function ChecklistTask({ task, readOnly }: { room: Room; task: Task; read
           toast(r.ok ? "已刪除項目" : r.error, r.ok ? "info" : "error");
         }}
       />
-    </TaskBlock>
+    </TaskCard>
   );
 }

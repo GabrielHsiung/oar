@@ -1,5 +1,8 @@
-import { CircleCheck, Flag, Sailboat } from "lucide-react";
-import { formatDateLong, toDateKey } from "@/lib/dates";
+import { CircleCheck, Flag, Quote, Trophy } from "lucide-react";
+import { Card, IconTile, ListRow } from "@/components/ui/App";
+import { Avatar } from "@/components/ui/Avatar";
+import { cn } from "@/lib/cn";
+import { formatDateShort, toDateKey } from "@/lib/dates";
 import type { ActivityLog, ChecklistItem, JournalEntry, Profile } from "@/lib/types";
 
 const nameOf = (profiles: Profile[], id: string | null, me: string) =>
@@ -8,58 +11,66 @@ const nameOf = (profiles: Profile[], id: string | null, me: string) =>
 /** 完成的共同里程碑 */
 export function CompletedChecklist({ items, profiles, me }: { items: ChecklistItem[]; profiles: Profile[]; me: string }) {
   return (
-    <ul className="space-y-2">
-      {items.map((c) => (
-        <li key={c.id} className="flex items-start gap-2.5">
-          <CircleCheck size={20} className="mt-0.5 shrink-0 text-leaf-500" />
-          <div className="min-w-0">
-            <p className="text-[15px] text-ink-900">{c.title}</p>
-            <p className="text-[13px] text-ink-500">
-              {c.completedAt ? `${formatDateLong(toDateKey(new Date(c.completedAt)))}・` : ""}
-              {nameOf(profiles, c.completedBy, me)}完成
-            </p>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <Card className="py-1.5">
+      <ul className="divide-y divide-line">
+        {items.map((c) => (
+          <li key={c.id}>
+            <ListRow
+              leading={<IconTile icon={CircleCheck} tone="leaf" size="sm" />}
+              title={c.title}
+              subtitle={`${c.completedAt ? `${formatDateShort(toDateKey(new Date(c.completedAt)))} · ` : ""}${nameOf(profiles, c.completedBy, me)}`}
+            />
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
-/** 幾則房間共享心得（不會出現別人的私人日誌） */
+/** 房間共享心得：橫向滑動的卡片（不會出現別人的私人日誌） */
 export function SharedJournalList({ entries, profiles, me }: { entries: JournalEntry[]; profiles: Profile[]; me: string }) {
   return (
-    <ul className="space-y-4">
-      {entries.map((j) => (
-        <li key={j.id}>
-          <blockquote className="border-l-2 border-sand-300 pl-3 text-[15px] leading-relaxed text-ink-900">{j.content}</blockquote>
-          <p className="mt-1 pl-3.5 text-[13px] text-ink-500">
-            — {nameOf(profiles, j.userId, me)}，{formatDateLong(j.entryDate)}
-          </p>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** 旅程中的重要紀錄：里程碑、結束 */
-export function Highlights({ items }: { items: ActivityLog[] }) {
-  return (
-    <ol className="space-y-3">
-      {items.map((a) => {
-        const ended = a.activityType === "journey_ended";
-        const Icon = ended ? Sailboat : Flag;
+    <ul className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none]">
+      {entries.map((j) => {
+        const p = profiles.find((x) => x.id === j.userId);
         return (
-          <li key={a.id} className="flex items-center gap-3">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-leaf-100 text-leaf-600" aria-hidden>
-              <Icon size={18} />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[15px] text-ink-900">{ended ? "旅程抵達終點" : `共同進度達到 ${a.metadata.percent}%`}</p>
-              <p className="text-[13px] text-ink-500">{formatDateLong(toDateKey(new Date(a.createdAt)))}</p>
-            </div>
+          <li key={j.id} className="w-[78%] shrink-0 snap-start">
+            <Card className="flex h-full flex-col">
+              <Quote size={20} className="text-coral-400" aria-hidden />
+              <p className="mt-2 line-clamp-5 flex-1 text-[15px] leading-relaxed text-ink-900">{j.content}</p>
+              <div className="mt-3 flex items-center gap-2">
+                {p && <Avatar name={p.displayName} tone={p.avatarTone} size="sm" />}
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink-700">{nameOf(profiles, j.userId, me)}</span>
+                <span className="tabular text-[12px] text-ink-500">{formatDateShort(j.entryDate)}</span>
+              </div>
+            </Card>
           </li>
         );
       })}
-    </ol>
+    </ul>
+  );
+}
+
+/** 旅程中的重要時刻：Flag 圖示時間軸（里程碑、抵達終點） */
+export function Highlights({ items }: { items: ActivityLog[] }) {
+  return (
+    <Card>
+      <ol>
+        {items.map((a, i) => {
+          const ended = a.activityType === "journey_ended";
+          const last = i === items.length - 1;
+          return (
+            <li key={a.id} className="relative flex gap-3">
+              {!last && <span className="absolute top-9 bottom-0 left-4 w-0.5 -translate-x-1/2 rounded-full bg-leaf-100" aria-hidden />}
+              <IconTile icon={ended ? Trophy : Flag} tone="leaf" solid={ended} size="sm" />
+              <div className={cn("min-w-0 flex-1 pt-1", !last && "pb-5")}>
+                <p className="text-[15px] font-semibold text-ink-900">{ended ? "抵達終點" : `共同進度 ${a.metadata.percent}%`}</p>
+                <p className="tabular text-[12px] text-ink-500">{formatDateShort(toDateKey(new Date(a.createdAt)))}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </Card>
   );
 }

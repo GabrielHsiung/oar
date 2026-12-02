@@ -1,6 +1,8 @@
 "use client";
 
+import { Anchor, Square, TriangleAlert, Trophy } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { IconTile } from "@/components/ui/App";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
@@ -25,17 +27,29 @@ export function EndJourneySheet({ room, open, onClose }: { room: Room; open: boo
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="要結束這段旅程嗎？">
-      <p className="text-[15px] leading-relaxed text-ink-700">
-        結束後，「{room.name}」會停止記錄新的進度，所有夥伴進行中的計時也會一起停止。大家會看到這段旅程的成果回顧。
-      </p>
-      <p className="mt-2 text-[13px] text-ink-500">這個動作在示範版無法復原。</p>
-      <div className="mt-5 flex gap-2">
-        <Button variant="secondary" className="flex-1" onClick={onClose}>
+    <Sheet open={open} onClose={onClose} title="結束旅程？">
+      <div className="flex flex-col items-center text-center">
+        <IconTile icon={Anchor} tone="coral" size="xl" />
+        <p className="mt-3 text-[17px] font-bold text-ink-900">{room.name}</p>
+        <ul className="mt-4 w-full space-y-2 text-left">
+          {[
+            { icon: Square, text: "停止記錄新進度與所有計時" },
+            { icon: Trophy, text: "大家會看到成果回顧" },
+            { icon: TriangleAlert, text: "示範版無法復原" },
+          ].map(({ icon, text }) => (
+            <li key={text} className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5 shadow-[var(--shadow-card)]">
+              <IconTile icon={icon} tone="sand" size="sm" />
+              <span className="text-[14px] text-ink-700">{text}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="mt-5 grid grid-cols-2 gap-2">
+        <Button variant="secondary" size="lg" onClick={onClose}>
           再想想
         </Button>
-        <Button variant="danger" className="flex-1" onClick={confirm}>
-          確定結束旅程
+        <Button variant="danger" size="lg" onClick={confirm}>
+          確定結束
         </Button>
       </div>
     </Sheet>

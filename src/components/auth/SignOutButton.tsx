@@ -2,11 +2,12 @@
 
 import { LogOut } from "lucide-react";
 import { useState } from "react";
+import { ListRow } from "@/components/ui/App";
 import { useToast } from "@/components/ui/Toast";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
-/** 右上角的登出按鈕（正式模式） */
-export function SignOutButton() {
+/** 登出（正式模式）：回到首頁 */
+export function useSignOut() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
@@ -23,15 +24,20 @@ export function SignOutButton() {
     window.location.assign("/");
   };
 
+  return { signOut, busy };
+}
+
+/** 選單列裡的登出（放在 Sheet / Card 裡） */
+export function SignOutButton() {
+  const { signOut, busy } = useSignOut();
   return (
-    <button
-      type="button"
-      onClick={signOut}
-      disabled={busy}
-      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] text-ink-500 hover:bg-sand-100 focus-visible:outline-2 focus-visible:outline-sea-500 disabled:opacity-50"
-    >
-      <LogOut size={18} aria-hidden />
-      {busy ? "登出中…" : "登出"}
-    </button>
+    <ListRow
+      icon={LogOut}
+      tone="coral"
+      title={busy ? "登出中…" : "登出"}
+      chevron={false}
+      onClick={() => void signOut()}
+      className="min-h-14"
+    />
   );
 }

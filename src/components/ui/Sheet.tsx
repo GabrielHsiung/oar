@@ -34,7 +34,7 @@ export function Sheet({
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className="m-0 mt-auto w-full max-w-none rounded-t-3xl bg-sand-50 p-0 text-ink-900 backdrop:bg-ink-900/30 sm:m-auto sm:max-w-md sm:rounded-3xl"
+      className="m-0 mt-auto w-full max-w-none rounded-t-3xl bg-[#f4f5f2] p-0 text-ink-900 backdrop:bg-ink-900/30 sm:m-auto sm:max-w-md sm:rounded-3xl"
     >
       {open && (
         <div className="pb-safe max-h-[85dvh] overflow-y-auto px-5 pt-3">

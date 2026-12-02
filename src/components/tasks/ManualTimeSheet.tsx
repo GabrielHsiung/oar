@@ -1,5 +1,6 @@
 "use client";
 
+import { ClockPlus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
@@ -72,7 +73,7 @@ export function ManualTimeSheet({
   };
 
   return (
-    <Sheet open={open} onClose={close} title={`手動補登・${task.title}`}>
+    <Sheet open={open} onClose={close} title={`補登・${task.title}`}>
       <form onSubmit={submit} className="space-y-5">
         <Field label="這次做了多久？">
           <div className="flex items-center gap-2">
@@ -113,8 +114,8 @@ export function ManualTimeSheet({
                     setMinutes(m % 60 ? String(m % 60) : m >= 60 ? "" : String(m));
                   }}
                   className={cn(
-                    "h-9 flex-1 rounded-full text-sm ring-1 transition-colors",
-                    active ? "bg-sea-500 text-white ring-sea-500" : "bg-white text-ink-700 ring-line hover:bg-sand-100",
+                    "tabular h-12 flex-1 rounded-full text-[15px] font-semibold transition-transform active:scale-95",
+                    active ? "bg-sea-500 text-white" : "bg-sea-50 text-sea-600",
                   )}
                 >
                   {m} 分
@@ -124,7 +125,7 @@ export function ManualTimeSheet({
           </div>
         </Field>
 
-        <Field label="日期" hint="預設今天，也可以補登旅程中較早的日子。" htmlFor="manual-date">
+        <Field label="日期" htmlFor="manual-date">
           <Input
             id="manual-date"
             type="date"
@@ -135,11 +136,12 @@ export function ManualTimeSheet({
           />
         </Field>
 
-        <Field label="備註（選填）" htmlFor="manual-note">
-          <Input id="manual-note" placeholder="例如：通勤時讀的" value={note} onChange={(e) => setNote(e.target.value)} />
+        <Field label="備註" htmlFor="manual-note">
+          <Input id="manual-note" placeholder="選填" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
 
         <Button type="submit" block size="lg" disabled={total <= 0}>
+          <ClockPlus size={20} />
           {total > 0 ? `補登 ${formatMinutes(total)}` : "補登"}
         </Button>
       </form>

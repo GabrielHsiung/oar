@@ -1,7 +1,8 @@
 "use client";
 
-import { Info } from "lucide-react";
+import { History } from "lucide-react";
 import { useState } from "react";
+import { IconTile } from "@/components/ui/App";
 import { Button } from "@/components/ui/Button";
 import { Field, Textarea } from "@/components/ui/Field";
 import { Sheet } from "@/components/ui/Sheet";
@@ -53,25 +54,28 @@ function EditForm({ room, onDone }: { room: Room; onDone: () => void }) {
 
   return (
     <form onSubmit={save} className="space-y-4">
-      <p className="flex gap-2 rounded-xl bg-sun-100 px-3 py-2.5 text-[13px] leading-relaxed text-ink-700">
-        <Info size={18} className="mt-px shrink-0" />
-        修改會留下紀錄，夥伴都看得到原本和修改後的內容。
+      <p className="flex items-center gap-2 rounded-2xl bg-sun-100 px-3 py-2.5 text-[13px] text-sun-700">
+        <History size={18} className="shrink-0" aria-hidden />
+        修改會留下紀錄，夥伴都看得到
       </p>
-      {MISSION_FIELDS.map(({ field, label }) => (
-        <Field key={field} label={label} hint={HINTS[field]} error={error[field]} htmlFor={`mission-${field}`}>
+      {MISSION_FIELDS.map(({ field, label, Icon, tone }) => (
+        <div key={field} className="flex gap-3">
+          <IconTile icon={Icon} tone={tone} size="sm" className="mt-0.5" />
+          <Field label={label} hint={HINTS[field]} error={error[field]} htmlFor={`mission-${field}`} className="min-w-0 flex-1">
           <Textarea
             id={`mission-${field}`}
             rows={field === "mission" ? 2 : 3}
             value={draft[field]}
             onChange={(e) => setDraft((d) => ({ ...d, [field]: e.target.value }))}
           />
-        </Field>
+          </Field>
+        </div>
       ))}
       <div className="flex gap-2 pt-1">
-        <Button variant="secondary" className="flex-1" onClick={onDone}>
+        <Button variant="secondary" size="lg" className="flex-1" onClick={onDone}>
           取消
         </Button>
-        <Button type="submit" className="flex-1">
+        <Button type="submit" size="lg" className="flex-1">
           儲存修改
         </Button>
       </div>

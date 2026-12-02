@@ -8,7 +8,8 @@ import type { DateKey } from "@/lib/types";
 const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
 
 /**
- * 旅程日期列：橫向捲動，有紀錄的日子下面有小點。點一下只看那天，再點一下回到全部。
+ * 日曆 App 式的日期條：橫向捲動的圓角日期，有紀錄的日子下面有點，今天高亮。
+ * 點一下只看那天，再點一下回到全部。放在 Card 裡，只在卡片內捲動。
  */
 export function JournalDateStrip({
   start,
@@ -37,11 +38,12 @@ export function JournalDateStrip({
   if (!days.length) return null;
 
   return (
-    <div ref={scroller} className="-mx-5 overflow-x-auto px-5 [scrollbar-width:none]">
-      <ul className="flex w-max gap-1" aria-label="依日期回顧">
+    <div ref={scroller} className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
+      <ul className="flex w-max gap-1.5" aria-label="依日期回顧">
         {days.map((d) => {
           const has = marked.has(d);
           const active = selected === d;
+          const isToday = d === today;
           return (
             <li key={d}>
               <button
@@ -51,14 +53,22 @@ export function JournalDateStrip({
                 aria-label={`${formatDateLong(d)}${has ? "，有紀錄" : "，沒有紀錄"}`}
                 onClick={() => onSelect(active ? null : d)}
                 className={cn(
-                  "flex h-14 w-10 flex-col items-center justify-center gap-1 rounded-xl text-[13px] tabular",
-                  active ? "bg-sea-500 text-white" : has ? "text-ink-700 hover:bg-sand-100" : "text-ink-300",
-                  d === today && !active && "ring-1 ring-sea-200",
+                  "flex h-[4.25rem] w-11 flex-col items-center justify-center gap-1 rounded-2xl tabular transition-transform active:scale-95",
+                  active
+                    ? "bg-sea-500 text-white shadow-[var(--shadow-card)]"
+                    : isToday
+                      ? "bg-sea-100 text-sea-700"
+                      : has
+                        ? "text-ink-900"
+                        : "text-ink-300",
                 )}
               >
-                <span className="text-[11px] leading-none opacity-80">{d === today ? "今" : WEEK[fromDateKey(d).getDay()]}</span>
-                <span className="leading-none">{fromDateKey(d).getDate()}</span>
-                <span className={cn("h-1 w-1 rounded-full", has ? (active ? "bg-white" : "bg-sea-400") : "bg-transparent")} aria-hidden />
+                <span className="text-[11px] leading-none font-medium opacity-80">{isToday ? "今" : WEEK[fromDateKey(d).getDay()]}</span>
+                <span className="text-[17px] leading-none font-bold">{fromDateKey(d).getDate()}</span>
+                <span
+                  className={cn("h-1.5 w-1.5 rounded-full", has ? (active ? "bg-white" : "bg-sea-500") : "bg-transparent")}
+                  aria-hidden
+                />
               </button>
             </li>
           );

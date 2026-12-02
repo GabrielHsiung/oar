@@ -1,9 +1,9 @@
 "use client";
 
-import { Copy, PartyPopper } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { Panel } from "@/components/ui/Layout";
+import { Copy, PartyPopper, Sailboat, Ticket } from "lucide-react";
+import { Card } from "@/components/ui/App";
 import { useToast } from "@/components/ui/Toast";
+import { BigButton, Hero } from "./ui";
 
 /** 伺服器還沒回傳邀請碼時的佔位（見 src/lib/store/live-sync.ts） */
 const PENDING_CODE = "------";
@@ -25,32 +25,42 @@ export function InviteResult({ roomName, code, roomId }: { roomName: string; cod
   };
 
   return (
-    <div className="flex flex-col items-center pt-10 pb-8 text-center">
-      <PartyPopper size={22} className="mb-3 text-leaf-500" aria-hidden />
-      <h2 className="text-xl font-semibold">房間建立好了</h2>
-      <p className="mt-1 text-[15px] text-ink-700">「{roomName}」準備出發</p>
+    <div className="flex flex-col items-center pt-14 text-center">
+      <Hero icon={PartyPopper} tone="leaf" title="房間建好了" line={`「${roomName}」準備出發`} />
 
-      <Panel tone="sand" className="mt-8 w-full">
-        <p className="text-[13px] text-ink-500">把邀請碼傳給夥伴，他們在「加入房間」輸入就能上船</p>
+      <Card className="mt-8 w-full">
+        <p className="mb-3 flex items-center justify-center gap-1.5 text-[13px] font-medium text-ink-500">
+          <Ticket size={16} className="text-sun-700" aria-hidden />
+          邀請碼
+        </p>
         {pending ? (
-          <p className="mt-3 flex h-10 items-center justify-center text-[15px] text-ink-500" aria-live="polite" aria-busy="true">
+          <p className="flex h-16 items-center justify-center text-[15px] text-ink-500" aria-live="polite" aria-busy="true">
             產生中…
           </p>
         ) : (
-          <p className="tabular mt-3 font-mono text-4xl font-semibold tracking-[0.3em] text-sea-700" aria-label={`邀請碼 ${code.split("").join(" ")}`}>
-            {code}
-          </p>
+          <div className="grid grid-cols-6 gap-2" role="img" aria-label={`邀請碼 ${code.split("").join(" ")}`}>
+            {code.split("").map((ch, i) => (
+              <span
+                key={i}
+                className="tabular flex aspect-[4/5] max-h-16 items-center justify-center rounded-2xl bg-sea-50 font-mono text-2xl font-bold text-sea-700"
+                aria-hidden
+              >
+                {ch}
+              </span>
+            ))}
+          </div>
         )}
-        <Button variant="secondary" size="sm" className="mt-4" onClick={copy} disabled={pending}>
-          <Copy size={18} aria-hidden />
+        <BigButton variant="soft" icon={Copy} className="mt-4 w-full" onClick={copy} disabled={pending}>
           複製邀請碼
-        </Button>
-      </Panel>
+        </BigButton>
+      </Card>
 
-      <Button href={`/r/${roomId}`} size="lg" block className="mt-8">
-        進入房間
-      </Button>
-      <p className="mt-3 text-[13px] text-ink-500">之後也可以在房間裡找到邀請碼。</p>
+      <div className="mt-3 w-full">
+        <BigButton href={`/r/${roomId}`} icon={Sailboat} className="w-full">
+          進入房間
+        </BigButton>
+      </div>
+      <p className="mt-3 text-[12px] text-ink-500">房間裡也找得到邀請碼</p>
     </div>
   );
 }

@@ -1,18 +1,22 @@
 "use client";
 
-import { LogIn, Plus, Sailboat } from "lucide-react";
+import { MoreHorizontal, Plus, Sailboat, Ticket, Trophy } from "lucide-react";
+import { useState } from "react";
+import { Voyage } from "@/components/boat/Voyage";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { ResetDemoButton } from "@/components/entry/ResetDemoButton";
 import { RoomRow } from "@/components/entry/RoomRow";
-import { Button } from "@/components/ui/Button";
-import { Divider, EmptyState, Page, PrototypeBadge, Section } from "@/components/ui/Layout";
+import { ActionTile, AppBar, Card, CircleButton, Pill, SectionTitle } from "@/components/ui/App";
+import { Page, PrototypeBadge } from "@/components/ui/Layout";
+import { Sheet } from "@/components/ui/Sheet";
 import { getMyRooms, getProfile } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
-/** B-3 我的房間：進行中與已完成的旅程 */
+/** B-3 我的旅程：進行中與已完成的房間 */
 export default function RoomsPage() {
   const { state } = usePrototype();
+  const [menu, setMenu] = useState(false);
   const rooms = getMyRooms(state);
   const active = rooms.filter((r) => r.status === "active");
   const ended = rooms.filter((r) => r.status === "ended");
@@ -20,62 +24,69 @@ export default function RoomsPage() {
 
   return (
     <Page className="pb-12">
-      <header className="flex items-start justify-between gap-2 pt-4 pb-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold">我的房間</h1>
+      <AppBar
+        title="我的旅程"
+        subtitle={
+          <span className="inline-flex items-center gap-1.5">
+            {me ? `嗨，${me.displayName}` : "同航 OAR"}
             <PrototypeBadge />
-          </div>
-          {me && <p className="text-[13px] text-ink-500">{me.displayName}，今天也一起往前吧</p>}
-        </div>
-        {isSupabaseConfigured ? <SignOutButton /> : <ResetDemoButton />}
-      </header>
-
-      <div className="grid grid-cols-2 gap-3 py-2">
-        <Button href="/rooms/new">
-          <Plus size={18} aria-hidden />
-          建立房間
-        </Button>
-        <Button href="/join" variant="secondary">
-          <LogIn size={18} aria-hidden />
-          加入房間
-        </Button>
-      </div>
+          </span>
+        }
+        actions={
+          <>
+            <CircleButton icon={Ticket} label="加入房間" href="/join" />
+            <CircleButton icon={Plus} label="建立房間" href="/rooms/new" tone="sea" />
+            <CircleButton icon={MoreHorizontal} label="更多" onClick={() => setMenu(true)} />
+          </>
+        }
+      />
 
       {rooms.length === 0 ? (
-        <EmptyState
-          icon={<Sailboat size={22} />}
-          title="還沒有房間"
-          body="建立一個房間邀請夥伴，或用邀請碼加入朋友的旅程。"
-        />
+        <>
+          <div className="mt-2 overflow-hidden rounded-3xl bg-white shadow-[var(--shadow-card)]">
+            <Voyage position={0} label="還沒有旅程" />
+            <div className="flex items-center gap-2 px-4 py-3.5">
+              <Sailboat size={20} className="text-sea-500" aria-hidden />
+              <p className="text-[15px] font-semibold text-ink-900">還沒有旅程，出發吧</p>
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <ActionTile icon={Plus} tone="sea" label="建立房間" href="/rooms/new" />
+            <ActionTile icon={Ticket} tone="sun" label="加入房間" href="/join" />
+          </div>
+        </>
       ) : (
         <>
-          <Section title={`進行中的旅程（${active.length}）`}>
-            {active.length ? (
-              <ul className="divide-y divide-line">
-                {active.map((r) => (
-                  <RoomRow key={r.id} state={state} room={r} />
-                ))}
-              </ul>
-            ) : (
-              <p className="text-[13px] text-ink-500">目前沒有進行中的旅程。</p>
-            )}
-          </Section>
+          <SectionTitle action={<Pill tone="sea" className="tabular">{active.length}</Pill>}>進行中</SectionTitle>
+          {active.length ? (
+            <ul className="space-y-3">
+              {active.map((r) => (
+                <RoomRow key={r.id} state={state} room={r} />
+              ))}
+            </ul>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <ActionTile icon={Plus} tone="sea" label="建立房間" href="/rooms/new" />
+              <ActionTile icon={Ticket} tone="sun" label="加入房間" href="/join" />
+            </div>
+          )}
 
           {ended.length > 0 && (
             <>
-              <Divider />
-              <Section title="已完成的旅程">
-                <ul className="divide-y divide-line">
-                  {ended.map((r) => (
-                    <RoomRow key={r.id} state={state} room={r} />
-                  ))}
-                </ul>
-              </Section>
+              <SectionTitle action={<Pill icon={Trophy} tone="leaf" className="tabular">{ended.length}</Pill>}>已完成</SectionTitle>
+              <ul className="space-y-3">
+                {ended.map((r) => (
+                  <RoomRow key={r.id} state={state} room={r} />
+                ))}
+              </ul>
             </>
           )}
         </>
       )}
+
+      <Sheet open={menu} onClose={() => setMenu(false)} title="更多">
+        <Card className="py-1">{isSupabaseConfigured ? <SignOutButton /> : <ResetDemoButton onDone={() => setMenu(false)} />}</Card>
+      </Sheet>
     </Page>
   );
 }

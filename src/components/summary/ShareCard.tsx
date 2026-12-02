@@ -55,7 +55,7 @@ export function ShareCardButton({ summary }: { summary: JourneySummary }) {
   }
 
   return (
-    <Button block variant="secondary" onClick={onClick} disabled={busy} aria-busy={busy}>
+    <Button block size="lg" variant="secondary" onClick={onClick} disabled={busy} aria-busy={busy}>
       {busy ? <LoaderCircle size={18} className="animate-spin" /> : <Share2 size={18} />}
       {busy ? "成果卡產生中…" : "分享成果卡"}
     </Button>
@@ -68,7 +68,7 @@ export function ShareCard({ summary }: { summary: JourneySummary }) {
   const total = totalOf(summary);
 
   return (
-    <figure className="mx-auto max-w-sm overflow-hidden rounded-3xl bg-white ring-1 ring-line" aria-label="旅程成果卡">
+    <figure className="mx-auto max-w-sm overflow-hidden rounded-3xl bg-white shadow-[var(--shadow-card)]" aria-label="旅程成果卡">
       <div className="bg-sea-50 px-5 pt-5 pb-3">
         <p className="text-[12px] font-medium tracking-wider text-sea-600">同航 OAR・旅程成果</p>
         <p className="mt-1 text-lg font-semibold text-ink-900">{room.name}</p>

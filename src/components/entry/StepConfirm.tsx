@@ -1,25 +1,28 @@
 "use client";
 
+import { CalendarDays, Compass, Gift, Hash, ListTodo, PenLine, Pencil, Sailboat, Sprout, Target, Timer, Users, type LucideIcon } from "lucide-react";
 import { RoomCover } from "@/components/room/RoomCover";
-import { Divider, Panel, Section } from "@/components/ui/Layout";
+import { Card, CircleButton, IconTile, ListRow, Pill, SectionTitle, StatTile, type Tone } from "@/components/ui/App";
 import { formatDateLong } from "@/lib/dates";
 import { formatAmount } from "@/lib/format";
+import type { TrackingType } from "@/lib/types";
 import { EXTRA_TYPES, draftDays, draftEndDate, goalTargetValue, goalUnitOf, cleanMilestones, type RoomDraft } from "./room-draft";
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex gap-3 py-2.5 text-[15px]">
-      <dt className="w-20 shrink-0 text-ink-500">{label}</dt>
-      <dd className="min-w-0 flex-1 text-ink-900">{children}</dd>
-    </div>
-  );
+const EXTRA_ICONS: Record<TrackingType, LucideIcon> = { time: Timer, quantity: Hash, checklist: ListTodo, free: PenLine };
+
+function EditButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return <CircleButton icon={Pencil} label={`修改${label}`} onClick={onClick} />;
 }
 
-function EditLink({ onClick }: { onClick: () => void }) {
+function MissionLine({ icon, tone, title, children }: { icon: LucideIcon; tone: Tone; title: string; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="h-9 px-1 text-sm text-sea-600 hover:underline">
-      修改
-    </button>
+    <div className="flex gap-3 py-3">
+      <IconTile icon={icon} tone={tone} size="sm" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[12px] font-medium text-ink-500">{title}</p>
+        <div className="text-[15px] leading-relaxed text-ink-900">{children}</div>
+      </div>
+    </div>
   );
 }
 
@@ -32,84 +35,86 @@ export function StepConfirm({ draft, onEdit }: { draft: RoomDraft; onEdit: (step
     .map((l) => l.trim())
     .filter(Boolean);
   const milestones = cleanMilestones(draft);
+  const checklist = draft.goalType === "checklist";
 
   return (
     <>
-      <div className="flex items-center gap-3 pt-2 pb-2">
+      <Card className="flex items-center gap-3.5">
         <RoomCover cover={draft.cover} size="lg" />
-        <div className="min-w-0">
-          <p className="truncate text-lg font-semibold">{draft.name}</p>
-          {draft.description && <p className="text-[13px] leading-relaxed text-ink-500">{draft.description}</p>}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-bold text-ink-900">{draft.name}</p>
+          {draft.description && <p className="line-clamp-2 text-[13px] text-ink-500">{draft.description}</p>}
         </div>
+        <EditButton label="基本資料" onClick={() => onEdit(0)} />
+      </Card>
+
+      <SectionTitle action={<EditButton label="共同使命" onClick={() => onEdit(1)} />}>共同使命</SectionTitle>
+      <Card className="divide-y divide-line py-1">
+        <MissionLine icon={Target} tone="sea" title="一起完成">
+          {draft.mission}
+        </MissionLine>
+        <MissionLine icon={Compass} tone="sun" title="初衷">
+          {draft.motivation}
+        </MissionLine>
+        {draft.hopedChange.trim() && (
+          <MissionLine icon={Sprout} tone="leaf" title="改變">
+            {draft.hopedChange}
+          </MissionLine>
+        )}
+        {outcomes.length > 0 && (
+          <MissionLine icon={Gift} tone="coral" title="成果">
+            <ul className="list-disc pl-5">
+              {outcomes.map((o, i) => (
+                <li key={i}>{o}</li>
+              ))}
+            </ul>
+          </MissionLine>
+        )}
+      </Card>
+
+      <SectionTitle action={<EditButton label="期間與目標" onClick={() => onEdit(2)} />}>期間與目標</SectionTitle>
+      <div className="grid grid-cols-3 gap-3">
+        <StatTile icon={CalendarDays} tone="sea" value={draftDays(draft)} label="天" />
+        <StatTile
+          icon={checklist ? ListTodo : Target}
+          tone="leaf"
+          value={checklist ? milestones.length : goalTargetValue(draft).toLocaleString("zh-TW")}
+          label={checklist ? "里程碑" : unit}
+        />
+        <StatTile icon={Users} tone="sun" value={draft.memberLimit} label="人上限" />
       </div>
+      {end && (
+        <p className="tabular mt-2.5 flex items-center gap-1.5 px-1 text-[13px] text-ink-500">
+          <CalendarDays size={15} aria-hidden />
+          {formatDateLong(draft.startDate)} – {formatDateLong(end)}
+        </p>
+      )}
 
-      <Section title="共同使命" action={<EditLink onClick={() => onEdit(1)} />}>
-        <Panel tone="sea" className="space-y-3 text-[15px] leading-relaxed">
-          <div>
-            <p className="text-[13px] text-ink-500">我們想一起完成</p>
-            <p>{draft.mission}</p>
-          </div>
-          <div>
-            <p className="text-[13px] text-ink-500">出發初衷</p>
-            <p>{draft.motivation}</p>
-          </div>
-          {draft.hopedChange.trim() && (
-            <div>
-              <p className="text-[13px] text-ink-500">希望的改變</p>
-              <p>{draft.hopedChange}</p>
-            </div>
-          )}
-          {outcomes.length > 0 && (
-            <div>
-              <p className="text-[13px] text-ink-500">預期成果</p>
-              <ul className="list-disc pl-5">
-                {outcomes.map((o, i) => (
-                  <li key={i}>{o}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Panel>
-      </Section>
-
-      <Section title="期間與目標" action={<EditLink onClick={() => onEdit(2)} />}>
-        <dl className="divide-y divide-line">
-          <Row label="期間">
-            {end ? `${formatDateLong(draft.startDate)} – ${formatDateLong(end)}` : "—"}
-            <span className="text-ink-500">（{draftDays(draft)} 天）</span>
-          </Row>
-          <Row label="共同目標">
-            {draft.goalType === "checklist" ? `${milestones.length} 個里程碑` : formatAmount(goalTargetValue(draft), unit)}
-          </Row>
-          <Row label="人數上限">{draft.memberLimit} 人</Row>
-        </dl>
-      </Section>
-
-      <Divider />
-
-      <Section title="每日任務" action={<EditLink onClick={() => onEdit(3)} />}>
-        <ul className="divide-y divide-line">
-          <li className="py-2.5 text-[15px]">
-            <span className="font-medium">{draft.mainTitle}</span>
-            <span className="text-ink-500">
-              {draft.goalType === "checklist"
-                ? `・${milestones.length} 個里程碑`
-                : `・每日 ${formatAmount(Number(draft.mainTarget), unit)}`}
-              ・計入共同進度
-            </span>
-          </li>
-          {draft.extras.map((x) => (
-            <li key={x.key} className="py-2.5 text-[15px]">
-              <span className="font-medium">{x.title}</span>
-              <span className="text-ink-500">
-                ・{EXTRA_TYPES.find((t) => t.value === x.trackingType)?.label}
-                {x.trackingType === "time" && `・每日 ${formatAmount(Number(x.target), "分鐘")}`}
-                {x.trackingType === "quantity" && `・每日 ${formatAmount(Number(x.target), x.unit)}`}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Section>
+      <SectionTitle action={<EditButton label="每日任務" onClick={() => onEdit(3)} />}>每日任務</SectionTitle>
+      <Card className="divide-y divide-line py-1">
+        <ListRow
+          icon={Sailboat}
+          tone="leaf"
+          title={draft.mainTitle}
+          subtitle={checklist ? `${milestones.length} 個里程碑` : `每日 ${formatAmount(Number(draft.mainTarget), unit)}`}
+          trailing={<Pill tone="leaf">推船</Pill>}
+        />
+        {draft.extras.map((x) => (
+          <ListRow
+            key={x.key}
+            icon={EXTRA_ICONS[x.trackingType]}
+            tone="sand"
+            title={x.title}
+            subtitle={
+              x.trackingType === "time"
+                ? `每日 ${formatAmount(Number(x.target), "分鐘")}`
+                : x.trackingType === "quantity"
+                  ? `每日 ${formatAmount(Number(x.target), x.unit)}`
+                  : EXTRA_TYPES.find((t) => t.value === x.trackingType)?.label
+            }
+          />
+        ))}
+      </Card>
     </>
   );
 }

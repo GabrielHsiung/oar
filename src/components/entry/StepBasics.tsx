@@ -1,12 +1,12 @@
 "use client";
 
-import { Wand2 } from "lucide-react";
+import { BookOpen, Code2, Dumbbell, GraduationCap, Image as ImageIcon, Minus, PenLine, Plus, Users, Wand2, type LucideIcon } from "lucide-react";
 import { COVERS } from "@/components/room/RoomCover";
-import { Field, Input, Textarea } from "@/components/ui/Field";
-import { Section } from "@/components/ui/Layout";
+import { ActionTile, Card, SectionTitle, type Tone } from "@/components/ui/App";
 import { cn } from "@/lib/cn";
 import type { CoverKey } from "@/lib/types";
 import { TEMPLATES, type DraftErrors, type RoomDraft } from "./room-draft";
+import { CardHead, ErrorText, IconInput, TextArea } from "./ui";
 
 export interface StepProps {
   draft: RoomDraft;
@@ -14,54 +14,65 @@ export interface StepProps {
   errors: DraftErrors;
 }
 
+/** 範本對應的圖示 */
+const TEMPLATE_ICONS: Record<string, { icon: LucideIcon; tone: Tone }> = {
+  bible: { icon: BookOpen, tone: "sun" },
+  run: { icon: Dumbbell, tone: "leaf" },
+  exam: { icon: GraduationCap, tone: "coral" },
+  web: { icon: Code2, tone: "sand" },
+};
+
+const MIN_MEMBERS = 2;
+const MAX_MEMBERS = 50;
+
 export function StepBasics({ draft, set, errors, onTemplate }: StepProps & { onTemplate: (id: string) => void }) {
+  const limit = Number(draft.memberLimit);
+  const bump = (d: number) => {
+    const base = Number.isFinite(limit) && limit > 0 ? limit : MIN_MEMBERS;
+    set({ memberLimit: String(Math.min(MAX_MEMBERS, Math.max(MIN_MEMBERS, Math.round(base) + d))) });
+  };
+
   return (
     <>
-      <Section className="pt-2">
-        <p className="mb-2 flex items-center gap-1.5 text-[13px] text-ink-500">
+      <SectionTitle>
+        <span className="inline-flex items-center gap-1.5">
           <Wand2 size={18} className="text-sea-500" aria-hidden />
-          從範本開始（會幫你填好後面所有步驟，之後都能改）
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {TEMPLATES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => onTemplate(t.id)}
-              className="h-9 rounded-full bg-sea-50 px-3.5 text-sm text-sea-700 hover:bg-sea-100 focus-visible:outline-2 focus-visible:outline-sea-500"
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </Section>
+          快速範本
+        </span>
+      </SectionTitle>
+      <div className="grid grid-cols-2 gap-3">
+        {TEMPLATES.map((t) => {
+          const meta = TEMPLATE_ICONS[t.id] ?? { icon: Wand2, tone: "sea" as Tone };
+          return <ActionTile key={t.id} icon={meta.icon} tone={meta.tone} label={t.label} onClick={() => onTemplate(t.id)} />;
+        })}
+      </div>
 
-      <Section className="space-y-5">
-        <Field label="房間名稱" htmlFor="room-name" error={errors.name}>
-          <Input
+      <SectionTitle>自己設定</SectionTitle>
+      <div className="space-y-3">
+        <Card>
+          <CardHead icon={PenLine} title="房間名稱" htmlFor="room-name" />
+          <IconInput
             id="room-name"
             value={draft.name}
             maxLength={30}
             placeholder="例如：30 天讀經同行"
+            invalid={Boolean(errors.name)}
             onChange={(e) => set({ name: e.target.value })}
           />
-        </Field>
-
-        <Field label="簡介（選填）" htmlFor="room-desc" hint="一兩句話，讓朋友知道這是什麼房間。">
-          <Textarea
-            id="room-desc"
+          <ErrorText>{errors.name}</ErrorText>
+          <TextArea
+            aria-label="簡介（選填）"
             rows={2}
+            className="mt-3"
             value={draft.description}
-            placeholder="例如：每天一起讀一點，彼此提醒。"
+            placeholder="簡介（選填）：每天一起讀一點，彼此提醒。"
             onChange={(e) => set({ description: e.target.value })}
           />
-        </Field>
+        </Card>
 
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium text-ink-900" id="cover-label">
-            封面
-          </p>
-          <div role="radiogroup" aria-labelledby="cover-label" className="grid grid-cols-6 gap-2">
+        <Card>
+          <CardHead icon={ImageIcon} title="封面" id="cover-label" />
+          <div role="radiogroup" aria-labelledby="cover-label" className="grid grid-cols-3 gap-2.5">
             {(Object.keys(COVERS) as CoverKey[]).map((key) => {
               const { Icon, tone, label } = COVERS[key];
               const active = draft.cover === key;
@@ -71,35 +82,66 @@ export function StepBasics({ draft, set, errors, onTemplate }: StepProps & { onT
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  aria-label={label}
-                  title={label}
                   onClick={() => set({ cover: key })}
                   className={cn(
-                    "flex aspect-square items-center justify-center rounded-2xl focus-visible:outline-2 focus-visible:outline-sea-500",
+                    "flex aspect-square flex-col items-center justify-center gap-1.5 rounded-3xl transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-sea-500",
                     tone,
-                    active ? "ring-2 ring-sea-500 ring-offset-2 ring-offset-sand-50" : "opacity-70 hover:opacity-100",
+                    active ? "ring-[3px] ring-sea-500 ring-offset-2 ring-offset-white" : "opacity-75",
                   )}
                 >
-                  <Icon size={20} strokeWidth={1.8} aria-hidden />
+                  <Icon size={34} strokeWidth={1.8} aria-hidden />
+                  <span className="text-[13px] font-semibold">{label}</span>
                 </button>
               );
             })}
           </div>
-        </div>
+        </Card>
 
-        <Field label="人數上限" htmlFor="room-limit" hint="包含你自己，2–50 人。" error={errors.memberLimit}>
-          <Input
-            id="room-limit"
-            type="number"
-            inputMode="numeric"
-            min={2}
-            max={50}
-            className="w-28"
-            value={draft.memberLimit}
-            onChange={(e) => set({ memberLimit: e.target.value })}
+        <Card>
+          <CardHead
+            icon={Users}
+            title="人數上限"
+            hint="含自己，2–50 人"
+            htmlFor="room-limit"
+            trailing={
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="減少人數"
+                  onClick={() => bump(-1)}
+                  disabled={limit <= MIN_MEMBERS}
+                  className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-sand-100 text-ink-700 transition-transform active:scale-95 disabled:opacity-40"
+                >
+                  <Minus size={20} aria-hidden />
+                </button>
+                <input
+                  id="room-limit"
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_MEMBERS}
+                  max={MAX_MEMBERS}
+                  value={draft.memberLimit}
+                  onChange={(e) => set({ memberLimit: e.target.value })}
+                  className={cn(
+                    "tabular h-12 w-14 rounded-2xl bg-transparent text-center text-xl font-bold text-ink-900 outline-none focus:ring-2 focus:ring-sea-400 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none",
+                    errors.memberLimit && "ring-2 ring-coral-400",
+                  )}
+                />
+                <button
+                  type="button"
+                  aria-label="增加人數"
+                  onClick={() => bump(1)}
+                  disabled={limit >= MAX_MEMBERS}
+                  className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-sea-500 text-white transition-transform active:scale-95 disabled:opacity-40"
+                >
+                  <Plus size={20} aria-hidden />
+                </button>
+              </div>
+            }
           />
-        </Field>
-      </Section>
+          <ErrorText>{errors.memberLimit}</ErrorText>
+        </Card>
+      </div>
     </>
   );
 }

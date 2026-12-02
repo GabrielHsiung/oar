@@ -239,7 +239,7 @@ export function AppBar({
         <Link
           href={backHref}
           aria-label="返回"
-          className="-ml-1 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink-700 shadow-[var(--shadow-card)]"
+          className="-ml-1 inline-flex h-12 w-12 items-center justify-center rounded-full bg-white text-ink-700 shadow-[var(--shadow-card)]"
         >
           <ChevronLeft size={22} />
         </Link>
@@ -271,7 +271,7 @@ export function CircleButton({
   className?: string;
 }) {
   const cls = cn(
-    "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:scale-95",
+    "inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-transform active:scale-95",
     tone === "white" && "bg-white text-ink-700 shadow-[var(--shadow-card)]",
     tone === "sea" && "bg-sea-500 text-white shadow-[var(--shadow-card)]",
     tone === "leaf" && "bg-leaf-500 text-white shadow-[var(--shadow-card)]",
@@ -301,7 +301,7 @@ export function SectionTitle({ children, action }: { children: React.ReactNode; 
 }
 
 /** 圖示＋文字的小膠囊 */
-export function Pill({ icon: Icon, children, tone = "sand", className }: { icon?: LucideIcon; children: React.ReactNode; tone?: Tone; className?: string }) {
+export function Pill({ icon: Icon, children, tone = "sand", className }: { icon?: LucideIcon; children?: React.ReactNode; tone?: Tone; className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium", toneBg[tone], className)}>
       {Icon && <Icon size={13} strokeWidth={2.4} aria-hidden />}

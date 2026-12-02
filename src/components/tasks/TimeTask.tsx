@@ -1,32 +1,35 @@
 "use client";
 
-import { PenLine, Pause, Play, Square } from "lucide-react";
+import { CircleCheck, ClockPlus, History, Maximize2, Pause, Play, Square, Timer, X } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Panel } from "@/components/ui/Layout";
+import { Pill } from "@/components/ui/App";
 import { useToast } from "@/components/ui/Toast";
-import { formatMinutes, formatPercent, formatStopwatch } from "@/lib/format";
+import { formatMinutes, formatStopwatch } from "@/lib/format";
 import { useNow } from "@/lib/hooks/useNow";
 import { getActiveSession, getTask, personalTarget, sessionElapsedSeconds, taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
-import type { Room, Task, TaskSession } from "@/lib/types";
+import type { Room, Task, TaskRecord, TaskSession } from "@/lib/types";
 import { ConfirmSheet } from "./ConfirmSheet";
+import { FocusOverlay } from "./FocusOverlay";
 import { ManualTimeSheet } from "./ManualTimeSheet";
-import { RecordRow } from "./RecordRow";
-import { TaskBlock } from "./TaskBlock";
+import { RecordRow, RecordsToggle } from "./RecordRow";
+import { RoundButton, TaskCard } from "./TaskCard";
 
-/** D-1 時間型任務：一鍵開始、暫停／繼續、結束、取消、分段紀錄；D-2 手動補登 */
+/** D-1 時間型任務：一鍵開始、暫停／繼續、結束、取消、分段紀錄、專注模式；D-2 手動補登 */
 export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; readOnly: boolean }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
   const [manualOpen, setManualOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(readOnly);
+  const [focus, setFocus] = useState(false);
 
   const me = state.currentUserId;
   const p = taskDayProgress(state, task, me);
   const session = getActiveSession(state);
-  const mine = session?.taskId === task.id ? session : undefined;
-  const other = session && !mine ? getTask(state, session.taskId) : undefined;
+  const mine = !readOnly && session?.taskId === task.id ? session : undefined;
+  const other = session && session.taskId !== task.id ? getTask(state, session.taskId) : undefined;
   const records = [...p.records].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const listId = `records-${task.id}`;
 
   /** 存下 minutes 後，若剛好跨過目標給明確的完成回饋 */
   const announce = (minutes: number, verb: string) => {
@@ -35,71 +38,87 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
   };
 
   const start = () => {
+    setFocus(false);
     const r = actions.startTimer(room.id, task.id);
     if (!r.ok) toast(r.error, "error");
   };
 
+  const toggle = (
+    <RecordsToggle
+      id={listId}
+      icon={History}
+      count={records.length}
+      total={records.length ? formatMinutes(p.value) : undefined}
+      open={listOpen}
+      onToggle={() => setListOpen((v) => !v)}
+      onDark={Boolean(mine)}
+    />
+  );
+
   return (
-    <TaskBlock
+    <TaskCard
       task={task}
       value={p.value}
       target={p.target}
       ratio={p.ratio}
       done={p.done}
       personalGoal={personalTarget(state, task, me) !== task.targetValue}
+      active={Boolean(mine)}
     >
-      {!readOnly &&
-        (mine ? (
-          <TimerPanel session={mine} recorded={p.value} target={p.target} onFinished={(m) => announce(m, "已記錄")} />
-        ) : (
-          <div className="space-y-2">
-            <div className="flex gap-2">
-              <Button size="lg" className="flex-1" onClick={start} aria-describedby={other ? `busy-${task.id}` : undefined}>
-                <Play size={20} fill="currentColor" />
-                開始
-              </Button>
-              <Button size="lg" variant="secondary" onClick={() => setManualOpen(true)}>
-                <PenLine size={18} />
-                手動補登
-              </Button>
-            </div>
-            {other && (
-              <p id={`busy-${task.id}`} className="text-[13px] text-ink-500">
-                「{other.title}」正在計時，結束後才能開始這個。
-              </p>
-            )}
-          </div>
-        ))}
+      {mine ? (
+        <ActiveTimer
+          session={mine}
+          task={task}
+          recorded={p.value}
+          target={p.target}
+          onFinished={(m) => announce(m, "已記錄")}
+          onOpenFocus={() => setFocus(true)}
+          focus={focus}
+          onCloseFocus={() => setFocus(false)}
+        />
+      ) : null}
 
-      {mine && !readOnly && (
-        <div className="mt-2 text-right">
-          <button type="button" onClick={() => setManualOpen(true)} className="inline-flex items-center gap-1 text-[13px] text-sea-600 hover:underline">
-            <PenLine size={14} />
-            手動補登
-          </button>
+      <div className={mine ? "mt-4 flex items-center gap-2" : "flex items-center gap-2"}>
+        <div className="min-w-0 flex-1">{records.length > 0 ? toggle : other && !readOnly ? <BusyPill title={other.title} id={task.id} /> : null}</div>
+        {!readOnly && (
+          <RoundButton
+            icon={ClockPlus}
+            label="補登時間"
+            variant={mine ? "glass" : "soft"}
+            onClick={() => setManualOpen(true)}
+          />
+        )}
+        {!readOnly && !mine && (
+          <RoundButton
+            icon={Play}
+            label={`開始計時：${task.title}`}
+            size={56}
+            variant="sea"
+            fillIcon
+            onClick={start}
+            aria-describedby={other ? `busy-${task.id}` : undefined}
+          />
+        )}
+      </div>
+      {records.length > 0 && other && !readOnly && !mine && (
+        <div className="mt-2">
+          <BusyPill title={other.title} id={task.id} />
         </div>
       )}
 
-      <div className="mt-4">
-        <h3 className="text-[13px] font-medium text-ink-500">今天的紀錄</h3>
-        {records.length === 0 ? (
-          <p className="py-2 text-[13px] text-ink-500">還沒有紀錄。{readOnly ? "" : "按「開始」就會計時，可以分段累積。"}</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {records.map((r) => (
-              <RecordRow key={r.id} createdAt={r.createdAt} source={r.recordSource} amount={formatMinutes(r.value)} note={r.note} />
-            ))}
-          </ul>
-        )}
-        <p className="tabular mt-1 border-t border-line pt-2 text-[13px] text-ink-700">
-          今日總計 <span className="font-medium text-ink-900">{formatMinutes(p.value)}</span>
-          {p.target > 0 && (
-            <>
-              ・目標 {formatMinutes(p.target)}・完成率 {formatPercent(p.ratio)}
-            </>
-          )}
+      {listOpen && records.length > 0 && (
+        <ul id={listId} className={mine ? "mt-2 divide-y divide-white/15" : "mt-2 divide-y divide-line"}>
+          {records.map((r) => (
+            <TimeRecord key={r.id} r={r} onDark={Boolean(mine)} />
+          ))}
+        </ul>
+      )}
+      {readOnly && records.length === 0 && (
+        <p className="text-[13px] text-ink-500">
+          <Timer size={14} className="mr-1 inline" aria-hidden />
+          今天沒有紀錄
         </p>
-      </div>
+      )}
 
       {!readOnly && (
         <ManualTimeSheet
@@ -110,21 +129,45 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
           onSaved={(m) => announce(m, "已補登")}
         />
       )}
-    </TaskBlock>
+    </TaskCard>
   );
 }
 
-/** 進行中的計時：大字碼錶，與底部 ActiveTimerBar 共用同一份 session */
-function TimerPanel({
+function BusyPill({ title, id }: { title: string; id: string }) {
+  return (
+    <Pill icon={Timer} tone="sun" className="max-w-full">
+      <span id={`busy-${id}`} className="truncate">
+        {title} 計時中
+      </span>
+    </Pill>
+  );
+}
+
+function TimeRecord({ r, onDark }: { r: TaskRecord; onDark: boolean }) {
+  return (
+    <RecordRow icon={Timer} createdAt={r.createdAt} source={r.recordSource} amount={formatMinutes(r.value)} note={r.note} onDark={onDark} />
+  );
+}
+
+/** 進行中的計時：大字碼錶（點了開專注模式）、暫停／繼續、結束、取消 */
+function ActiveTimer({
   session,
+  task,
   recorded,
   target,
   onFinished,
+  onOpenFocus,
+  focus,
+  onCloseFocus,
 }: {
   session: TaskSession;
+  task: Task;
   recorded: number;
   target: number;
   onFinished: (minutes: number) => void;
+  onOpenFocus: () => void;
+  focus: boolean;
+  onCloseFocus: () => void;
 }) {
   const { actions } = usePrototype();
   const toast = useToast();
@@ -133,55 +176,76 @@ function TimerPanel({
   const running = session.status === "running";
   const elapsed = sessionElapsedSeconds(session, now);
   const withThis = recorded + elapsed / 60;
+  const reachedNow = target > 0 && withThis >= target && recorded < target;
+
+  const pauseOrResume = () => {
+    const r = running ? actions.pauseTimer() : actions.resumeTimer();
+    if (!r.ok) toast(r.error, "error");
+  };
 
   const finish = () => {
     const r = actions.finishTimer();
-    if (r.ok) onFinished(r.minutes ?? 0);
-    else toast(r.error, "info");
+    if (r.ok) {
+      onCloseFocus();
+      onFinished(r.minutes ?? 0);
+    } else toast(r.error, "info");
   };
 
   return (
-    <Panel tone="sea" className="text-center">
-      <p className="text-[13px] text-sea-700">{running ? "計時中" : "已暫停"}</p>
-      <p className="tabular mt-1 text-5xl font-semibold tracking-tight text-ink-900" aria-live="off">
-        {formatStopwatch(elapsed)}
-      </p>
-      <p className="mt-1 text-[13px] text-ink-500">
-        加上這次，今天共 {formatMinutes(withThis)}
-        {target > 0 && withThis >= target && recorded < target ? "，已經達標了" : ""}
-      </p>
-      <div className="mt-4 flex gap-2">
-        <Button
-          size="lg"
-          variant="secondary"
-          className="flex-1"
-          onClick={() => {
-            const r = running ? actions.pauseTimer() : actions.resumeTimer();
-            if (!r.ok) toast(r.error, "error");
-          }}
-        >
-          {running ? <Pause size={18} /> : <Play size={18} />}
-          {running ? "暫停" : "繼續"}
-        </Button>
-        <Button size="lg" className="flex-1" onClick={finish}>
-          <Square size={16} fill="currentColor" />
-          結束並記錄
-        </Button>
-      </div>
-      <button type="button" onClick={() => setConfirmCancel(true)} className="mt-3 text-[13px] text-ink-500 hover:text-ink-700 hover:underline">
-        取消這次計時
+    <div className="text-center">
+      <button
+        type="button"
+        onClick={onOpenFocus}
+        aria-label={`專注模式，已計時 ${formatStopwatch(elapsed)}`}
+        className="group mx-auto flex flex-col items-center rounded-3xl px-4 py-1 transition-transform active:scale-[0.98]"
+      >
+        <span className="flex items-center gap-1.5 text-[12px] font-medium text-sea-100">
+          {running ? <span className="h-2 w-2 rounded-full bg-white" aria-hidden /> : <Pause size={12} aria-hidden />}
+          {running ? "計時中" : "已暫停"}
+          <Maximize2 size={12} aria-hidden className="opacity-70" />
+        </span>
+        <span className="tabular mt-1 text-[52px] leading-none font-bold tracking-tight text-white" aria-hidden>
+          {formatStopwatch(elapsed)}
+        </span>
       </button>
+      <div className="mt-2 flex justify-center">
+        <Pill icon={reachedNow ? CircleCheck : Timer} tone="sea" className="bg-white/20 text-white">
+          <span className="tabular">今日 {formatMinutes(withThis)}</span>
+          {reachedNow && <span className="sr-only">，已經達標</span>}
+        </Pill>
+      </div>
+
+      <div className="mt-4 flex items-center justify-center gap-5">
+        <RoundButton icon={X} label="取消這次計時" variant="glass" onClick={() => setConfirmCancel(true)} />
+        <RoundButton icon={running ? Pause : Play} label={running ? "暫停" : "繼續"} size={56} variant="glass" fillIcon onClick={pauseOrResume} />
+        <RoundButton icon={Square} label="結束並記錄" size={64} variant="white" fillIcon iconSize={22} onClick={finish} />
+      </div>
+
       <ConfirmSheet
         open={confirmCancel}
         onClose={() => setConfirmCancel(false)}
         title="取消這次計時？"
-        body={`已經計時的 ${formatStopwatch(elapsed)} 不會存成紀錄。`}
+        body={`${formatStopwatch(elapsed)} 不會存成紀錄。`}
         confirmLabel="取消計時"
         onConfirm={() => {
           actions.cancelTimer();
+          onCloseFocus();
           toast("已取消這次計時", "info");
         }}
       />
-    </Panel>
+
+      {focus && (
+        <FocusOverlay
+          title={task.title}
+          elapsed={elapsed}
+          running={running}
+          recorded={recorded}
+          target={target}
+          onPauseResume={pauseOrResume}
+          onFinish={finish}
+          onClose={onCloseFocus}
+        />
+      )}
+    </div>
   );
 }

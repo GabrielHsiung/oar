@@ -1,95 +1,78 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { HeartHandshake, Plus } from "lucide-react";
 import { useParams } from "next/navigation";
-import { Button } from "@/components/ui/Button";
-import { Divider, Page, PageHeader, PrototypeBadge, Section } from "@/components/ui/Layout";
 import { journeySummary, pickJournal } from "@/components/summary/compute";
 import { CompletedChecklist, Highlights, SharedJournalList } from "@/components/summary/JourneyMoments";
 import { MemberResults } from "@/components/summary/MemberResults";
 import { MissionRecall } from "@/components/summary/MissionRecall";
 import { ShareCard, ShareCardButton } from "@/components/summary/ShareCard";
-import { SummaryOverview } from "@/components/summary/SummaryOverview";
+import { SummaryHero, SummaryOverview } from "@/components/summary/SummaryOverview";
+import { AppBar, Card, IconTile, SectionTitle } from "@/components/ui/App";
+import { Button } from "@/components/ui/Button";
+import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { usePrototype } from "@/lib/store/prototype-store";
 
-/** 旅程成果頁（C-5、PRD §11）：不是「任務完成」，是一起回顧 */
+/** 旅程成果頁（C-5、PRD §11、Design v2）：不是「任務完成」，是一起回顧 */
 export default function SummaryPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const { state } = usePrototype();
   const summary = journeySummary(state, roomId);
   if (!summary) return null;
 
-  const { room, members, completedMilestones, journalCount, sharedJournal, highlights } = summary;
+  const { room, members, completedMilestones, journalCount, sharedJournal, highlights, elapsedDays } = summary;
   const ended = room.status === "ended";
   const me = state.currentUserId;
 
   return (
     <Page>
-      <PageHeader title="旅程成果" backHref={`/r/${roomId}`} right={<PrototypeBadge />} />
+      <AppBar backHref={`/r/${roomId}`} title="旅程成果" large={false} actions={<PrototypeBadge />} />
 
-      {!ended && (
-        <p className="mb-2 rounded-xl bg-sun-100 px-3 py-2 text-[13px] text-ink-700">旅程尚未結束，這是目前的預覽。</p>
-      )}
+      <SummaryHero summary={summary} />
+      <SummaryOverview summary={summary} />
 
-      <Section>
-        <SummaryOverview summary={summary} />
-      </Section>
+      <SectionTitle>出發的時候</SectionTitle>
+      <MissionRecall room={room} />
 
-      <Divider />
-      <Section title="還記得出發的時候嗎">
-        <MissionRecall room={room} />
-      </Section>
-
-      <Divider />
-      <Section title="每個人走過的路">
-        <MemberResults room={room} members={members} currentUserId={me} />
-      </Section>
+      <SectionTitle>夥伴</SectionTitle>
+      <MemberResults room={room} members={members} currentUserId={me} elapsedDays={elapsedDays} />
 
       {completedMilestones.length > 0 && (
         <>
-          <Divider />
-          <Section title={`完成的里程碑・${completedMilestones.length} 項`}>
-            <CompletedChecklist items={completedMilestones} profiles={state.profiles} me={me} />
-          </Section>
+          <SectionTitle>里程碑 · {completedMilestones.length}</SectionTitle>
+          <CompletedChecklist items={completedMilestones} profiles={state.profiles} me={me} />
         </>
       )}
 
-      <Divider />
-      <Section title={`留下的心得・${journalCount} 篇`}>
-        {sharedJournal.length > 0 ? (
+      {sharedJournal.length > 0 && (
+        <>
+          <SectionTitle>心得 · {journalCount}</SectionTitle>
           <SharedJournalList entries={pickJournal(sharedJournal)} profiles={state.profiles} me={me} />
-        ) : (
-          <p className="text-[13px] text-ink-500">這段旅程還沒有房間共享的心得。</p>
-        )}
-      </Section>
+        </>
+      )}
 
       {highlights.length > 0 && (
         <>
-          <Divider />
-          <Section title="旅程中的重要時刻">
-            <Highlights items={highlights} />
-          </Section>
+          <SectionTitle>重要時刻</SectionTitle>
+          <Highlights items={highlights} />
         </>
       )}
 
-      <Divider />
-      <Section className="py-8 text-center">
-        <p className="text-lg font-semibold text-ink-900">
-          {ended ? "我們一起完成了這段旅程。" : "我們還在一起前進。"}
-        </p>
-        <p className="mt-1 text-[13px] text-ink-500">謝謝每一位同行的夥伴。</p>
-      </Section>
+      <Card className="mt-6 flex flex-col items-center py-6 text-center">
+        <IconTile icon={HeartHandshake} tone="coral" size="lg" />
+        <p className="mt-3 text-[18px] font-bold text-ink-900">{ended ? "我們一起完成了這段旅程。" : "我們還在一起前進。"}</p>
+        <p className="mt-1 text-[13px] text-ink-500">謝謝每一位同行的夥伴</p>
+      </Card>
 
-      <Section title="成果卡">
-        <ShareCard summary={summary} />
-        <div className="mt-5 space-y-2">
-          <ShareCardButton summary={summary} />
-          <Button block href="/rooms/new">
-            <Plus size={18} />
-            建立下一段旅程
-          </Button>
-        </div>
-      </Section>
+      <SectionTitle>成果卡</SectionTitle>
+      <ShareCard summary={summary} />
+      <div className="mt-4 space-y-2.5">
+        <ShareCardButton summary={summary} />
+        <Button block size="lg" href="/rooms/new">
+          <Plus size={20} />
+          建立下一段旅程
+        </Button>
+      </div>
     </Page>
   );
 }

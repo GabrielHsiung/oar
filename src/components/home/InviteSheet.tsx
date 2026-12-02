@@ -1,7 +1,7 @@
 "use client";
 
-import { Copy, MessageSquareText } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Copy, MessageSquareText, Ticket } from "lucide-react";
+import { ActionTile, IconTile } from "@/components/ui/App";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import type { Room } from "@/lib/types";
@@ -24,7 +24,7 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-/** 邀請朋友（C-4）：邀請碼大字＋複製 */
+/** 邀請朋友（C-4）：邀請碼大字＋兩顆複製方塊 */
 export function InviteSheet({ room, open, onClose }: { room: Room; open: boolean; onClose: () => void }) {
   const toast = useToast();
 
@@ -38,25 +38,16 @@ export function InviteSheet({ room, open, onClose }: { room: Room; open: boolean
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="邀請朋友一起出發">
-      <p className="text-[15px] leading-relaxed text-ink-700">
-        把邀請碼傳給朋友，他在「加入房間」輸入後，就會和你們在同一艘船上。
-      </p>
-      <div className="mt-5 rounded-[var(--radius-card)] bg-sea-50 px-4 py-6 text-center">
-        <p className="text-[13px] text-ink-500">邀請碼</p>
-        <p className="tabular mt-1 text-4xl font-semibold tracking-[0.2em] text-sea-700 select-all">{room.inviteCode}</p>
+    <Sheet open={open} onClose={onClose} title="邀請夥伴">
+      <div className="flex flex-col items-center rounded-3xl bg-white px-4 py-6 text-center shadow-[var(--shadow-card)]">
+        <IconTile icon={Ticket} tone="sea" size="lg" />
+        <p className="tabular mt-3 text-4xl font-bold tracking-[0.2em] text-sea-700 select-all">{room.inviteCode}</p>
+        <p className="mt-1 text-[13px] text-ink-500">邀請碼</p>
       </div>
-      <div className="mt-4 space-y-2">
-        <Button block onClick={copyCode}>
-          <Copy size={18} />
-          複製邀請碼
-        </Button>
-        <Button block variant="secondary" onClick={copyMessage}>
-          <MessageSquareText size={18} />
-          複製邀請文字
-        </Button>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <ActionTile icon={Copy} label="複製邀請碼" onClick={copyCode} />
+        <ActionTile icon={MessageSquareText} tone="leaf" label="複製邀請文字" sublabel="含目標與連結" onClick={copyMessage} />
       </div>
-      <p className="mt-3 text-center text-[13px] text-ink-500">邀請文字會附上房間名稱、共同目標與加入方式</p>
     </Sheet>
   );
 }

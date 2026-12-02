@@ -1,11 +1,11 @@
 "use client";
 
-import { MailCheck, Sailboat } from "lucide-react";
+import { ArrowRight, Mail, MailCheck, PenLine, Sailboat } from "lucide-react";
 import { useState } from "react";
 import { EMAIL_RE } from "@/components/auth/email";
-import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
-import { Page, Panel, PrototypeBadge } from "@/components/ui/Layout";
+import { BigButton, ErrorText, Hero, IconInput } from "@/components/entry/ui";
+import { Card, IconTile } from "@/components/ui/App";
+import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { getProfile } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 
@@ -28,59 +28,54 @@ export function DemoLogin() {
   };
 
   return (
-    <Page className="flex min-h-dvh flex-col pt-12 pb-10">
-      <div className="flex items-center gap-2 text-sea-600">
-        <Sailboat size={22} aria-hidden />
-        <span className="font-semibold text-ink-900">同航 OAR</span>
+    <Page className="flex min-h-dvh flex-col pt-14 pb-10">
+      <Hero icon={Sailboat} title="登入同航" line="輸入 Email，免密碼" />
+      <div className="mt-3 flex justify-center">
         <PrototypeBadge />
       </div>
 
-      <h1 className="mt-8 text-xl font-semibold">登入或註冊</h1>
-      <p className="mt-1 text-[15px] leading-relaxed text-ink-700">輸入 Email，我們會寄一封登入連結給你，不需要記密碼。</p>
-
       {!sent ? (
-        <form onSubmit={submit} noValidate className="mt-6 space-y-4">
-          <Field label="Email" htmlFor="email" error={error}>
-            <Input
+        <form onSubmit={submit} noValidate className="mt-8 space-y-4">
+          <div>
+            <IconInput
+              icon={Mail}
+              surface="page"
               id="email"
               type="email"
               inputMode="email"
               autoComplete="email"
+              aria-label="Email"
               placeholder="name@example.com"
+              invalid={Boolean(error)}
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (error) setError(undefined);
               }}
             />
-          </Field>
-          <Button type="submit" block size="lg">
-            寄送登入連結
-          </Button>
+            <ErrorText>{error}</ErrorText>
+          </div>
+          <BigButton type="submit" trailingIcon={ArrowRight} className="w-full">
+            繼續
+          </BigButton>
         </form>
       ) : (
-        <div className="mt-6 space-y-4">
-          <Panel tone="sea" className="flex items-start gap-3">
-            <MailCheck size={20} className="mt-0.5 shrink-0 text-sea-600" aria-hidden />
-            <div className="text-[15px] leading-relaxed">
-              <p className="font-medium">示範版直接進入</p>
-              <p className="text-ink-700">
-                正式版會寄登入連結到 <span className="break-all">{email.trim()}</span>。現在是示範版，不會寄信，直接用示範帳號進入即可。
-              </p>
+        <div className="mt-8 space-y-3">
+          <Card className="flex items-center gap-3">
+            <IconTile icon={MailCheck} tone="sea" />
+            <div className="min-w-0">
+              <p className="text-[15px] font-semibold text-ink-900">示範版直接進入</p>
+              <p className="truncate text-[13px] text-ink-500">{email.trim()}・不會寄信</p>
             </div>
-          </Panel>
-          <Button href="/rooms" block size="lg">
-            以示範帳號進入{me ? `（${me.displayName}）` : ""}
-          </Button>
-          <Button variant="ghost" block onClick={() => setSent(false)}>
+          </Card>
+          <BigButton href="/rooms" trailingIcon={ArrowRight} className="w-full">
+            進入{me ? `（${me.displayName}）` : ""}
+          </BigButton>
+          <BigButton variant="soft" icon={PenLine} className="w-full" onClick={() => setSent(false)}>
             換一個 Email
-          </Button>
+          </BigButton>
         </div>
       )}
-
-      <p className="mt-auto pt-10 text-center text-[13px] leading-relaxed text-ink-500">
-        Phase 1 示範版：資料只存在你的瀏覽器，不會同步給其他人。
-      </p>
     </Page>
   );
 }

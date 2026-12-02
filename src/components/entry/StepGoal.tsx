@@ -1,13 +1,29 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
-import { Button, IconButton } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
-import { Divider, Panel, Section, Tag } from "@/components/ui/Layout";
-import { Segmented } from "@/components/ui/Segmented";
+import {
+  BookOpen,
+  Flag,
+  Hash,
+  Info,
+  ListChecks,
+  ListTodo,
+  Package,
+  PenLine,
+  Plus,
+  Repeat,
+  Route,
+  Ruler,
+  Sailboat,
+  Target,
+  Timer,
+  Trash2,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { Card, Pill, SectionTitle } from "@/components/ui/App";
+import { cn } from "@/lib/cn";
 import { formatMinutes } from "@/lib/format";
 import type { GoalType } from "@/lib/types";
-import { ChoiceChips } from "./ChoiceChips";
 import {
   EXTRA_TYPES,
   GOAL_DEFAULTS,
@@ -19,6 +35,23 @@ import {
   type ExtraType,
 } from "./room-draft";
 import type { StepProps } from "./StepBasics";
+import { BigPills, CardHead, ErrorText, IconInput, IconOption } from "./ui";
+
+const GOAL_ICONS: Record<GoalType, LucideIcon> = {
+  time: Timer,
+  count: Repeat,
+  quantity: Package,
+  pages: BookOpen,
+  distance: Route,
+  checklist: ListTodo,
+};
+
+const EXTRA_ICONS: Record<ExtraType, LucideIcon> = {
+  time: Timer,
+  quantity: Hash,
+  checklist: ListTodo,
+  free: PenLine,
+};
 
 const MAX_MILESTONES = 20;
 
@@ -49,234 +82,286 @@ export function StepGoal({ draft, set, errors }: StepProps) {
   return (
     <>
       {/* 主要計量方式 */}
-      <Section className="pt-2">
-        <p className="mb-1 text-sm font-medium text-ink-900">船隻進度用什麼來計算？</p>
-        <p className="mb-3 text-[13px] leading-relaxed text-ink-500">第一版一個房間只用一種單位計算船隻進度，大家的紀錄才能公平加總。</p>
-        <ChoiceChips<GoalType>
-          label="主要計量方式"
-          value={draft.goalType}
-          onChange={changeType}
-          options={GOAL_TYPES.map((g) => ({ value: g.value, label: g.label }))}
-        />
-        <p className="mt-2 text-[13px] text-ink-500">{GOAL_TYPES.find((g) => g.value === draft.goalType)?.hint}</p>
-      </Section>
+      <SectionTitle>
+        <span className="inline-flex items-center gap-1.5">
+          <Sailboat size={18} className="text-sea-500" aria-hidden />
+          船隻進度怎麼算？
+        </span>
+      </SectionTitle>
+      <div role="radiogroup" aria-label="主要計量方式" className="grid grid-cols-3 gap-2.5">
+        {GOAL_TYPES.map((g) => (
+          <IconOption
+            key={g.value}
+            icon={GOAL_ICONS[g.value]}
+            label={g.label}
+            selected={draft.goalType === g.value}
+            onSelect={() => changeType(g.value)}
+            tone="sand"
+          />
+        ))}
+      </div>
+      <p className="mt-2.5 flex items-center gap-1.5 px-1 text-[13px] text-ink-500">
+        <Info size={15} className="shrink-0" aria-hidden />
+        {GOAL_TYPES.find((g) => g.value === draft.goalType)?.hint}
+      </p>
 
       {/* 共同目標 */}
-      <Section className="space-y-5">
+      <div className="mt-3 space-y-3">
         {isChecklist ? (
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-ink-900">共同里程碑</p>
-            <p className="text-[13px] leading-relaxed text-ink-500">依順序寫下要一起完成的階段，每完成一項，船就往前一段。</p>
+          <Card>
+            <CardHead icon={Flag} tone="leaf" title="共同里程碑" hint="依序完成，船就往前一段" />
             <ol className="space-y-2">
               {draft.milestones.map((m, i) => (
                 <li key={i} className="flex items-center gap-2">
-                  <span className="tabular w-5 shrink-0 text-right text-[13px] text-ink-500">{i + 1}</span>
-                  <Input
-                    aria-label={`里程碑 ${i + 1}`}
-                    value={m}
-                    placeholder={i === 0 ? "例如：完成設計稿" : "下一個里程碑"}
-                    onChange={(e) => setMilestone(i, e.target.value)}
-                  />
-                  <IconButton
-                    label={`刪除里程碑 ${i + 1}`}
+                  <span className="tabular inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-leaf-100 text-[13px] font-bold text-leaf-600">
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <IconInput
+                      aria-label={`里程碑 ${i + 1}`}
+                      value={m}
+                      placeholder={i === 0 ? "例如：完成設計稿" : "下一個里程碑"}
+                      onChange={(e) => setMilestone(i, e.target.value)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`刪除里程碑 ${i + 1}`}
+                    title="刪除"
                     disabled={draft.milestones.length <= 1}
-                    className="shrink-0 disabled:opacity-30"
                     onClick={() => set({ milestones: draft.milestones.filter((_, j) => j !== i) })}
+                    className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ink-500 transition-transform active:scale-95 disabled:opacity-30"
                   >
-                    <X size={18} />
-                  </IconButton>
+                    <X size={20} aria-hidden />
+                  </button>
                 </li>
               ))}
             </ol>
             {draft.milestones.length < MAX_MILESTONES && (
-              <Button variant="ghost" size="sm" onClick={() => set({ milestones: [...draft.milestones, ""] })}>
-                <Plus size={18} aria-hidden />
-                新增里程碑
-              </Button>
+              <AddButton onClick={() => set({ milestones: [...draft.milestones, ""] })}>新增里程碑</AddButton>
             )}
-            {errors.milestones && <p className="text-[13px] text-coral-400">{errors.milestones}</p>}
-          </div>
+            <ErrorText>{errors.milestones}</ErrorText>
+          </Card>
         ) : (
-          <>
-            {isTime ? (
-              <div className="space-y-1.5">
-                <p className="text-sm font-medium text-ink-900">單位</p>
-                <p className="text-[15px] text-ink-700">分鐘（計時與手動補登都會換算成分鐘）</p>
-              </div>
-            ) : (
-              <Field label="單位" htmlFor="goal-unit" error={errors.goalUnit}>
+          <Card>
+            <CardHead icon={Target} title="共同目標" hint="全體加起來的總量" htmlFor="goal-target" />
+            <div className="flex items-center gap-2">
+              <input
+                id="goal-target"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                placeholder={isTime ? "50" : "100"}
+                value={draft.goalTarget}
+                onChange={(e) => set({ goalTarget: e.target.value })}
+                aria-invalid={Boolean(errors.goalTarget) || undefined}
+                className={cn(numberInput, "w-32 text-lg", errors.goalTarget && "ring-2 ring-coral-400")}
+              />
+              {isTime ? (
+                <BigPills<"hour" | "minute">
+                  label="時間單位"
+                  value={draft.timeInput}
+                  onChange={(v) => set({ timeInput: v })}
+                  options={[
+                    { value: "hour", label: "小時" },
+                    { value: "minute", label: "分鐘" },
+                  ]}
+                />
+              ) : (
+                <span className="text-[15px] font-semibold text-ink-700">{draft.goalUnit || "單位"}</span>
+              )}
+            </div>
+            {converted !== null && (
+              <p className="tabular mt-2 text-[13px] text-ink-500">
+                = {converted.toLocaleString("zh-TW")} 分鐘（{formatMinutes(converted)}）
+              </p>
+            )}
+            <ErrorText>{errors.goalTarget}</ErrorText>
+
+            {!isTime && (
+              <div className="mt-4 border-t border-line pt-4">
+                <label htmlFor="goal-unit" className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink-700">
+                  <Ruler size={15} aria-hidden />
+                  單位
+                </label>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Input
+                  <input
                     id="goal-unit"
-                    className="w-28"
                     maxLength={6}
                     value={draft.goalUnit}
                     onChange={(e) => set({ goalUnit: e.target.value })}
+                    aria-invalid={Boolean(errors.goalUnit) || undefined}
+                    className={cn(numberInput, "w-24 text-base", errors.goalUnit && "ring-2 ring-coral-400")}
                   />
                   {defaults.unitOptions?.map((u) => (
                     <button
                       key={u}
                       type="button"
                       onClick={() => set({ goalUnit: u })}
-                      className="h-9 rounded-full bg-sand-100 px-3 text-sm text-ink-700 hover:bg-sand-200"
+                      className={cn(
+                        "h-12 rounded-full px-4 text-[15px] font-semibold transition-transform active:scale-95",
+                        draft.goalUnit === u ? "bg-sea-500 text-white" : "bg-sand-100 text-ink-700",
+                      )}
                     >
                       {u}
                     </button>
                   ))}
                 </div>
-              </Field>
-            )}
-
-            <Field
-              label="共同目標總量"
-              htmlFor="goal-target"
-              hint="全體成員加起來要一起完成的量。"
-              error={errors.goalTarget}
-            >
-              <div className="flex items-center gap-2">
-                <Input
-                  id="goal-target"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  className="w-32"
-                  placeholder={isTime ? "例如 50" : "例如 100"}
-                  value={draft.goalTarget}
-                  onChange={(e) => set({ goalTarget: e.target.value })}
-                />
-                {isTime ? (
-                  <Segmented<"hour" | "minute">
-                    label="時間單位"
-                    className="w-36"
-                    value={draft.timeInput}
-                    onChange={(v) => set({ timeInput: v })}
-                    options={[
-                      { value: "hour", label: "小時" },
-                      { value: "minute", label: "分鐘" },
-                    ]}
-                  />
-                ) : (
-                  <span className="text-[15px] text-ink-700">{draft.goalUnit || "單位"}</span>
-                )}
+                <ErrorText>{errors.goalUnit}</ErrorText>
               </div>
-              {converted !== null && (
-                <p className="tabular text-[13px] text-ink-500">
-                  = {converted.toLocaleString("zh-TW")} 分鐘（{formatMinutes(converted)}）
-                </p>
-              )}
-            </Field>
-          </>
+            )}
+            {isTime && (
+              <p className="mt-3 flex items-center gap-1.5 text-[13px] text-ink-500">
+                <Timer size={15} aria-hidden />
+                紀錄都會換算成分鐘
+              </p>
+            )}
+          </Card>
         )}
-      </Section>
-
-      <Divider />
+      </div>
 
       {/* 每日任務 */}
-      <Section title="每日任務" className="space-y-3">
-        <Panel className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-ink-900">主任務</p>
-            <Tag tone="leaf">計入共同進度</Tag>
-          </div>
-          <Field label="任務名稱" htmlFor="main-title" error={errors.mainTitle}>
-            <Input id="main-title" value={draft.mainTitle} maxLength={20} onChange={(e) => set({ mainTitle: e.target.value })} />
-          </Field>
-          {isChecklist ? (
-            <p className="text-[13px] leading-relaxed text-ink-500">使用上面的里程碑清單，成員勾選完成後，船就會前進。</p>
-          ) : (
-            <Field label="每人每日目標" htmlFor="main-target" hint="每個人之後可以調整自己的目標。" error={errors.mainTarget}>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="main-target"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  className="w-28"
-                  value={draft.mainTarget}
-                  onChange={(e) => set({ mainTarget: e.target.value })}
-                />
-                <span className="text-[15px] text-ink-700">{unit || "單位"}</span>
-              </div>
-            </Field>
+      <SectionTitle>
+        <span className="inline-flex items-center gap-1.5">
+          <ListChecks size={18} className="text-sea-500" aria-hidden />
+          每日任務
+        </span>
+      </SectionTitle>
+      <div className="space-y-3">
+        <Card>
+          <CardHead icon={GOAL_ICONS[draft.goalType]} tone="leaf" title="主任務" trailing={<Pill icon={Sailboat} tone="leaf">推船</Pill>} />
+          <IconInput
+            aria-label="主任務名稱"
+            value={draft.mainTitle}
+            maxLength={20}
+            invalid={Boolean(errors.mainTitle)}
+            onChange={(e) => set({ mainTitle: e.target.value })}
+          />
+          <ErrorText>{errors.mainTitle}</ErrorText>
+          {!isChecklist && (
+            <div className="mt-3 flex items-center gap-2">
+              <Target size={18} className="shrink-0 text-ink-500" aria-hidden />
+              <label htmlFor="main-target" className="text-[14px] font-semibold text-ink-700">
+                每人每日
+              </label>
+              <input
+                id="main-target"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                value={draft.mainTarget}
+                onChange={(e) => set({ mainTarget: e.target.value })}
+                aria-invalid={Boolean(errors.mainTarget) || undefined}
+                className={cn(numberInput, "ml-auto w-24 text-lg", errors.mainTarget && "ring-2 ring-coral-400")}
+              />
+              <span className="text-[15px] font-semibold text-ink-700">{unit || "單位"}</span>
+            </div>
           )}
-        </Panel>
+          <ErrorText>{errors.mainTarget}</ErrorText>
+        </Card>
 
         {draft.extras.map((x, i) => (
-          <Panel key={x.key} tone="sand" className="space-y-4">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-ink-900">額外任務 {i + 1}</p>
-              <IconButton
-                label={`刪除額外任務 ${i + 1}`}
-                className="-my-2 -mr-2"
-                onClick={() => set({ extras: draft.extras.filter((e) => e.key !== x.key) })}
-              >
-                <X size={18} />
-              </IconButton>
-            </div>
-            <Segmented<ExtraType>
-              label="紀錄方式"
-              value={x.trackingType}
-              onChange={(t) => changeExtraType(x, t)}
-              options={EXTRA_TYPES}
+          <Card key={x.key}>
+            <CardHead
+              icon={EXTRA_ICONS[x.trackingType]}
+              tone="sand"
+              title={`額外任務 ${i + 1}`}
+              trailing={
+                <button
+                  type="button"
+                  aria-label={`刪除額外任務 ${i + 1}`}
+                  title="刪除"
+                  onClick={() => set({ extras: draft.extras.filter((e) => e.key !== x.key) })}
+                  className="-my-2 -mr-2 inline-flex h-12 w-12 items-center justify-center rounded-full text-ink-500 transition-transform active:scale-95"
+                >
+                  <Trash2 size={19} aria-hidden />
+                </button>
+              }
             />
-            <Field label="任務名稱" htmlFor={`extra-${x.key}-title`} error={errors[`extra-${x.key}-title`]}>
-              <Input
+            <div role="radiogroup" aria-label="紀錄方式" className="grid grid-cols-4 gap-2">
+              {EXTRA_TYPES.map((t) => (
+                <IconOption
+                  key={t.value}
+                  icon={EXTRA_ICONS[t.value]}
+                  label={t.label}
+                  tone="sand"
+                  selected={x.trackingType === t.value}
+                  onSelect={() => changeExtraType(x, t.value)}
+                  compact
+                />
+              ))}
+            </div>
+            <div className="mt-3">
+              <IconInput
                 id={`extra-${x.key}-title`}
+                aria-label="任務名稱"
                 maxLength={20}
                 value={x.title}
+                invalid={Boolean(errors[`extra-${x.key}-title`])}
                 placeholder={x.trackingType === "free" ? "例如：今天的領受" : x.trackingType === "checklist" ? "例如：我的待辦" : "例如：伸展"}
                 onChange={(e) => setExtra(x.key, { title: e.target.value })}
               />
-            </Field>
+              <ErrorText>{errors[`extra-${x.key}-title`]}</ErrorText>
+            </div>
             {(x.trackingType === "time" || x.trackingType === "quantity") && (
-              <Field
-                label="每日目標"
-                htmlFor={`extra-${x.key}-target`}
-                error={errors[`extra-${x.key}-target`] ?? errors[`extra-${x.key}-unit`]}
-              >
-                <div className="flex items-center gap-2">
-                  <Input
-                    id={`extra-${x.key}-target`}
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    className="w-24"
-                    value={x.target}
-                    onChange={(e) => setExtra(x.key, { target: e.target.value })}
+              <div className="mt-3 flex items-center gap-2">
+                <Target size={18} className="shrink-0 text-ink-500" aria-hidden />
+                <label htmlFor={`extra-${x.key}-target`} className="text-[14px] font-semibold text-ink-700">
+                  每日
+                </label>
+                <input
+                  id={`extra-${x.key}-target`}
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  value={x.target}
+                  onChange={(e) => setExtra(x.key, { target: e.target.value })}
+                  className={cn(numberInput, "ml-auto w-24 text-lg", errors[`extra-${x.key}-target`] && "ring-2 ring-coral-400")}
+                />
+                {x.trackingType === "time" ? (
+                  <span className="text-[15px] font-semibold text-ink-700">分鐘</span>
+                ) : (
+                  <input
+                    aria-label="單位"
+                    maxLength={6}
+                    placeholder="單位"
+                    value={x.unit}
+                    onChange={(e) => setExtra(x.key, { unit: e.target.value })}
+                    className={cn(numberInput, "w-20 text-base", errors[`extra-${x.key}-unit`] && "ring-2 ring-coral-400")}
                   />
-                  {x.trackingType === "time" ? (
-                    <span className="text-[15px] text-ink-700">分鐘</span>
-                  ) : (
-                    <Input
-                      aria-label="單位"
-                      className="w-20"
-                      maxLength={6}
-                      placeholder="單位"
-                      value={x.unit}
-                      onChange={(e) => setExtra(x.key, { unit: e.target.value })}
-                    />
-                  )}
-                </div>
-              </Field>
+                )}
+              </div>
             )}
-            {x.trackingType === "checklist" && <p className="text-[13px] text-ink-500">每個人可以在任務頁加入自己的項目。</p>}
-            {x.trackingType === "free" && <p className="text-[13px] text-ink-500">寫一句今天完成的事，沒有數字目標。</p>}
-          </Panel>
+            <ErrorText>{errors[`extra-${x.key}-target`] ?? errors[`extra-${x.key}-unit`]}</ErrorText>
+          </Card>
         ))}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <p className="text-[13px] text-ink-500">額外任務最多 {MAX_EXTRAS} 個，不計入船隻進度。</p>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={draft.extras.length >= MAX_EXTRAS}
-            onClick={() => set({ extras: [...draft.extras, emptyExtra("free")] })}
-          >
-            <Plus size={18} aria-hidden />
-            新增額外任務
-          </Button>
-        </div>
-      </Section>
+        {draft.extras.length < MAX_EXTRAS && (
+          <AddButton onClick={() => set({ extras: [...draft.extras, emptyExtra("free")] })} page>
+            額外任務（不推船，最多 {MAX_EXTRAS} 個）
+          </AddButton>
+        )}
+      </div>
     </>
+  );
+}
+
+const numberInput =
+  "tabular h-12 rounded-2xl bg-sand-100 px-3 text-center font-bold text-ink-900 outline-none placeholder:text-ink-300 focus:ring-2 focus:ring-sea-400";
+
+/** 虛線的「＋ 新增」大按鈕 */
+function AddButton({ children, onClick, page }: { children: React.ReactNode; onClick: () => void; page?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed text-[15px] font-semibold text-sea-600 transition-transform active:scale-[0.98]",
+        page ? "border-sea-200 bg-white/60" : "mt-3 border-sea-200",
+      )}
+    >
+      <Plus size={20} aria-hidden />
+      {children}
+    </button>
   );
 }

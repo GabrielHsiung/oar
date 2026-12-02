@@ -1,11 +1,12 @@
 "use client";
 
-import { MailCheck, Sailboat } from "lucide-react";
+import { KeyRound, LogIn, Mail, MailCheck, PenLine, RotateCw, Sailboat, Send, TriangleAlert, UserPlus } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
-import { Divider, Page, Panel } from "@/components/ui/Layout";
+import { CodeBoxes } from "@/components/entry/CodeBoxes";
+import { BigButton, ErrorText, Hero, IconInput } from "@/components/entry/ui";
+import { Card, IconTile } from "@/components/ui/App";
+import { Page } from "@/components/ui/Layout";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { EMAIL_RE } from "./email";
 import { needsWelcome, welcomeHref } from "./needs-welcome";
@@ -110,104 +111,98 @@ export function MagicLinkLogin() {
   };
 
   return (
-    <Page className="flex min-h-dvh flex-col pt-12 pb-10">
-      <div className="flex items-center gap-2 text-sea-600">
-        <Sailboat size={22} aria-hidden />
-        <span className="font-semibold text-ink-900">同航 OAR</span>
-      </div>
-
-      <h1 className="mt-8 text-xl font-semibold">登入或註冊</h1>
-      <p className="mt-1 text-[15px] leading-relaxed text-ink-700">輸入 Email，我們會寄一封登入連結給你，不需要記密碼。</p>
-
-      {urlError && !sentTo && (
-        <p role="alert" className="mt-4 text-[13px] leading-relaxed text-coral-400">
-          {URL_ERRORS[urlError] ?? "登入沒有成功，請重新寄一次登入連結。"}
-        </p>
-      )}
-
+    <Page className="flex min-h-dvh flex-col pt-14 pb-10">
       {!sentTo ? (
-        <form onSubmit={submitEmail} noValidate className="mt-6 space-y-4">
-          <Field label="Email" htmlFor="email" error={emailError}>
-            <Input
-              id="email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              placeholder="name@example.com"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (emailError) setEmailError(undefined);
-              }}
-            />
-          </Field>
-          <Button type="submit" block size="lg" disabled={sending || remaining > 0}>
-            {sending ? "寄送中…" : remaining > 0 ? `寄送登入連結（${remaining} 秒後可再寄）` : "寄送登入連結"}
-          </Button>
-        </form>
-      ) : (
-        <div className="mt-6">
-          <Panel tone="sea" className="flex items-start gap-3">
-            <MailCheck size={20} className="mt-0.5 shrink-0 text-sea-600" aria-hidden />
-            <div className="text-[15px] leading-relaxed">
-              <p className="font-medium">已寄出登入連結，請到信箱點開</p>
-              <p className="text-ink-700">
-                寄到 <span className="break-all">{sentTo}</span>。沒看到的話，看看垃圾郵件匣。
+        <>
+          <Hero icon={Sailboat} title="登入同航" line="輸入 Email，免密碼" />
+
+          {urlError && (
+            <Card className="mt-6 flex items-center gap-3">
+              <IconTile icon={TriangleAlert} tone="coral" size="sm" />
+              <p role="alert" className="text-[13px] leading-snug text-coral-700">
+                {URL_ERRORS[urlError] ?? "登入沒有成功，請重新寄一次登入連結。"}
               </p>
-            </div>
-          </Panel>
+            </Card>
+          )}
 
-          <Divider className="my-6" />
-
-          <form onSubmit={submitCode} noValidate className="space-y-4">
-            <Field
-              label="或輸入信中的 6 位數驗證碼"
-              hint="在手機上點連結如果開到別的瀏覽器，回到這裡輸入驗證碼也可以登入。"
-              htmlFor="otp"
-              error={codeError}
-            >
-              <Input
-                id="otp"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]*"
-                maxLength={6}
-                placeholder="123456"
-                className="tabular text-center text-lg tracking-[0.4em]"
-                value={code}
+          <form onSubmit={submitEmail} noValidate className="mt-8 space-y-4">
+            <div>
+              <IconInput
+                icon={Mail}
+                surface="page"
+                id="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                aria-label="Email"
+                placeholder="name@example.com"
+                invalid={Boolean(emailError)}
+                value={email}
                 onChange={(e) => {
-                  setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
-                  if (codeError) setCodeError(undefined);
+                  setEmail(e.target.value);
+                  if (emailError) setEmailError(undefined);
                 }}
               />
-            </Field>
-            <Button type="submit" block size="lg" disabled={verifying}>
-              {verifying ? "驗證中…" : "驗證並登入"}
-            </Button>
+              <ErrorText>{emailError}</ErrorText>
+            </div>
+            <BigButton type="submit" icon={Send} className="w-full" disabled={sending || remaining > 0}>
+              {sending ? "寄送中…" : remaining > 0 ? `${remaining} 秒後可再寄` : "寄送登入連結"}
+            </BigButton>
           </form>
 
-          <div className="mt-4 space-y-2">
-            {emailError && <p className="text-center text-[13px] text-coral-400">{emailError}</p>}
-            <Button variant="ghost" block disabled={sending || remaining > 0} onClick={() => void send(sentTo)}>
-              {remaining > 0 ? `重新寄送（${remaining} 秒）` : sending ? "寄送中…" : "重新寄送"}
-            </Button>
-            <Button
-              variant="ghost"
-              block
+          <p className="mt-auto flex items-center justify-center gap-1.5 pt-10 text-[13px] text-ink-500">
+            <UserPlus size={16} aria-hidden />
+            第一次使用會自動建立帳號
+          </p>
+        </>
+      ) : (
+        <>
+          <Hero icon={MailCheck} tone="leaf" title="查看信箱" line={<span className="break-all">{sentTo}</span>} />
+
+          <form onSubmit={submitCode} noValidate className="mt-8">
+            <p className="mb-3 flex items-center justify-center gap-1.5 text-[13px] font-medium text-ink-500">
+              <KeyRound size={16} aria-hidden />
+              點信中連結，或輸入 6 位數驗證碼
+            </p>
+            <CodeBoxes
+              id="otp"
+              label="6 位數驗證碼"
+              value={code}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]*"
+              invalid={Boolean(codeError)}
+              onChange={(raw) => {
+                setCode(raw.replace(/\D/g, "").slice(0, 6));
+                if (codeError) setCodeError(undefined);
+              }}
+            />
+            <ErrorText className="text-center">{codeError}</ErrorText>
+            <BigButton type="submit" icon={LogIn} className="mt-5 w-full" disabled={verifying}>
+              {verifying ? "驗證中…" : "驗證並登入"}
+            </BigButton>
+          </form>
+
+          <ErrorText className="text-center">{emailError}</ErrorText>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <BigButton variant="soft" icon={RotateCw} disabled={sending || remaining > 0} onClick={() => void send(sentTo)}>
+              {remaining > 0 ? `${remaining} 秒` : sending ? "寄送中…" : "重寄"}
+            </BigButton>
+            <BigButton
+              variant="soft"
+              icon={PenLine}
               onClick={() => {
                 setSentTo(undefined);
                 setEmailError(undefined);
               }}
             >
-              換一個 Email
-            </Button>
+              換 Email
+            </BigButton>
           </div>
-        </div>
-      )}
 
-      <p className="mt-auto pt-10 text-center text-[13px] leading-relaxed text-ink-500">
-        第一次使用會自動建立帳號。
-      </p>
+          <p className="mt-auto pt-10 text-center text-[12px] text-ink-500">沒收到？看看垃圾郵件匣</p>
+        </>
+      )}
     </Page>
   );
 }

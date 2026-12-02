@@ -106,6 +106,20 @@
 ### L　PWA（P1）
 - [x] L-1　manifest、App 圖示、加到主畫面（不含離線）
 
+### N　Design v2：App 感、圖示化（使用者回饋 2026-12-01）
+- [x] N-1　設計規範 `docs/DESIGN-V2.md`＋共用元件 `ui/App.tsx`、底部導覽改版（main）
+- [x] N-2　房間首頁／共同使命／成果頁（room）
+- [x] N-3　任務頁＋全螢幕專注計時（tasks）
+- [x] N-4　日誌／進度（journal）
+- [x] N-5　首頁／登入／我的房間／加入／建房精靈（entry）
+
+### M　上架 App Store／Google Play（之後）
+- [ ] M-1　Capacitor 包裝（iOS／Android 專案、圖示、啟動畫面）
+- [ ] M-2　原生功能（蘋果審核要求不能只是網頁殼）：推播提醒、震動回饋、主畫面小工具
+- [ ] M-3　帳號：Google Play 開發者（一次 25 美元）、Apple Developer（每年 99 美元）— 使用者申請
+- [ ] M-4　隱私權政策頁、刪除帳號功能（兩家商店都要求）
+- [ ] M-5　送審
+
 ## 進度紀錄
 
 - 2026-12-01　A-1～A-8 完成：骨架、設計系統、假資料層、船隻插畫、房間外框。
@@ -117,6 +131,8 @@
   - 雙模式：沒有 Supabase 環境變數＝示範模式（行為與 Phase 1 相同，已回歸測試）；有＝正式模式（magic link＋6 位數驗證碼登入、/welcome 設名字、樂觀更新＋差異同步、Realtime）。
   - 成果卡 PNG（Canvas，可分享或下載）、PWA 安裝。
   - 尚未在真的 Supabase 專案實機驗證（K-4）。
+
+- 2026-12-02　Design v2 完成：全站改成 App 風（圖示方塊、卡片、進度圓環、頭像列、大按鈕、底部分頁），任務頁加全螢幕專注計時；`cn` 改用 tailwind-merge。已用 390px 截圖檢查並回歸測試（計時、建房、加入、日誌私人、成果卡）。正式站 oar-hazel.vercel.app 已接 Supabase（專案 njycmcbibxgbeqhdksrp）。
 
 ## 待決定（下一輪）
 - 時間型／自由紀錄目前不能修改或刪除（只有數量型可以）；手動補登填錯要不要開放修改？

@@ -11,7 +11,7 @@ export function dayLabel(date: DateKey, today: DateKey = todayKey()): string {
   return formatDateLong(date);
 }
 
-/** 依日期分組的日誌列表（新的在上） */
+/** 依日期分組的日誌卡片列表（新的在上） */
 export function JournalList({
   state,
   entries,
@@ -29,11 +29,11 @@ export function JournalList({
   const today = todayKey();
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {dates.map((date) => (
         <section key={date} aria-label={formatDateLong(date)}>
-          <h3 className="border-b border-line pb-1.5 text-[13px] font-medium text-ink-500">{dayLabel(date, today)}</h3>
-          <div className="divide-y divide-line">
+          <h3 className="mb-2 px-1 text-[13px] font-semibold text-ink-500">{dayLabel(date, today)}</h3>
+          <div className="space-y-3">
             {groups.get(date)!.map((e) => (
               <JournalEntryItem
                 key={e.id}

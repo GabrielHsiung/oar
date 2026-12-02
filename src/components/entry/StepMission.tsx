@@ -1,69 +1,89 @@
 "use client";
 
-import { Field, Textarea } from "@/components/ui/Field";
-import { Section } from "@/components/ui/Layout";
+import { Compass, Gift, Sprout, Target, type LucideIcon } from "lucide-react";
+import { Card, Pill, type Tone } from "@/components/ui/App";
 import type { StepProps } from "./StepBasics";
+import { CardHead, ErrorText, TextArea } from "./ui";
 
-const QUESTIONS = [
+const QUESTIONS: {
+  key: "mission" | "motivation" | "hopedChange" | "expectedOutcome";
+  icon: LucideIcon;
+  tone: Tone;
+  label: string;
+  hint: string;
+  placeholder: string;
+  rows: number;
+}[] = [
   {
     key: "mission",
-    label: "我們想一起完成什麼？",
-    hint: "具體一點，最好有時間或數量。",
+    icon: Target,
+    tone: "sea",
+    label: "想一起完成什麼？",
+    hint: "具體一點，有時間或數量",
     placeholder: "例如：30 天一起讀完馬太福音。",
     rows: 2,
   },
   {
     key: "motivation",
-    label: "為什麼我們想做這件事？",
-    hint: "這是你們的初衷。之後累了、想放棄時，會在房間首頁看到這段話。",
+    icon: Compass,
+    tone: "sun",
+    label: "為什麼出發？",
+    hint: "你們的初衷，累了會在房間首頁看到",
     placeholder: "例如：希望透過一起讀經，更認識耶穌，也建立穩定親近神的習慣。",
     rows: 3,
   },
   {
     key: "hopedChange",
-    label: "旅程結束時，希望自己有什麼改變？",
-    hint: "不是成績，而是你們想成為的樣子。",
+    icon: Sprout,
+    tone: "leaf",
+    label: "希望自己有什麼改變？",
+    hint: "想成為的樣子，不是成績",
     placeholder: "例如：每天早上先安靜讀經，而不是先滑手機。",
     rows: 2,
   },
   {
     key: "expectedOutcome",
-    label: "最後希望留下什麼成果？",
-    hint: "一行寫一項，旅程結束時會一起回顧。",
+    icon: Gift,
+    tone: "coral",
+    label: "最後留下什麼成果？",
+    hint: "一行一項，結束時一起回顧",
     placeholder: "例如：\n完成馬太福音 28 章\n每人留下閱讀心得",
     rows: 3,
   },
-] as const;
+];
 
 export function StepMission({ draft, set, errors }: StepProps) {
   return (
     <>
-      <p className="pt-2 text-[15px] leading-relaxed text-ink-700">
-        出發前，先一起想想為什麼要出發。不用寫得很完美，之後還能修改（會留下修改紀錄）。
-      </p>
-      <Section className="space-y-6">
+      <p className="px-1 pb-3 text-[13px] text-ink-500">不用完美，之後還能修改</p>
+      <div className="space-y-3">
         {QUESTIONS.map((q, i) => {
           const required = i < 2;
+          const id = `mission-${q.key}`;
           return (
-            <Field
-              key={q.key}
-              label={`${i + 1}. ${q.label}${required ? "" : "（選填）"}`}
-              hint={q.hint}
-              htmlFor={`mission-${q.key}`}
-              error={errors[q.key]}
-            >
-              <Textarea
-                id={`mission-${q.key}`}
+            <Card key={q.key}>
+              <CardHead
+                icon={q.icon}
+                tone={q.tone}
+                title={q.label}
+                hint={q.hint}
+                htmlFor={id}
+                trailing={!required && <Pill>選填</Pill>}
+              />
+              <TextArea
+                id={id}
                 rows={q.rows}
                 value={draft[q.key]}
                 placeholder={q.placeholder}
                 aria-required={required}
+                invalid={Boolean(errors[q.key])}
                 onChange={(e) => set({ [q.key]: e.target.value })}
               />
-            </Field>
+              <ErrorText>{errors[q.key]}</ErrorText>
+            </Card>
           );
         })}
-      </Section>
+      </div>
     </>
   );
 }

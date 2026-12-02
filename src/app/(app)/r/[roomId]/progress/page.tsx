@@ -3,11 +3,12 @@
 import { useParams } from "next/navigation";
 import { achievedDays, seriesTask, taskTotals, weekCompare } from "@/components/progress/compute";
 import { DailyBars } from "@/components/progress/DailyBars";
-import { PersonalRate } from "@/components/progress/PersonalRate";
 import { SharedResult } from "@/components/progress/SharedResult";
-import { Totals } from "@/components/progress/Totals";
+import { StatsGrid } from "@/components/progress/StatsGrid";
+import { TodayCard } from "@/components/progress/TodayCard";
 import { TrendLine } from "@/components/progress/TrendLine";
-import { Divider, Page, PageHeader, PrototypeBadge, Section } from "@/components/ui/Layout";
+import { AppBar } from "@/components/ui/App";
+import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { todayKey } from "@/lib/dates";
 import { dailySeries, getRoom, mainTask, memberContribution, roomProgress, streak, taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
@@ -28,43 +29,30 @@ export default function ProgressPage() {
   const contribution = memberContribution(state, roomId, me);
 
   return (
-    <Page>
-      <PageHeader title="我的進度" subtitle={room.name} right={<PrototypeBadge />} />
+    <Page className="min-w-0 overflow-x-clip pb-8">
+      <AppBar title="進度" subtitle={room.name} actions={<PrototypeBadge />} />
 
-      <Section title="個人完成率" className="pt-2">
-        <PersonalRate
-          today={main ? taskDayProgress(state, main, me, today) : undefined}
+      <div className="space-y-3">
+        {main && <TodayCard p={taskDayProgress(state, main, me, today)} />}
+
+        <StatsGrid
           days={sTask ? achievedDays(points, restDates, today) : null}
           streakDays={streak(points)}
           seriesTitle={sTask && sTask.id !== main?.id ? sTask.title : undefined}
+          contribution={contribution}
+          unit={room.goalUnit}
+          totals={taskTotals(state, roomId, me)}
         />
-      </Section>
 
-      <Divider />
-
-      <Section title="累積">
-        <Totals contribution={contribution} unit={room.goalUnit} totals={taskTotals(state, roomId, me)} />
-      </Section>
-
-      {sTask && (
-        <>
-          <Divider />
-          <Section title={`每日紀錄・${sTask.title}`}>
-            <DailyBars points={points} restDates={restDates} unit={sTask.unit} />
-          </Section>
-
-          <Divider />
-          <Section title="歷史趨勢">
+        {sTask && (
+          <>
+            <DailyBars title={sTask.title} points={points} restDates={restDates} unit={sTask.unit} />
             <TrendLine data={weekCompare(points, today)} unit={sTask.unit} />
-          </Section>
-        </>
-      )}
+          </>
+        )}
 
-      <Divider />
-
-      <Section title="共同成果">
         <SharedResult roomId={roomId} progress={roomProgress(state, roomId)} contribution={contribution} />
-      </Section>
+      </div>
     </Page>
   );
 }

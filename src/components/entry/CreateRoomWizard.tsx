@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Sailboat } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Page, PageHeader, PrototypeBadge } from "@/components/ui/Layout";
+import { AppBar } from "@/components/ui/App";
+import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
 import { getRoom } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
@@ -14,6 +14,7 @@ import { StepConfirm } from "./StepConfirm";
 import { StepGoal } from "./StepGoal";
 import { StepMission } from "./StepMission";
 import { StepPeriod } from "./StepPeriod";
+import { BigButton, BottomBar } from "./ui";
 import { WizardProgress } from "./WizardProgress";
 
 /** 建立房間：五步驟單頁 wizard（PRD §5.1） */
@@ -84,7 +85,7 @@ export function CreateRoomWizard() {
   const created = createdId ? getRoom(state, createdId) : undefined;
   if (created) {
     return (
-      <Page>
+      <Page className="pb-12">
         <InviteResult roomName={created.name} code={created.inviteCode} roomId={created.id} />
       </Page>
     );
@@ -95,8 +96,17 @@ export function CreateRoomWizard() {
 
   return (
     <>
-      <Page className="pb-32">
-        <PageHeader title="建立房間" backHref="/rooms" right={<PrototypeBadge />} />
+      <Page className="pb-36">
+        <AppBar
+          title={STEPS[step]}
+          subtitle={
+            <span className="inline-flex items-center gap-1.5">
+              建立房間・{step + 1}/{STEPS.length}
+              <PrototypeBadge />
+            </span>
+          }
+          backHref="/rooms"
+        />
         <WizardProgress step={step} steps={STEPS} />
         {step === 0 && <StepBasics {...props} onTemplate={applyTemplate} />}
         {step === 1 && <StepMission {...props} />}
@@ -105,24 +115,18 @@ export function CreateRoomWizard() {
         {step === 4 && <StepConfirm draft={draft} onEdit={go} />}
       </Page>
 
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-line bg-sand-50">
-        <div className="mx-auto flex w-full max-w-lg gap-3 px-5 pt-3">
-          <Button variant="secondary" className="flex-1" disabled={step === 0} onClick={() => go(step - 1)}>
-            <ChevronLeft size={18} aria-hidden />
-            上一步
-          </Button>
-          {last ? (
-            <Button className="flex-[2]" onClick={create}>
-              建立房間
-            </Button>
-          ) : (
-            <Button className="flex-[2]" onClick={next}>
-              下一步
-              <ChevronRight size={18} aria-hidden />
-            </Button>
-          )}
-        </div>
-      </div>
+      <BottomBar>
+        <BigButton variant="soft" icon={ChevronLeft} aria-label="上一步" title="上一步" square disabled={step === 0} onClick={() => go(step - 1)} />
+        {last ? (
+          <BigButton variant="leaf" icon={Sailboat} className="flex-1" onClick={create}>
+            建立房間
+          </BigButton>
+        ) : (
+          <BigButton trailingIcon={ChevronRight} className="flex-1" onClick={next}>
+            下一步
+          </BigButton>
+        )}
+      </BottomBar>
     </>
   );
 }

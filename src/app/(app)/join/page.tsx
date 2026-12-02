@@ -1,10 +1,12 @@
 "use client";
 
+import { ChevronLeft, LogIn, Sparkles, Ticket } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
-import { Page, PageHeader, PrototypeBadge } from "@/components/ui/Layout";
+import { CodeBoxes } from "@/components/entry/CodeBoxes";
+import { BigButton, ErrorText, Hero } from "@/components/entry/ui";
+import { CircleButton } from "@/components/ui/App";
+import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
 import { usePrototype } from "@/lib/store/prototype-store";
 
@@ -52,40 +54,44 @@ export default function JoinPage() {
   };
 
   return (
-    <Page className="pb-12">
-      <PageHeader title="加入房間" backHref="/rooms" right={<PrototypeBadge />} />
-      <p className="text-[15px] leading-relaxed text-ink-700">輸入朋友給你的 6 碼邀請碼，就能一起出發。</p>
+    <Page className="flex min-h-dvh flex-col pb-10">
+      <header className="flex items-center justify-between pt-4">
+        <CircleButton icon={ChevronLeft} label="返回" href="/rooms" />
+        <PrototypeBadge />
+      </header>
 
-      <form onSubmit={submit} noValidate className="mt-6 space-y-4">
-        <Field label="邀請碼" htmlFor="invite-code" error={error}>
-          <Input
-            id="invite-code"
-            value={code}
-            onChange={(e) => change(e.target.value)}
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={CODE_LENGTH}
-            placeholder="ABC123"
-            className="tabular h-14 text-center font-mono text-2xl tracking-[0.3em] placeholder:tracking-[0.3em]"
-          />
-        </Field>
-        <Button type="submit" block size="lg" disabled={code.length === 0 || busy}>
-          {busy ? "加入中…" : "加入房間"}
-        </Button>
+      <Hero icon={Ticket} tone="sun" title="加入房間" line="輸入 6 碼邀請碼" className="pt-4" />
+
+      <form onSubmit={submit} noValidate className="mt-8">
+        <CodeBoxes
+          id="invite-code"
+          label="邀請碼"
+          value={code}
+          onChange={change}
+          autoCapitalize="characters"
+          invalid={Boolean(error)}
+        />
+        <ErrorText className="text-center">{error}</ErrorText>
+        <BigButton type="submit" icon={LogIn} className="mt-5 w-full" disabled={code.length === 0 || busy}>
+          {busy ? "加入中…" : "上船"}
+        </BigButton>
       </form>
 
       {mode === "demo" && (
-        <div className="mt-8 text-[13px] leading-relaxed text-ink-500">
-          <p>示範版可以試試這些邀請碼（已是成員會直接進入）：</p>
-          <div className="mt-2 flex gap-2">
+        <div className="mt-8">
+          <p className="mb-2.5 flex items-center justify-center gap-1.5 text-[13px] text-ink-500">
+            <Sparkles size={16} className="text-sun-700" aria-hidden />
+            示範碼
+          </p>
+          <div className="flex justify-center gap-2">
             {DEMO_CODES.map((c) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => change(c)}
-                className="h-9 rounded-full bg-sand-100 px-3 font-mono text-sm text-ink-700 hover:bg-sand-200 focus-visible:outline-2 focus-visible:outline-sea-500"
+                className="tabular inline-flex h-12 items-center gap-1.5 rounded-full bg-white px-5 font-mono text-[15px] font-bold tracking-wider text-sea-700 shadow-[var(--shadow-card)] transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-sea-500"
               >
+                <Ticket size={16} className="text-sun-700" aria-hidden />
                 {c}
               </button>
             ))}

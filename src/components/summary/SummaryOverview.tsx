@@ -1,41 +1,66 @@
+import { CalendarDays, Eye, Hourglass, NotebookPen, Sparkles, Target, Trophy, Users } from "lucide-react";
 import { Voyage } from "@/components/boat/Voyage";
-import { Stat, Tag } from "@/components/ui/Layout";
+import { Card, IconTile, Pill, StatTile } from "@/components/ui/App";
 import { formatDateFull } from "@/lib/dates";
-import { formatAmount, formatPercent } from "@/lib/format";
+import { formatNumber, formatPercent } from "@/lib/format";
 import type { JourneySummary } from "./compute";
 
-/** 總覽：名稱、期間、天數、成員數、船、完成率、全體累積（C-5） */
-export function SummaryOverview({ summary }: { summary: JourneySummary }) {
-  const { room, progress, totalDays, elapsedDays, members } = summary;
+/** 上方：Trophy 大圖示＋房名＋期間 */
+export function SummaryHero({ summary }: { summary: JourneySummary }) {
+  const { room } = summary;
   const ended = room.status === "ended";
-  const over = room.goalType !== "checklist" && progress.ratio > 1;
-  const total =
-    room.goalType === "checklist"
-      ? `${progress.completed} / ${progress.target} ${progress.unit}`
-      : formatAmount(progress.completed, progress.unit);
-
   return (
-    <div>
-      <p className="tabular text-[13px] text-ink-500">
+    <div className="flex flex-col items-center pt-2 pb-5 text-center">
+      <IconTile icon={Trophy} tone={ended ? "leaf" : "sun"} solid size="xl" />
+      <h2 className="mt-3 text-[24px] font-bold leading-tight text-ink-900">{room.name}</h2>
+      <p className="tabular mt-1 text-[13px] text-ink-500">
         {formatDateFull(room.startDate)} – {formatDateFull(room.endDate)}
       </p>
-      <h2 className="mt-1 text-2xl font-semibold text-ink-900">{room.name}</h2>
+      {!ended && (
+        <Pill icon={Eye} tone="sun" className="mt-2">
+          預覽中
+        </Pill>
+      )}
+    </div>
+  );
+}
 
-      <Voyage className="mt-4" position={progress.boatPosition} arrived={progress.finished} label={`共同目標完成率 ${formatPercent(progress.ratio)}`} />
+/** 船卡＋統計格線（C-5） */
+export function SummaryOverview({ summary }: { summary: JourneySummary }) {
+  const { room, progress, totalDays, elapsedDays, members, journalCount } = summary;
+  const ended = room.status === "ended";
+  const over = room.goalType !== "checklist" && progress.ratio > 1;
+  const unit = progress.unit === "分鐘" ? "分" : progress.unit;
 
-      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4">
-        <Stat
+  return (
+    <div className="space-y-3">
+      <Card className="p-3">
+        <Voyage position={progress.boatPosition} arrived={progress.finished} label={`共同目標完成率 ${formatPercent(progress.ratio)}`} />
+        {over && (
+          <div className="mt-2 flex justify-center">
+            <Pill icon={Sparkles} tone="leaf">
+              超額完成
+            </Pill>
+          </div>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-2 gap-3">
+        <StatTile icon={Users} tone="sea" value={members.length} label="夥伴" />
+        <StatTile icon={CalendarDays} tone="sun" value={ended ? totalDays : `${elapsedDays}/${totalDays}`} label="天數" />
+        <StatTile icon={Target} tone="leaf" value={<span className="text-leaf-600">{formatPercent(progress.ratio)}</span>} label="完成率" />
+        <StatTile
+          icon={Hourglass}
+          tone="sea"
           value={
-            <span className="inline-flex items-center gap-2 text-leaf-600">
-              {formatPercent(progress.ratio)}
-              {over && <Tag tone="leaf">超額完成</Tag>}
-            </span>
+            <>
+              {formatNumber(progress.completed)}
+              <span className="ml-1 text-[14px] font-semibold text-ink-500">{unit}</span>
+            </>
           }
-          label="共同目標完成率"
+          label="累積"
         />
-        <Stat value={total} label={room.goalType === "checklist" ? "完成的里程碑" : "全體累積"} />
-        <Stat value={ended ? `${totalDays} 天` : `${elapsedDays} / ${totalDays} 天`} label={ended ? "一起走過" : "目前走到"} />
-        <Stat value={`${members.length} 位`} label="同行夥伴" />
+        <StatTile icon={NotebookPen} tone="coral" value={journalCount} label="心得" className="col-span-2" />
       </div>
     </div>
   );

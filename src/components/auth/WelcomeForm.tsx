@@ -1,12 +1,11 @@
 "use client";
 
-import { Sailboat } from "lucide-react";
+import { Check, Palette, Sailboat, UserRound } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Avatar } from "@/components/ui/Avatar";
-import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
-import { Page, Panel } from "@/components/ui/Layout";
+import { BigButton, CardHead, ErrorText, IconInput } from "@/components/entry/ui";
+import { Card } from "@/components/ui/App";
+import { Page } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -20,6 +19,24 @@ const TONES: { tone: AvatarTone; label: string }[] = [
   { tone: "coral", label: "珊瑚" },
   { tone: "sand", label: "沙灘" },
 ];
+
+/** 大頭像預覽（與 Avatar 同色系） */
+const PREVIEW: Record<AvatarTone, string> = {
+  sea: "bg-sea-100 text-sea-700",
+  leaf: "bg-leaf-100 text-leaf-600",
+  sun: "bg-sun-100 text-sun-700",
+  coral: "bg-coral-100 text-coral-700",
+  sand: "bg-sand-200 text-ink-700",
+};
+
+/** 圓形色塊 */
+const SWATCH: Record<AvatarTone, string> = {
+  sea: "bg-sea-400 text-white",
+  leaf: "bg-leaf-500 text-white",
+  sun: "bg-sun-400 text-white",
+  coral: "bg-coral-400 text-white",
+  sand: "bg-sand-300 text-ink-900",
+};
 
 const MAX_NAME = 30;
 
@@ -105,43 +122,50 @@ export function WelcomeForm() {
 
   return (
     <Page className="flex min-h-dvh flex-col pt-12 pb-10">
-      <div className="flex items-center gap-2 text-sea-600">
-        <Sailboat size={22} aria-hidden />
-        <span className="font-semibold text-ink-900">同航 OAR</span>
-      </div>
+      <form onSubmit={submit} noValidate className="flex flex-1 flex-col">
+        <div className="flex flex-col items-center text-center">
+          <span
+            className={cn(
+              "inline-flex h-28 w-28 items-center justify-center rounded-full text-[44px] font-bold shadow-[var(--shadow-float)] ring-4 ring-white transition-colors",
+              PREVIEW[tone],
+            )}
+            aria-hidden
+          >
+            {(trimmed || "你").slice(0, 1)}
+          </span>
+          <h1 className="mt-5 text-[26px] font-bold leading-tight text-ink-900">歡迎上船</h1>
+          <p className="mt-1.5 text-[15px] text-ink-500">夥伴會看到你的名字和顏色</p>
+        </div>
 
-      <h1 className="mt-8 text-xl font-semibold">歡迎上船</h1>
-      <p className="mt-1 text-[15px] leading-relaxed text-ink-700">先設定你的名稱和頭像顏色，房間裡的夥伴會看到這些。</p>
-
-      <form onSubmit={submit} noValidate className="mt-6 space-y-6">
-        <Panel tone="sand" className="flex items-center gap-3">
-          <Avatar name={trimmed || "你"} tone={tone} size="lg" />
-          <div className="min-w-0">
-            <p className="truncate text-[15px] font-medium text-ink-900">{trimmed || "你的名稱"}</p>
-            <p className="text-[13px] text-ink-500">夥伴看到的樣子</p>
-          </div>
-        </Panel>
-
-        <Field label="顯示名稱" hint={`1–${MAX_NAME} 個字，之後也可以修改。`} htmlFor="display-name" error={error}>
-          <Input
+        <Card className="mt-8">
+          <CardHead
+            icon={UserRound}
+            title="名稱"
+            htmlFor="display-name"
+            trailing={
+              <span className={cn("tabular text-[13px]", length > MAX_NAME ? "text-coral-700" : "text-ink-500")}>
+                {length}/{MAX_NAME}
+              </span>
+            }
+          />
+          <IconInput
             id="display-name"
             autoComplete="nickname"
             placeholder="例如：小約"
             value={name}
             disabled={!userId}
+            invalid={Boolean(error)}
             onChange={(e) => {
               setName(e.target.value);
               if (error) setError(undefined);
             }}
           />
-          <p className={cn("text-right text-[13px] tabular", length > MAX_NAME ? "text-coral-400" : "text-ink-500")}>
-            {length}/{MAX_NAME}
-          </p>
-        </Field>
+          <ErrorText>{error}</ErrorText>
+        </Card>
 
-        <fieldset>
-          <legend className="mb-2 block text-sm font-medium text-ink-900">頭像顏色</legend>
-          <div className="flex gap-3" role="radiogroup" aria-label="頭像顏色">
+        <Card className="mt-3">
+          <CardHead icon={Palette} title="顏色" id="tone-label" />
+          <div className="flex justify-between" role="radiogroup" aria-labelledby="tone-label">
             {TONES.map((t) => {
               const selected = t.tone === tone;
               return (
@@ -154,20 +178,23 @@ export function WelcomeForm() {
                   title={t.label}
                   onClick={() => setTone(t.tone)}
                   className={cn(
-                    "rounded-full p-1 transition-shadow focus-visible:outline-2 focus-visible:outline-sea-500",
-                    selected ? "ring-2 ring-sea-500" : "ring-1 ring-transparent hover:ring-line",
+                    "inline-flex h-12 w-12 items-center justify-center rounded-full transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sea-500",
+                    SWATCH[t.tone],
+                    selected ? "scale-110 ring-4 ring-sea-200" : "",
                   )}
                 >
-                  <Avatar name={trimmed || "你"} tone={t.tone} />
+                  {selected && <Check size={22} strokeWidth={3} aria-hidden />}
                 </button>
               );
             })}
           </div>
-        </fieldset>
+        </Card>
 
-        <Button type="submit" block size="lg" disabled={!userId || saving}>
-          {saving ? "儲存中…" : "完成，開始使用"}
-        </Button>
+        <div className="mt-auto pt-8">
+          <BigButton type="submit" icon={Sailboat} className="w-full" disabled={!userId || saving}>
+            {saving ? "儲存中…" : "出發"}
+          </BigButton>
+        </div>
       </form>
     </Page>
   );

@@ -1,37 +1,47 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { CalendarDays, Trophy } from "lucide-react";
 import Link from "next/link";
 import { RoomCover } from "@/components/room/RoomCover";
-import { ProgressBar } from "@/components/ui/ProgressBar";
+import { Pill, ProgressRing } from "@/components/ui/App";
 import { journeyDay, journeyLength } from "@/lib/dates";
 import { formatPercent } from "@/lib/format";
 import { roomProgress } from "@/lib/selectors";
 import type { PrototypeState, Room } from "@/lib/types";
 
-/** 我的房間列表的一列：封面、名稱、第幾天、小進度條 */
+/** 我的旅程：一張房間卡（封面、房名、第幾天、共同進度圓環） */
 export function RoomRow({ state, room }: { state: PrototypeState; room: Room }) {
   const ended = room.status === "ended";
   const progress = roomProgress(state, room.id);
   const total = journeyLength(room.startDate, room.endDate);
   const day = journeyDay(room.startDate, room.endDate);
   const href = ended ? `/r/${room.id}/summary` : `/r/${room.id}`;
+  const pct = formatPercent(progress.ratio);
 
   return (
     <li>
-      <Link href={href} className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-3 hover:bg-sand-100 focus-visible:outline-2 focus-visible:outline-sea-500">
-        <RoomCover cover={room.cover} />
+      <Link
+        href={href}
+        className="flex items-center gap-3.5 rounded-3xl bg-white p-4 shadow-[var(--shadow-card)] transition-transform active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-sea-500"
+      >
+        <RoomCover cover={room.cover} size="lg" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-medium text-ink-900">{room.name}</p>
-          <p className="tabular text-[13px] text-ink-500">
-            {ended ? `共 ${total} 天・已結束` : `第 ${day} / ${total} 天`}
-          </p>
-          <div className="mt-1.5 flex items-center gap-2">
-            <ProgressBar ratio={progress.ratio} size="sm" label={`${room.name} 共同進度`} className="flex-1" />
-            <span className="tabular w-10 text-right text-[13px] text-ink-700">{formatPercent(progress.ratio)}</span>
+          <p className="truncate text-[16px] font-bold text-ink-900">{room.name}</p>
+          <div className="mt-1.5">
+            {ended ? (
+              <Pill icon={Trophy} tone="leaf" className="tabular">
+                已完成・{total} 天
+              </Pill>
+            ) : (
+              <Pill icon={CalendarDays} tone="sea" className="tabular">
+                第 {day}/{total} 天
+              </Pill>
+            )}
           </div>
         </div>
-        <ChevronRight size={18} className="shrink-0 text-ink-300" aria-hidden />
+        <ProgressRing ratio={progress.ratio} size={60} stroke={6} tone="leaf" label={`${room.name} 共同進度 ${pct}`}>
+          <span className="tabular text-[13px] font-bold text-ink-900">{pct}</span>
+        </ProgressRing>
       </Link>
     </li>
   );
