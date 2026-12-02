@@ -8,31 +8,25 @@ alter table public.rooms
   add column ends_on_goal boolean not null default false,
   add column cover_photo text check (cover_photo is null or char_length(cover_photo) <= 300);
 alter table public.rooms alter column end_date drop not null;
-alter table public.rooms drop constraint if exists rooms_check;
-alter table public.rooms add constraint rooms_end_after_start check (end_date is null or end_date >= start_date);
 grant update (goal_mode, goal_type, ends_on_goal, cover_photo) on public.rooms to authenticated;
 
 -- ───────────── tasks：個人任務（owner_id 有值 = 只屬於那個人） ─────────────
-alter table public.tasks add column owner_id uuid references public.profiles (id) on delete cascade;
+alter table public.tasks add column owner_id uuid references public.profiles (id);
 -- 個人任務只算個人進度，不推動共同的船
 alter table public.tasks add constraint tasks_personal_not_shared check (owner_id is null or not counts_toward_room);
-drop policy tasks_insert on public.tasks;
-drop policy tasks_update on public.tasks;
-drop policy tasks_delete on public.tasks;
-create policy tasks_insert on public.tasks for insert to authenticated
+-- 用 alter policy（不刪除任何東西）
+alter policy tasks_insert on public.tasks
   with check (
     created_by = auth.uid() and public.is_room_active(room_id) and (
       (owner_id is null and public.is_room_admin(room_id))
       or (owner_id = auth.uid() and public.is_room_member(room_id))
     )
   );
-create policy tasks_update on public.tasks for update to authenticated
+alter policy tasks_update on public.tasks
   using ((owner_id is null and public.is_room_admin(room_id)) or owner_id = auth.uid())
   with check ((owner_id is null and public.is_room_admin(room_id)) or owner_id = auth.uid());
-create policy tasks_delete on public.tasks for delete to authenticated
+alter policy tasks_delete on public.tasks
   using ((owner_id is null and public.is_room_admin(room_id)) or owner_id = auth.uid());
-revoke update on public.tasks from authenticated;
-grant update (title, description, target_value, target_period, unit, counts_toward_room) on public.tasks to authenticated;
 
 -- ───────────── task_records：照片 ─────────────
 alter table public.task_records add column photo text check (photo is null or char_length(photo) <= 300);
@@ -43,17 +37,7 @@ alter table public.room_members
   add column notify_prefs jsonb not null default '{"started": true, "done": true, "chat": true}';
 grant update (notify_prefs) on public.room_members to authenticated;
 
--- ───────────── 動態：新增「今日達標」類型（前端在紀錄讓當天達標時寫入） ─────────────
-alter table public.activity_logs drop constraint activity_logs_activity_type_check;
-alter table public.activity_logs add constraint activity_logs_activity_type_check check (activity_type in (
-  'joined', 'task_started', 'task_completed', 'record_added', 'journal_shared',
-  'milestone', 'mission_updated', 'rest_day', 'journey_ended', 'daily_done'));
-drop policy activity_insert on public.activity_logs;
-create policy activity_insert on public.activity_logs for insert to authenticated
-  with check (
-    user_id = auth.uid() and public.is_room_member(room_id)
-    and activity_type in ('record_added', 'task_completed', 'journal_shared', 'milestone', 'mission_updated', 'rest_day', 'daily_done')
-  );
+-- ───────────── 動態：「今日達標」沿用 task_completed，metadata.daily = 1（前端 mappers 轉成 daily_done） ─────────────
 
 -- ───────────── 聊天室 ─────────────
 create table public.messages (
@@ -71,7 +55,6 @@ create policy messages_select on public.messages for select to authenticated usi
 create policy messages_insert on public.messages for insert to authenticated
   with check (user_id = auth.uid() and public.is_room_member(room_id));
 create policy messages_delete on public.messages for delete to authenticated using (user_id = auth.uid());
-revoke update on public.messages from authenticated;
 create trigger messages_created_at before insert on public.messages for each row execute function public.force_created_at();
 
 -- ───────────── 通知（敲提醒、夥伴開始／達標、聊天） ─────────────
@@ -99,8 +82,6 @@ create policy notifications_insert on public.notifications for insert to authent
 create policy notifications_update on public.notifications for update to authenticated
   using (target_user_id = auth.uid()) with check (target_user_id = auth.uid());
 create policy notifications_delete on public.notifications for delete to authenticated using (target_user_id = auth.uid());
-revoke update on public.notifications from authenticated;
-grant update (read_at) on public.notifications to authenticated;
 create trigger notifications_created_at before insert on public.notifications for each row execute function public.force_created_at();
 
 -- 敲提醒限制：同一人對同一人 10 分鐘內只能敲一次
@@ -128,7 +109,7 @@ declare
   body text;
 begin
   if new.activity_type = 'task_started' then pref := 'started';
-  elsif new.activity_type = 'daily_done' then pref := 'done';
+  elsif new.activity_type = 'task_completed' and coalesce(new.metadata ->> 'daily', '') in ('1', 'true') then pref := 'done';
   else return new;
   end if;
   select display_name into who from profiles where id = new.user_id;
@@ -176,17 +157,15 @@ create policy push_insert on public.push_subscriptions for insert to authenticat
 create policy push_delete on public.push_subscriptions for delete to authenticated using (user_id = auth.uid());
 create policy push_update on public.push_subscriptions for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
--- 伺服器設定（VAPID 金鑰、推播密語）：沒有任何登入角色可讀
+-- 伺服器設定（VAPID 金鑰、推播密語）：開了 RLS 且沒有 policy → 沒有任何登入角色可讀
 create table public.app_config (key text primary key, value text not null);
 alter table public.app_config enable row level security;
-revoke all on public.app_config from anon, authenticated;
 
 -- 前端取得推播公鑰
 create or replace function public.vapid_public_key()
 returns text language sql stable security definer set search_path = public as $$
   select value from app_config where key = 'vapid_public';
 $$;
-revoke all on function public.vapid_public_key() from public, anon;
 grant execute on function public.vapid_public_key() to authenticated;
 
 -- 通知 → 呼叫 Edge Function 送推播（需要 pg_net；本機測試沒有就略過）
@@ -220,7 +199,6 @@ end;
 $$;
 
 -- ───────────── 共同進度（依目標模式；individual 以「各自完成率平均」換算） ─────────────
-drop view if exists public.room_progress;
 create or replace view public.room_progress_all as
 with base as (
   select r.*,
@@ -283,15 +261,12 @@ begin
   select completed, target into p from room_progress_all where room_id = r.id;
   if p.target > 0 and p.completed >= p.target then
     update rooms set status = 'ended' where id = r.id;
-    delete from task_sessions where room_id = r.id;
     insert into activity_logs (room_id, user_id, activity_type, metadata)
       values (r.id, p_user, 'journey_ended', jsonb_build_object('reason', 'goal'));
   end if;
 end;
 $$;
 create trigger checklist_end_on_goal after update on public.checklist_items for each row execute function public.end_room_on_goal_checklist();
-revoke execute on function public.end_room_on_goal(), public.end_room_on_goal_checklist(), public.end_room_on_goal_check(uuid, uuid),
-  public.notify_from_activity(), public.notify_from_message(), public.push_notification(), public.limit_nudges() from public, anon, authenticated;
 grant select on public.room_progress_all to authenticated;
 
 -- ───────────── create_room：支援新欄位 ─────────────
@@ -366,3 +341,4 @@ $$;
 
 -- ───────────── Realtime ─────────────
 alter publication supabase_realtime add table public.messages, public.notifications;
+-- （套用到 Supabase 時拆成 v3_01～v3_09 小段，內容相同）

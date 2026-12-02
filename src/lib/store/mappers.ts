@@ -197,14 +197,20 @@ export const fromJournal = (r: Row): JournalEntry => ({
   updatedAt: iso(r.updated_at),
 });
 
-export const fromActivity = (r: Row): ActivityLog => ({
-  id: str(r.id),
-  roomId: str(r.room_id),
-  userId: str(r.user_id),
-  activityType: str(r.activity_type) as ActivityLog["activityType"],
-  metadata: metadataOf(r.metadata),
-  createdAt: iso(r.created_at),
-});
+/** 資料庫把「今日達標」存成 task_completed + metadata.daily = 1 */
+export const fromActivity = (r: Row): ActivityLog => {
+  const metadata = metadataOf(r.metadata);
+  const type = str(r.activity_type);
+  const daily = type === "task_completed" && (metadata.daily === 1 || metadata.daily === "1" || metadata.daily === "true");
+  return {
+    id: str(r.id),
+    roomId: str(r.room_id),
+    userId: str(r.user_id),
+    activityType: (daily ? "daily_done" : type) as ActivityLog["activityType"],
+    metadata,
+    createdAt: iso(r.created_at),
+  };
+};
 
 export const fromReaction = (r: Row): Reaction => ({
   id: str(r.id),
@@ -338,8 +344,8 @@ export const toActivity = (x: ActivityLog): Row => ({
   id: x.id,
   room_id: x.roomId,
   user_id: x.userId,
-  activity_type: x.activityType,
-  metadata: x.metadata,
+  activity_type: x.activityType === "daily_done" ? "task_completed" : x.activityType,
+  metadata: x.activityType === "daily_done" ? { ...x.metadata, daily: 1 } : x.metadata,
   created_at: x.createdAt,
 });
 
