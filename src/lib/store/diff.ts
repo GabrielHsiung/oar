@@ -10,6 +10,10 @@ import type { ChecklistItem, ID, PrototypeState } from "../types";
 import {
   toActivity,
   toChecklistCheck,
+  toJoinRequest,
+  toQuiz,
+  toQuizAnswer,
+  toQuizQuestion,
   toPostComment,
   toPostLike,
   toChecklistItem,
@@ -35,6 +39,10 @@ export type SyncedKey =
   | "checklistChecks"
   | "postLikes"
   | "postComments"
+  | "joinRequests"
+  | "quizzes"
+  | "quizQuestions"
+  | "quizAnswers"
   | "records"
   | "journalEntries"
   | "activities"
@@ -52,6 +60,10 @@ export type TableName =
   | "checklist_checks"
   | "post_likes"
   | "post_comments"
+  | "join_requests"
+  | "quizzes"
+  | "quiz_questions"
+  | "quiz_answers"
   | "task_records"
   | "journal_entries"
   | "activity_logs"
@@ -204,6 +216,39 @@ export const TABLE_SPECS: TableSpec[] = [
     toRow: (x) => toPostComment(x as PrototypeState["postComments"][number]),
     updatable: [],
     canDelete: true,
+  },
+  {
+    // 申請與審核走 RPC；前端只會取消（刪除）自己還在等的申請
+    key: "joinRequests",
+    table: "join_requests",
+    toRow: (x) => toJoinRequest(x as PrototypeState["joinRequests"][number]),
+    updatable: [],
+    canDelete: true,
+    noInsert: true,
+  },
+  {
+    // 出題走 RPC create_quiz；房主可改標題／說明／截止日、刪除
+    key: "quizzes",
+    table: "quizzes",
+    toRow: (x) => toQuiz(x as PrototypeState["quizzes"][number]),
+    updatable: ["title", "description", "closes_on"],
+    canDelete: true,
+    noInsert: true,
+  },
+  {
+    key: "quizQuestions",
+    table: "quiz_questions",
+    toRow: (x) => toQuizQuestion(x as PrototypeState["quizQuestions"][number]),
+    updatable: [],
+    canDelete: false,
+    noInsert: true,
+  },
+  {
+    key: "quizAnswers",
+    table: "quiz_answers",
+    toRow: (x) => toQuizAnswer(x as PrototypeState["quizAnswers"][number]),
+    updatable: [],
+    canDelete: false,
   },
   {
     // 前端只會新增「敲一下」與標記已讀；其他通知由資料庫 trigger 產生

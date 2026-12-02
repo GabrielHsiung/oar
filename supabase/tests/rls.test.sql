@@ -439,3 +439,61 @@ begin
   assert (select bool_and(is_daily) from public.checklist_items where room_id = nr), '每日清單';
 end $$;
 reset role;
+
+-- ── 16. v6：公開房間申請加入、房主核可；小測驗答案作答後才看得到
+reset role;
+update public.rooms set visibility = 'public' where name = 'C 的房間';
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare r uuid;
+begin
+  assert (select count(*) from public.list_public_rooms()) >= 1, 'A 看得到公開房間';
+  select id into r from public.list_public_rooms() where name = 'C 的房間';
+  assert (select my_status from public.list_public_rooms() where id = r) is null, '還沒申請';
+  perform public.request_join(r, '我也想一起');
+  assert (select my_status from public.list_public_rooms() where id = r) = 'pending', '申請中';
+  begin
+    perform public.decide_join_request((select id from public.join_requests where room_id = r), true);
+    assert false, '不是房主不能核可';
+  exception when raise_exception then null;
+  end;
+end $$;
+reset role;
+select pg_temp.login(:C);
+set role authenticated;
+do $$
+declare r uuid; jr uuid; qz uuid := gen_random_uuid(); q1 uuid := gen_random_uuid();
+begin
+  select id into r from public.rooms where name = 'C 的房間';
+  select id into jr from public.join_requests where room_id = r and status = 'pending';
+  assert (select count(*) from public.profiles where display_name = '小明') = 1, '房主看得到申請人名字';
+  assert (select count(*) from public.notifications where topic = 'join_request' and target_user_id = auth.uid()) = 1, '房主收到申請通知';
+  perform public.decide_join_request(jr, true);
+  perform public.create_quiz(jsonb_build_object('id', qz, 'roomId', r, 'title', '第一週回顧', 'questions', jsonb_build_array(
+    jsonb_build_object('id', q1, 'kind', 'choice', 'prompt', '彼得走在水面上後來怎麼了？', 'options', jsonb_build_array('沉下去', '飛起來'), 'correctIndex', 0),
+    jsonb_build_object('kind', 'text', 'prompt', '這週最大的收穫？'))));
+  assert (select count(*) from public.quiz_keys) = 1, '房主看得到答案';
+end $$;
+reset role;
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare r uuid; qz uuid; q1 uuid;
+begin
+  select id into r from public.rooms where name = 'C 的房間';
+  assert r is not null, '核可後 A 是成員';
+  assert (select count(*) from public.notifications where topic = 'join_approved' and target_user_id = auth.uid()) = 1, '通過通知';
+  assert (select count(*) from public.notifications where topic = 'quiz' and target_user_id = auth.uid()) = 1, '出題通知';
+  select id into qz from public.quizzes where room_id = r;
+  select id into q1 from public.quiz_questions where quiz_id = qz and kind = 'choice';
+  assert (select count(*) from public.quiz_keys) = 0, '作答前看不到答案';
+  insert into public.quiz_answers (quiz_id, question_id, room_id, user_id, choice) values (qz, q1, r, auth.uid(), 0);
+  assert (select correct_index from public.quiz_keys where question_id = q1) = 0, '作答後看得到答案';
+  begin
+    insert into public.quiz_answers (quiz_id, question_id, room_id, user_id, choice) values (qz, q1, r, auth.uid(), 1);
+    assert false, '同一題只能答一次';
+  exception when unique_violation then null;
+  end;
+end $$;
+reset role;

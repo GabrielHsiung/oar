@@ -10,6 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PrototypeState } from "../types";
 import { buildBaseActions, fail, type JoinResult, type PrototypeActions, type Result } from "./actions";
 import { diffStates } from "./diff";
+import { fromPublicRoom, type Row } from "./mappers";
 import { applyOps, callRpc, createRoomPayload, emptyState, loadSnapshot, subscribeChanges, SyncError } from "./supabase-backend";
 
 export interface LiveListeners {
@@ -241,6 +242,60 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
     addComment: guard(base.addComment),
     deleteComment: guard(base.deleteComment),
     setReminder: guard(base.setReminder),
+    cancelJoinRequest: guard(base.cancelJoinRequest),
+    deleteQuiz: guard(base.deleteQuiz),
+
+    async fetchPublicRooms() {
+      if (!me()) return [];
+      try {
+        const rows = await callRpc<Row[]>(engine.client, "list_public_rooms");
+        return (rows ?? []).map(fromPublicRoom);
+      } catch {
+        return [];
+      }
+    },
+    async requestJoin(roomId, message = "") {
+      if (!me()) return needLogin;
+      try {
+        await engine.run(() => callRpc(engine.client, "request_join", { p_room: roomId, p_message: message.trim().slice(0, 300) }));
+        await engine.reloadNow();
+        return { ok: true } as Result;
+      } catch (e) {
+        return fail(plainMessage(e));
+      }
+    },
+    decideJoinRequest(requestId, approve) {
+      if (!me()) return needLogin;
+      const r = localOnly(() => base.decideJoinRequest(requestId, approve));
+      if (r.ok) engine.rpc("decide_join_request", { p_request: requestId, p_approve: approve });
+      return r;
+    },
+    createQuiz(input) {
+      if (!me()) return needLogin;
+      const r = localOnly(() => base.createQuiz(input));
+      if (!r.ok || !r.quizId) return r;
+      const s = engine.get();
+      const quiz = s.quizzes.find((q) => q.id === r.quizId)!;
+      const questions = s.quizQuestions.filter((q) => q.quizId === quiz.id).sort((a, b) => a.sortOrder - b.sortOrder);
+      engine.rpc("create_quiz", {
+        p: {
+          id: quiz.id,
+          roomId: quiz.roomId,
+          title: quiz.title,
+          description: quiz.description,
+          closesOn: quiz.closesOn,
+          questions: questions.map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, correctIndex: q.correctIndex })),
+        },
+      });
+      return r;
+    },
+    submitQuiz(quizId, answers) {
+      if (!me()) return needLogin;
+      const r = base.submitQuiz(quizId, answers);
+      // 交出後重新讀取：作答後才看得到正確答案（quiz_keys 的 RLS）
+      if (r.ok) engine.write(async () => {}, true);
+      return r;
+    },
 
     startTimer(roomId, taskId) {
       if (!me()) return needLogin;

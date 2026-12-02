@@ -4,7 +4,7 @@
  * - 正式模式：commit 先樂觀更新，再由 live-sync 把差異寫回 Supabase；RPC 動作另外包裝（見 live-sync.ts）。
  */
 import { todayKey } from "../dates";
-import { checklistFor, getRoom, getTask, itemDoneOn, personalTarget, recordsFor, roomProgress, sessionElapsedSeconds } from "../selectors";
+import { checklistFor, getRoom, getTask, isAdmin, itemDoneOn, personalTarget, recordsFor, roomProgress, sessionElapsedSeconds } from "../selectors";
 import { DEFAULT_NUDGE } from "./nudge-text";
 import type {
   ActivityLog,
@@ -19,6 +19,12 @@ import type {
   ID,
   JournalEntry,
   JournalVisibility,
+  PublicRoom,
+  Quiz,
+  QuizAnswer,
+  QuizQuestion,
+  QuizQuestionKind,
+  Visibility,
   MissionField,
   NotifyPrefs,
   PostComment,
@@ -88,6 +94,17 @@ export interface RoomSettingsPatch {
   goalUnit?: string;
   goalTarget?: number;
   memberLimit?: number;
+  /** public：會出現在「探索」，別人可以申請加入（房主核可） */
+  visibility?: Visibility;
+}
+
+export interface NewQuizInput {
+  roomId: ID;
+  title: string;
+  description?: string;
+  /** 截止日（含）；null／不給＝不截止 */
+  closesOn?: DateKey | null;
+  questions: { kind: QuizQuestionKind; prompt: string; options?: string[]; correctIndex?: number | null }[];
 }
 
 export interface TaskPatch {
@@ -194,13 +211,28 @@ export interface PrototypeActions {
   setNotifyPrefs(roomId: ID, prefs: Partial<NotifyPrefs>): Result;
   /** 每日提醒時間 "HH:MM"；null＝關閉 */
   setReminder(roomId: ID, time: string | null): Result;
+  /* 探索公開房間與加入申請 */
+  /** 公開、進行中的房間（含我跟它的關係） */
+  fetchPublicRooms(): Promise<PublicRoom[]>;
+  requestJoin(roomId: ID, message?: string): Promise<Result>;
+  cancelJoinRequest(requestId: ID): Result;
+  /** 房主核可／婉拒 */
+  decideJoinRequest(requestId: ID, approve: boolean): Result;
+  /* 階段回顧：小測驗／反思題 */
+  createQuiz(input: NewQuizInput): Result & { quizId?: ID };
+  /** 一次交出整份；每題只能答一次 */
+  submitQuiz(quizId: ID, answers: { questionId: ID; choice?: number | null; text?: string }[]): Result;
+  deleteQuiz(quizId: ID): Result;
   /* Prototype 工具 */
   resetPrototype(): void;
 }
 
 /** 本地邏輯版本：joinRoom 同步回傳（示範模式直接用；正式模式改走 RPC） */
-export type BaseActions = Omit<PrototypeActions, "joinRoom" | "resetPrototype"> & {
+export type BaseActions = Omit<PrototypeActions, "joinRoom" | "resetPrototype" | "fetchPublicRooms" | "requestJoin"> & {
   joinRoom(code: string): Result & { roomId?: ID };
+  /** 本地版（示範模式）：從快照算公開房間 */
+  fetchPublicRooms(): Promise<PublicRoom[]>;
+  requestJoin(roomId: ID, message?: string): Promise<Result>;
 };
 
 export interface BuildOptions {
@@ -212,6 +244,8 @@ export interface BuildOptions {
   localRevisions: boolean;
   /** 達標自動結束旅程是否在本地處理（正式模式由資料庫 trigger 處理） */
   localAutoEnd: boolean;
+  /** 示範模式：送出加入申請幾秒後模擬房主核可 */
+  demoAutoApproveMs?: number;
 }
 
 export const DEFAULT_PREFS: NotifyPrefs = { started: true, done: true, chat: true };
@@ -236,6 +270,7 @@ export const demoBuildOptions: BuildOptions = {
   inviteCode: () => Math.random().toString(36).slice(2, 8).toUpperCase(),
   localRevisions: true,
   localAutoEnd: true,
+  demoAutoApproveMs: 4000,
 };
 
 export function buildBaseActions(
@@ -293,6 +328,42 @@ export function buildBaseActions(
   const isAdminOf = (s: PrototypeState, roomId: ID) => s.members.some((m) => m.roomId === roomId && m.userId === me() && m.role === "admin");
   /** 共同任務：房主；個人任務：本人 */
   const canEditTask = (s: PrototypeState, t: Task) => (t.ownerId === null ? isAdminOf(s, t.roomId) : t.ownerId === me());
+
+  /** 審核加入申請（本地）：通過就加成員＋動態＋通知申請人 */
+  const approveLocally = (s: PrototypeState, requestId: ID, approve: boolean): PrototypeState => {
+    const j = s.joinRequests.find((x) => x.id === requestId)!;
+    const room = getRoom(s, j.roomId)!;
+    const time = nowIso();
+    let next: PrototypeState = {
+      ...s,
+      joinRequests: s.joinRequests.map((x) => (x.id === requestId ? { ...x, status: approve ? "approved" : "rejected", decidedAt: time } : x)),
+      notifications: [
+        ...s.notifications,
+        {
+          id: uid("n"),
+          roomId: j.roomId,
+          senderId: null,
+          targetUserId: j.userId,
+          kind: "nudge",
+          topic: approve ? "join_approved" : "join_rejected",
+          body: approve ? `你已經加入「${room.name}」，一起出發吧！` : `「${room.name}」這次沒有通過你的加入申請。`,
+          createdAt: time,
+          readAt: null,
+        },
+      ],
+    };
+    if (approve && !next.members.some((m) => m.roomId === j.roomId && m.userId === j.userId)) {
+      next = {
+        ...next,
+        members: [
+          ...next.members,
+          { id: uid("m"), roomId: j.roomId, userId: j.userId, role: "member", joinedAt: time, restDates: [], notifyPrefs: { ...DEFAULT_PREFS }, reminderTime: null, reminderTz: localTz() },
+        ],
+        activities: [...next.activities, { id: uid("a"), roomId: j.roomId, userId: j.userId, activityType: "joined", metadata: {}, createdAt: time }],
+      };
+    }
+    return next;
+  };
 
   return {
     startTimer(roomId, taskId) {
@@ -914,6 +985,7 @@ export function buildBaseActions(
         targetUserId,
         kind: "nudge",
         body: (body?.trim() || DEFAULT_NUDGE).slice(0, 200),
+        topic: null,
         createdAt: nowIso(),
         readAt: null,
       };
@@ -1010,6 +1082,160 @@ export function buildBaseActions(
       if (patch.bio !== undefined && patch.bio.length > 80) return fail("自我介紹最多 80 個字。");
       const updated: Profile = { ...p, ...patch, displayName: name ?? p.displayName, bio: patch.bio?.trim() ?? p.bio };
       commit({ ...s, profiles: s.profiles.map((x) => (x.id === me() ? updated : x)) });
+      return ok;
+    },
+
+    /* ───────── 探索與加入申請 ───────── */
+    async fetchPublicRooms() {
+      const s = get();
+      return s.rooms
+        .filter((r) => r.visibility === "public" && r.status === "active")
+        .map((r): PublicRoom => {
+          const mine = s.members.some((m) => m.roomId === r.id && m.userId === me());
+          const req = s.joinRequests.find((j) => j.roomId === r.id && j.userId === me());
+          return {
+            id: r.id,
+            name: r.name,
+            description: r.description,
+            cover: r.cover,
+            mission: r.mission,
+            motivation: r.motivation,
+            startDate: r.startDate,
+            endDate: r.endDate,
+            goalMode: r.goalMode,
+            goalType: r.goalType,
+            goalUnit: r.goalUnit,
+            goalTarget: r.goalTarget,
+            memberCount: s.members.filter((m) => m.roomId === r.id).length,
+            memberLimit: r.memberLimit,
+            ownerName: s.profiles.find((p) => p.id === r.createdBy)?.displayName ?? "",
+            createdAt: r.createdAt,
+            myStatus: mine ? "member" : (req?.status ?? null),
+          };
+        })
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+    async requestJoin(roomId, message = "") {
+      const s = get();
+      const room = getRoom(s, roomId);
+      if (!room || room.visibility !== "public") return fail("找不到這個公開房間。");
+      if (room.status !== "active") return fail("這段旅程已經結束了。");
+      if (s.members.some((m) => m.roomId === roomId && m.userId === me())) return fail("你已經在這個房間裡了。");
+      if (s.members.filter((m) => m.roomId === roomId).length >= room.memberLimit) return fail("這個房間已經滿員了。");
+      const time = nowIso();
+      const existing = s.joinRequests.find((j) => j.roomId === roomId && j.userId === me());
+      const req = { id: existing?.id ?? uid("jr"), roomId, userId: me(), message: message.trim().slice(0, 300), status: "pending" as const, createdAt: time, decidedAt: null };
+      commit({ ...s, joinRequests: [...s.joinRequests.filter((j) => j.id !== req.id), req] });
+      // 示範模式：房主是假資料，幾秒後模擬核可
+      if (opts.demoAutoApproveMs) {
+        setTimeout(() => {
+          const cur = get();
+          const j = cur.joinRequests.find((x) => x.id === req.id && x.status === "pending");
+          if (!j) return;
+          commit(approveLocally(cur, j.id, true));
+        }, opts.demoAutoApproveMs);
+      }
+      return ok;
+    },
+    cancelJoinRequest(requestId) {
+      const s = get();
+      const j = s.joinRequests.find((x) => x.id === requestId);
+      if (!j || j.userId !== me()) return fail("找不到這個申請。");
+      if (j.status !== "pending") return fail("這個申請已經處理過了。");
+      commit({ ...s, joinRequests: s.joinRequests.filter((x) => x.id !== requestId) });
+      return ok;
+    },
+    decideJoinRequest(requestId, approve) {
+      const s = get();
+      const j = s.joinRequests.find((x) => x.id === requestId);
+      if (!j) return fail("找不到這個申請。");
+      if (!isAdmin(s, j.roomId, me())) return fail("只有房主可以審核。");
+      if (j.status !== "pending") return fail("這個申請已經處理過了。");
+      const room = getRoom(s, j.roomId)!;
+      if (approve) {
+        if (room.status !== "active") return fail("這段旅程已經結束了。");
+        if (s.members.filter((m) => m.roomId === j.roomId).length >= room.memberLimit) return fail("房間已經滿員，先調高人數上限。");
+      }
+      commit(approveLocally(s, requestId, approve));
+      return ok;
+    },
+
+    /* ───────── 小測驗／反思題 ───────── */
+    createQuiz(input) {
+      const s = get();
+      if (!isAdmin(s, input.roomId, me())) return fail("只有房主可以出題。");
+      const title = input.title.trim();
+      if (!title || title.length > 80) return fail("標題要 1–80 個字。");
+      const qs = input.questions.map((q) => ({ ...q, prompt: q.prompt.trim(), options: (q.options ?? []).map((o) => o.trim()).filter(Boolean) }));
+      if (!qs.length) return fail("至少要一題。");
+      for (const [i, q] of qs.entries()) {
+        if (!q.prompt) return fail(`第 ${i + 1} 題還沒寫題目。`);
+        if (q.kind === "choice") {
+          if (q.options.length < 2) return fail(`第 ${i + 1} 題至少要兩個選項。`);
+          if (q.correctIndex == null || q.correctIndex < 0 || q.correctIndex >= q.options.length) return fail(`第 ${i + 1} 題請選正確答案。`);
+        }
+      }
+      const quizId = uid("quiz");
+      const time = nowIso();
+      const quiz: Quiz = {
+        id: quizId,
+        roomId: input.roomId,
+        title,
+        description: (input.description ?? "").trim().slice(0, 500),
+        closesOn: input.closesOn ?? null,
+        createdBy: me(),
+        createdAt: time,
+      };
+      const questions: QuizQuestion[] = qs.map((q, i) => ({
+        id: uid("qq"),
+        quizId,
+        roomId: input.roomId,
+        kind: q.kind,
+        prompt: q.prompt,
+        options: q.kind === "choice" ? q.options : [],
+        sortOrder: i,
+        correctIndex: q.kind === "choice" ? (q.correctIndex ?? null) : null,
+      }));
+      commit({ ...s, quizzes: [...s.quizzes, quiz], quizQuestions: [...s.quizQuestions, ...questions] });
+      return { ok: true, quizId };
+    },
+    submitQuiz(quizId, answers) {
+      const s = get();
+      const quiz = s.quizzes.find((q) => q.id === quizId);
+      if (!quiz) return fail("找不到這份題目。");
+      if (!s.members.some((m) => m.roomId === quiz.roomId && m.userId === me())) return fail("你不是這個房間的成員。");
+      if (quiz.closesOn && quiz.closesOn < todayKey()) return fail("已經截止了。");
+      const questions = s.quizQuestions.filter((q) => q.quizId === quizId);
+      const done = new Set(s.quizAnswers.filter((a) => a.quizId === quizId && a.userId === me()).map((a) => a.questionId));
+      const time = nowIso();
+      const rows: QuizAnswer[] = [];
+      for (const a of answers) {
+        const q = questions.find((x) => x.id === a.questionId);
+        if (!q || done.has(q.id)) continue;
+        if (q.kind === "choice") {
+          if (a.choice == null || a.choice < 0 || a.choice >= q.options.length) continue;
+          rows.push({ id: uid("qa"), quizId, questionId: q.id, roomId: quiz.roomId, userId: me(), choice: a.choice, text: "", createdAt: time });
+        } else {
+          const text = (a.text ?? "").trim().slice(0, 1000);
+          if (!text) continue;
+          rows.push({ id: uid("qa"), quizId, questionId: q.id, roomId: quiz.roomId, userId: me(), choice: null, text, createdAt: time });
+        }
+      }
+      if (!rows.length) return fail(done.size ? "你已經交過了。" : "至少回答一題再交出。");
+      commit({ ...s, quizAnswers: [...s.quizAnswers, ...rows] });
+      return ok;
+    },
+    deleteQuiz(quizId) {
+      const s = get();
+      const quiz = s.quizzes.find((q) => q.id === quizId);
+      if (!quiz) return fail("找不到這份題目。");
+      if (!isAdmin(s, quiz.roomId, me())) return fail("只有房主可以刪除。");
+      commit({
+        ...s,
+        quizzes: s.quizzes.filter((q) => q.id !== quizId),
+        quizQuestions: s.quizQuestions.filter((q) => q.quizId !== quizId),
+        quizAnswers: s.quizAnswers.filter((a) => a.quizId !== quizId),
+      });
       return ok;
     },
   };

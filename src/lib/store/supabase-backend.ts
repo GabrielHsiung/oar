@@ -10,6 +10,10 @@ import {
   fromActivity,
   fromChecklistCheck,
   fromChecklistItem,
+  fromJoinRequest,
+  fromQuiz,
+  fromQuizAnswer,
+  fromQuizQuestion,
   fromPostComment,
   fromPostLike,
   fromJournal,
@@ -68,6 +72,10 @@ export function emptyState(currentUserId: ID = ""): PrototypeState {
     notifications: [],
     postLikes: [],
     postComments: [],
+    joinRequests: [],
+    quizzes: [],
+    quizQuestions: [],
+    quizAnswers: [],
   };
 }
 
@@ -95,7 +103,7 @@ async function fetchAll(client: SupabaseClient, table: string, order: string[]):
 
 /** 平行讀取所有我看得到的資料（RLS 會過濾），組成 PrototypeState */
 export async function loadSnapshot(client: SupabaseClient, userId: ID): Promise<PrototypeState> {
-  const [profiles, rooms, members, revisions, tasks, goals, sessions, records, checklist, journal, activities, reactions, messages, notifications, checks, likes, comments] =
+  const [profiles, rooms, members, revisions, tasks, goals, sessions, records, checklist, journal, activities, reactions, messages, notifications, checks, likes, comments, joins, quizzes, questions, keys, answers] =
     await Promise.all([
       fetchAll(client, "profiles", ["id"]),
       fetchAll(client, "rooms", ["created_at", "id"]),
@@ -114,7 +122,13 @@ export async function loadSnapshot(client: SupabaseClient, userId: ID): Promise<
       fetchAll(client, "checklist_checks", ["check_date", "id"]),
       fetchAll(client, "post_likes", ["created_at", "id"]),
       fetchAll(client, "post_comments", ["created_at", "id"]),
+      fetchAll(client, "join_requests", ["created_at", "id"]),
+      fetchAll(client, "quizzes", ["created_at", "id"]),
+      fetchAll(client, "quiz_questions", ["sort_order", "id"]),
+      fetchAll(client, "quiz_keys", ["question_id"]),
+      fetchAll(client, "quiz_answers", ["created_at", "id"]),
     ]);
+  const keyMap = new Map(keys.map((k) => [String(k.question_id), Number(k.correct_index)]));
   return {
     version: SEED_VERSION,
     currentUserId: userId,
@@ -135,6 +149,10 @@ export async function loadSnapshot(client: SupabaseClient, userId: ID): Promise<
     checklistChecks: checks.map(fromChecklistCheck),
     postLikes: likes.map(fromPostLike),
     postComments: comments.map(fromPostComment),
+    joinRequests: joins.map(fromJoinRequest),
+    quizzes: quizzes.map(fromQuiz),
+    quizQuestions: questions.map((q) => fromQuizQuestion(q, keyMap)),
+    quizAnswers: answers.map(fromQuizAnswer),
   };
 }
 
@@ -223,6 +241,11 @@ export const REALTIME_TABLES = [
   "checklist_checks",
   "post_likes",
   "post_comments",
+  "join_requests",
+  "quizzes",
+  "quiz_questions",
+  "quiz_keys",
+  "quiz_answers",
 ] as const;
 
 /** 任何一張表有變更就呼叫 onChange；回傳取消訂閱函式 */

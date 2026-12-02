@@ -10,6 +10,11 @@ import type {
   ChatMessage,
   ChecklistCheck,
   ChecklistItem,
+  JoinRequest,
+  PublicRoom,
+  Quiz,
+  QuizAnswer,
+  QuizQuestion,
   JournalEntry,
   PostComment,
   PostLike,
@@ -317,6 +322,7 @@ export const fromNotification = (r: Row): AppNotification => ({
   targetUserId: str(r.target_user_id),
   kind: str(r.kind) as AppNotification["kind"],
   body: str(r.body),
+  topic: (strOrNull(r.topic) as AppNotification["topic"]) ?? null,
   createdAt: iso(r.created_at),
   readAt: isoOrNull(r.read_at),
 });
@@ -463,6 +469,125 @@ export const toNotification = (x: AppNotification): Row => ({
   target_user_id: x.targetUserId,
   kind: x.kind,
   body: x.body,
+  topic: x.topic,
   created_at: x.createdAt,
   read_at: x.readAt,
+});
+
+/* ───────── v6：加入申請、公開房間、小測驗 ───────── */
+
+export const fromJoinRequest = (r: Row): JoinRequest => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  userId: str(r.user_id),
+  message: str(r.message),
+  status: (str(r.status) || "pending") as JoinRequest["status"],
+  createdAt: iso(r.created_at),
+  decidedAt: isoOrNull(r.decided_at),
+});
+
+export const toJoinRequest = (x: JoinRequest): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  user_id: x.userId,
+  message: x.message,
+  status: x.status,
+  created_at: x.createdAt,
+  decided_at: x.decidedAt,
+});
+
+export const fromPublicRoom = (r: Row): PublicRoom => ({
+  id: str(r.id),
+  name: str(r.name),
+  description: str(r.description),
+  cover: (str(r.cover) || "boat") as PublicRoom["cover"],
+  mission: str(r.mission),
+  motivation: str(r.motivation),
+  startDate: dateKey(r.start_date),
+  endDate: r.end_date == null ? null : dateKey(r.end_date),
+  goalMode: (str(r.goal_mode) || "total") as PublicRoom["goalMode"],
+  goalType: str(r.goal_type) as PublicRoom["goalType"],
+  goalUnit: str(r.goal_unit),
+  goalTarget: num(r.goal_target),
+  memberCount: num(r.member_count),
+  memberLimit: num(r.member_limit),
+  ownerName: str(r.owner_name),
+  createdAt: iso(r.created_at),
+  myStatus: (strOrNull(r.my_status) as PublicRoom["myStatus"]) ?? null,
+});
+
+export const fromQuiz = (r: Row): Quiz => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  title: str(r.title),
+  description: str(r.description),
+  closesOn: r.closes_on == null ? null : dateKey(r.closes_on),
+  createdBy: str(r.created_by),
+  createdAt: iso(r.created_at),
+});
+
+export const toQuiz = (x: Quiz): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  title: x.title,
+  description: x.description,
+  closes_on: x.closesOn,
+  created_by: x.createdBy,
+  created_at: x.createdAt,
+});
+
+const optionsOf = (v: unknown): string[] => {
+  let o: unknown = v;
+  if (typeof v === "string") {
+    try {
+      o = JSON.parse(v);
+    } catch {
+      o = [];
+    }
+  }
+  return Array.isArray(o) ? o.map((x) => String(x)) : [];
+};
+
+/** keys：question_id → correct_index（quiz_keys 表，RLS 決定看不看得到） */
+export const fromQuizQuestion = (r: Row, keys: Map<string, number>): QuizQuestion => ({
+  id: str(r.id),
+  quizId: str(r.quiz_id),
+  roomId: str(r.room_id),
+  kind: (str(r.kind) || "choice") as QuizQuestion["kind"],
+  prompt: str(r.prompt),
+  options: optionsOf(r.options),
+  sortOrder: num(r.sort_order),
+  correctIndex: keys.has(str(r.id)) ? keys.get(str(r.id))! : null,
+});
+
+export const toQuizQuestion = (x: QuizQuestion): Row => ({
+  id: x.id,
+  quiz_id: x.quizId,
+  room_id: x.roomId,
+  kind: x.kind,
+  prompt: x.prompt,
+  options: x.options,
+  sort_order: x.sortOrder,
+});
+
+export const fromQuizAnswer = (r: Row): QuizAnswer => ({
+  id: str(r.id),
+  quizId: str(r.quiz_id),
+  questionId: str(r.question_id),
+  roomId: str(r.room_id),
+  userId: str(r.user_id),
+  choice: r.choice == null ? null : num(r.choice),
+  text: str(r.text_answer),
+  createdAt: iso(r.created_at),
+});
+
+export const toQuizAnswer = (x: QuizAnswer): Row => ({
+  id: x.id,
+  quiz_id: x.quizId,
+  question_id: x.questionId,
+  room_id: x.roomId,
+  user_id: x.userId,
+  choice: x.choice,
+  text_answer: x.text,
+  created_at: x.createdAt,
 });

@@ -19,6 +19,13 @@ async function loadConfig() {
   return config;
 }
 
+const TOPIC_TITLES: Record<string, string> = {
+  join_request: "有人想加入 🙋",
+  join_approved: "加入申請通過 🎉",
+  join_rejected: "加入申請結果",
+  quiz: "房主出了小測驗 📝",
+};
+
 const TITLES: Record<string, string> = {
   nudge: "有人敲了你一下 👋",
   started: "夥伴開始了 ⛵",
@@ -33,17 +40,25 @@ Deno.serve(async (req) => {
     const { notification_id } = await req.json();
     const { data: n } = await supabase
       .from("notifications")
-      .select("id, room_id, kind, body, sender_id, target_user_id, rooms(name)")
+      .select("id, room_id, kind, topic, body, sender_id, target_user_id, rooms(name)")
       .eq("id", notification_id)
       .single();
     if (!n) return new Response("not found", { status: 404 });
     const { data: subs } = await supabase.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", n.target_user_id);
+    // 申請人還不是成員，rooms(name) 讀得到（service role），但通知內容已經帶房名
     const roomName = (n as unknown as { rooms?: { name?: string } }).rooms?.name;
+    const topic = (n as { topic?: string | null }).topic ?? null;
+    const TOPIC_URLS: Record<string, string> = {
+      join_request: `/r/${n.room_id}/settings#requests`,
+      join_approved: `/r/${n.room_id}`,
+      join_rejected: `/explore`,
+      quiz: `/r/${n.room_id}/review`,
+    };
     const payload = JSON.stringify({
-      title: n.kind === "nudge" && !n.sender_id ? "每日提醒 ⏰" : (TITLES[n.kind] ?? "同航 OAR"),
-      body: roomName ? `【${roomName}】${n.body}` : n.body,
-      url: n.kind === "chat" ? `/r/${n.room_id}/chat` : n.kind === "nudge" && !n.sender_id ? `/r/${n.room_id}/tasks` : `/r/${n.room_id}`,
-      tag: `${n.room_id}-${n.kind}`,
+      title: topic ? (TOPIC_TITLES[topic] ?? "同航 OAR") : n.kind === "nudge" && !n.sender_id ? "每日提醒 ⏰" : (TITLES[n.kind] ?? "同航 OAR"),
+      body: topic ? n.body : roomName ? `【${roomName}】${n.body}` : n.body,
+      url: topic ? TOPIC_URLS[topic] : n.kind === "chat" ? `/r/${n.room_id}/chat` : n.kind === "nudge" && !n.sender_id ? `/r/${n.room_id}/tasks` : `/r/${n.room_id}`,
+      tag: `${n.room_id}-${topic ?? n.kind}`,
     });
     let sent = 0;
     for (const s of subs ?? []) {

@@ -6,10 +6,15 @@
 import { addDays, todayKey } from "../dates";
 import type {
   ActivityLog,
+  AppNotification,
   ChecklistCheck,
   ChecklistItem,
+  JoinRequest,
   JournalEntry,
   PostComment,
+  Quiz,
+  QuizAnswer,
+  QuizQuestion,
   PostLike,
   PersonalGoal,
   Profile,
@@ -22,7 +27,7 @@ import type {
   TaskSession,
 } from "../types";
 
-export const SEED_VERSION = 6;
+export const SEED_VERSION = 7;
 
 /** 假資料寫起來省略 v5 新欄位，最後再補上預設值 */
 type SeedTask = Omit<Task, "scheduleDays" | "timesPerWeek" | "simpleCheck"> & Partial<Pick<Task, "scheduleDays" | "timesPerWeek" | "simpleCheck">>;
@@ -58,6 +63,9 @@ export function createSeed(now: Date = new Date()): PrototypeState {
     { id: "u-hua", displayName: "小華", avatarTone: "sun", avatarPhoto: null, bio: "" },
     { id: "u-mei", displayName: "小美", avatarTone: "coral", avatarPhoto: null, bio: "" },
     { id: "u-zhe", displayName: "阿哲", avatarTone: "sand", avatarPhoto: null, bio: "" },
+    { id: "u-lin", displayName: "小林", avatarTone: "leaf", avatarPhoto: null, bio: "剛開始讀聖經，想找人一起。" },
+    { id: "u-yu", displayName: "阿宇", avatarTone: "sun", avatarPhoto: null, bio: "" },
+    { id: "u-qing", displayName: "小晴", avatarTone: "coral", avatarPhoto: null, bio: "" },
   ];
 
   const rooms: Room[] = [];
@@ -155,7 +163,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       goalUnit: "分鐘",
       goalTarget: 3000,
       inviteCode: "SAIL28",
-      visibility: "private",
+      visibility: "public",
       memberLimit: 8,
       status: "active",
       createdBy: ME,
@@ -731,7 +739,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
     photo: null,
     createdAt: new Date(now.getTime() - minutesAgo * 60_000).toISOString(),
   }));
-  const notifications = [
+  const notifications: AppNotification[] = [
     { kind: "nudge" as const, sender: "u-hua", minutesAgo: 70, body: "敲敲～今天也一起加油！" },
     { kind: "started" as const, sender: "u-ming", minutesAgo: 25, body: "小明 開始了「每日讀經」" },
     { kind: "done" as const, sender: "u-hua", minutesAgo: 120, body: "小華 完成了今天的「每日讀經」" },
@@ -744,8 +752,147 @@ export function createSeed(now: Date = new Date()): PrototypeState {
     kind: n.kind,
     body: n.body,
     createdAt: new Date(now.getTime() - n.minutesAgo * 60_000).toISOString(),
+    topic: null,
     readAt: null,
   }));
+
+  /* ───────────── v6：探索用的公開房間（我不是成員）、加入申請、小測驗 ───────────── */
+  const publicRoom = (o: { id: string; name: string; description: string; cover: Room["cover"]; mission: string; motivation: string; owner: string; people: string[]; daysAgo: number; length: number; unit: string; target: number; taskTitle: string; perDay: number }) => {
+    const start = addDays(today, -o.daysAgo);
+    rooms.push({
+      id: o.id,
+      name: o.name,
+      description: o.description,
+      cover: o.cover,
+      coverPhoto: null,
+      mission: o.mission,
+      motivation: o.motivation,
+      hopedChange: "",
+      expectedOutcome: "",
+      startDate: start,
+      endDate: addDays(start, o.length - 1),
+      endsOnGoal: false,
+      goalMode: "individual",
+      goalType: "time",
+      goalUnit: o.unit,
+      goalTarget: o.target,
+      inviteCode: o.id.slice(-6).toUpperCase(),
+      visibility: "public",
+      memberLimit: 10,
+      status: "active",
+      createdBy: o.owner,
+      createdAt: at(addDays(start, -1), 20),
+    });
+    addMembers(o.id, o.people, start);
+    const t: SeedTask = {
+      id: `task-${o.id}`,
+      roomId: o.id,
+      title: o.taskTitle,
+      description: "",
+      trackingType: "time",
+      targetValue: o.perDay,
+      targetPeriod: "daily",
+      unit: "分鐘",
+      countsTowardRoom: true,
+      ownerId: null,
+      inputMode: "amount",
+      createdBy: o.owner,
+      createdAt: at(addDays(start, -1), 20),
+    };
+    tasks.push(t);
+    fillDaily({ roomId: o.id, task: t, start, end: addDays(start, o.length - 1), hour: 7, todayDone: [], people: o.people.map((userId) => ({ userId, target: o.perDay, diligence: 0.8 })) });
+  };
+  publicRoom({
+    id: "room-morning",
+    name: "晨讀 15 分鐘俱樂部",
+    description: "每天早上讀 15 分鐘書，什麼書都可以。",
+    cover: "book",
+    mission: "一個月養成晨讀習慣，每人每天 15 分鐘。",
+    motivation: "早上的腦袋最清楚，想把它留給書，而不是手機。",
+    owner: "u-ming",
+    people: ["u-ming", "u-qing", "u-yu"],
+    daysAgo: 6,
+    length: 30,
+    unit: "分鐘",
+    target: 1,
+    taskTitle: "晨讀",
+    perDay: 15,
+  });
+  publicRoom({
+    id: "room-climb",
+    name: "週末登山小隊",
+    description: "平日練體力，週末一起爬郊山。",
+    cover: "mountain",
+    mission: "八週內一起完成 6 座台北郊山。",
+    motivation: "想要有人約，才會真的出門。",
+    owner: "u-mei",
+    people: ["u-mei", "u-lin"],
+    daysAgo: 3,
+    length: 56,
+    unit: "分鐘",
+    target: 1,
+    taskTitle: "體能訓練",
+    perDay: 20,
+  });
+  const joinRequests: JoinRequest[] = [
+    { id: id("jr"), roomId: "room-bible", userId: "u-lin", message: "剛開始讀聖經，想跟大家一起讀完馬太福音！", status: "pending", createdAt: new Date(now.getTime() - 90 * 60_000).toISOString(), decidedAt: null },
+    { id: id("jr"), roomId: "room-bible", userId: "u-yu", message: "", status: "pending", createdAt: new Date(now.getTime() - 5 * 3_600_000).toISOString(), decidedAt: null },
+  ];
+  notifications.push({
+    id: id("n"),
+    roomId: "room-bible",
+    senderId: null,
+    targetUserId: ME,
+    kind: "nudge",
+    topic: "join_request",
+    body: "小林 想加入「30 天讀經同行」：剛開始讀聖經，想跟大家一起讀完馬太福音！",
+    createdAt: new Date(now.getTime() - 90 * 60_000).toISOString(),
+    readAt: null,
+  });
+
+  const quizzes: Quiz[] = [];
+  const quizQuestions: QuizQuestion[] = [];
+  const quizAnswers: QuizAnswer[] = [];
+  const addQuiz = (
+    q: { roomId: string; title: string; description: string; by: string; hoursAgo: number },
+    qs: { kind: "choice" | "text"; prompt: string; options?: string[]; correct?: number }[],
+    answers: Record<string, (number | string)[]>,
+  ) => {
+    const quizId = id("quiz");
+    const createdAt = new Date(now.getTime() - q.hoursAgo * 3_600_000).toISOString();
+    quizzes.push({ id: quizId, roomId: q.roomId, title: q.title, description: q.description, closesOn: null, createdBy: q.by, createdAt });
+    const ids = qs.map((x, i) => {
+      const qid = id("qq");
+      quizQuestions.push({ id: qid, quizId, roomId: q.roomId, kind: x.kind, prompt: x.prompt, options: x.options ?? [], sortOrder: i, correctIndex: x.kind === "choice" ? (x.correct ?? 0) : null });
+      return qid;
+    });
+    for (const [userId, list] of Object.entries(answers)) {
+      list.forEach((a, i) =>
+        quizAnswers.push({ id: id("qa"), quizId, questionId: ids[i], roomId: q.roomId, userId, choice: typeof a === "number" ? a : null, text: typeof a === "string" ? a : "", createdAt }),
+      );
+    }
+  };
+  addQuiz(
+    { roomId: "room-bible", title: "第二週回顧", description: "讀完 8–14 章，幾個小問題一起回顧。", by: ME, hoursAgo: 30 },
+    [
+      { kind: "choice", prompt: "彼得走在水面上，後來為什麼往下沉？", options: ["看見風浪就害怕", "船離太遠", "天太黑看不到"], correct: 0 },
+      { kind: "choice", prompt: "五餅二魚的故事，最後收拾剩下的零碎裝了幾個籃子？", options: ["七個", "十二個", "五個"], correct: 1 },
+      { kind: "text", prompt: "這週讀經最有感的一句話是什麼？為什麼？" },
+    ],
+    {
+      "u-hua": [0, 1, "「你們不要怕」——這週工作壓力大，這句很安慰。"],
+      "u-ming": [0, 0, "不要為明天憂慮。提醒我一次只過一天。"],
+    },
+  );
+  addQuiz(
+    { roomId: "room-exam", title: "線代第三章小測驗", description: "特徵值那章，三分鐘複習一下。", by: "u-hua", hoursAgo: 5 },
+    [
+      { kind: "choice", prompt: "矩陣 A 的特徵值 λ 滿足哪個式子？", options: ["det(A − λI) = 0", "A + λI = 0", "det(A) = λ"], correct: 0 },
+      { kind: "choice", prompt: "2×2 矩陣的兩個特徵值相乘等於？", options: ["跡 (trace)", "行列式", "秩 (rank)"], correct: 1 },
+      { kind: "text", prompt: "這章哪裡最卡？寫下來，下週一起討論。" },
+    ],
+    { "u-zhe": [0, 0, "對角化的條件還是不太懂。"] },
+  );
 
   // 貼文互動：幾則日誌的愛心與留言
   const shared = journalEntries.filter((j) => j.roomId === "room-bible" && j.visibility === "room");
@@ -793,5 +940,9 @@ export function createSeed(now: Date = new Date()): PrototypeState {
     notifications,
     postLikes,
     postComments,
+    joinRequests,
+    quizzes,
+    quizQuestions,
+    quizAnswers,
   };
 }

@@ -550,3 +550,168 @@ export function likedByMe(s: PrototypeState, kind: PostKind, targetId: ID) {
 export function commentsOf(s: PrototypeState, kind: PostKind, targetId: ID) {
   return s.postComments.filter((c) => c.targetKind === kind && c.targetId === targetId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
+
+/* ───────── 加入申請（v6） ───────── */
+
+/** 房間待審核的申請（含申請人資料），新到舊 */
+export function pendingJoinRequests(s: PrototypeState, roomId: ID) {
+  return s.joinRequests
+    .filter((j) => j.roomId === roomId && j.status === "pending")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((j) => ({ ...j, profile: getProfile(s, j.userId) }));
+}
+
+/** 我送出的申請（還沒變成員的） */
+export function myJoinRequests(s: PrototypeState) {
+  return s.joinRequests
+    .filter((j) => j.userId === s.currentUserId && !isMember(s, j.roomId))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/* ───────── 小測驗／反思題（v6） ───────── */
+
+export function roomQuizzes(s: PrototypeState, roomId: ID) {
+  return s.quizzes.filter((q) => q.roomId === roomId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function quizQuestionsOf(s: PrototypeState, quizId: ID) {
+  return s.quizQuestions.filter((q) => q.quizId === quizId).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+export interface QuizScore {
+  /** 已作答題數 */
+  answered: number;
+  /** 全部題數 */
+  total: number;
+  /** 選擇題答對幾題（看得到答案時才算） */
+  correct: number;
+  /** 選擇題題數 */
+  choiceTotal: number;
+  /** 交過了（至少答一題） */
+  submitted: boolean;
+}
+
+export function quizScore(s: PrototypeState, quizId: ID, userId: ID = s.currentUserId): QuizScore {
+  const qs = quizQuestionsOf(s, quizId);
+  const mine = s.quizAnswers.filter((a) => a.quizId === quizId && a.userId === userId);
+  let correct = 0;
+  for (const a of mine) {
+    const q = qs.find((x) => x.id === a.questionId);
+    if (q?.kind === "choice" && q.correctIndex !== null && a.choice === q.correctIndex) correct++;
+  }
+  return {
+    answered: mine.length,
+    total: qs.length,
+    correct,
+    choiceTotal: qs.filter((q) => q.kind === "choice").length,
+    submitted: mine.length > 0,
+  };
+}
+
+/** 每位成員的作答狀況（房主看結果用） */
+export function quizResults(s: PrototypeState, quizId: ID) {
+  const quiz = s.quizzes.find((q) => q.id === quizId);
+  if (!quiz) return [];
+  return getRoomMembers(s, quiz.roomId).map((member) => ({ member, score: quizScore(s, quizId, member.userId) }));
+}
+
+/** 某題大家的回答（反思題看大家寫什麼；選擇題看分布） */
+export function answersFor(s: PrototypeState, questionId: ID) {
+  return s.quizAnswers.filter((a) => a.questionId === questionId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/* ───────── 階段回顧（每週） ───────── */
+
+export interface WeekReview {
+  /** 這週落在旅程裡的日子（週一～週日，夾在開始日與今天／結束日之間） */
+  days: DateKey[];
+  weekStart: DateKey;
+  weekEnd: DateKey;
+  /** 旅程第幾週 */
+  weekNo: number;
+  /** 我這週：有紀錄的天數、完成至少一個任務的天數 */
+  myActiveDays: number;
+  myDoneDays: number;
+  /** 我每個任務這週的總量 */
+  myTotals: { task: Task; total: number }[];
+  /** 我這週做最多的一天（時間型任務的分鐘） */
+  bestDay: { date: DateKey; minutes: number } | null;
+  /** 團隊這週：每人有紀錄天數、完成天數、時間 */
+  team: { member: MemberWithProfile; activeDays: number; doneDays: number; minutes: number }[];
+  /** 這週的照片（公開紀錄） */
+  photos: TaskRecord[];
+  /** 這週大家分享的心得，愛心多的在前 */
+  highlights: JournalEntry[];
+  /** 這週的共同進度增加量（計入共同進度的紀錄） */
+  sharedGain: number;
+  /** 這週出的小測驗 */
+  quizzes: ReturnType<typeof roomQuizzes>;
+}
+
+export function weekReview(s: PrototypeState, roomId: ID, anyDayInWeek: DateKey = todayKey(), userId: ID = s.currentUserId): WeekReview | null {
+  const room = getRoom(s, roomId);
+  if (!room) return null;
+  const today = todayKey();
+  const last = room.endDate !== null && room.endDate < today ? room.endDate : today;
+  const week = weekOf(anyDayInWeek);
+  const days = week.filter((d) => d >= room.startDate && d <= last);
+  const inWeek = (d: DateKey) => d >= week[0] && d <= week[6];
+  const recs = s.records.filter((r) => r.roomId === roomId && inWeek(r.recordDate));
+  const timeTaskIds = new Set(s.tasks.filter((t) => t.roomId === roomId && t.trackingType === "time").map((t) => t.id));
+  const doneOn = (uid: ID, d: DateKey) => dayStatus(s, roomId, uid, d).doneCount > 0;
+  const activeOn = (uid: ID, d: DateKey) => dayStatus(s, roomId, uid, d).anyActivity;
+
+  const myTotals = getMyTasks(s, roomId, userId)
+    .filter((t) => t.trackingType !== "checklist" && t.trackingType !== "free")
+    .map((task) => ({ task, total: recs.filter((r) => r.taskId === task.id && r.userId === userId).reduce((a, r) => a + r.value, 0) }))
+    .filter((x) => x.total > 0);
+
+  let bestDay: WeekReview["bestDay"] = null;
+  for (const d of days) {
+    const minutes = recs.filter((r) => r.userId === userId && r.recordDate === d && timeTaskIds.has(r.taskId)).reduce((a, r) => a + r.value, 0);
+    if (minutes > 0 && (!bestDay || minutes > bestDay.minutes)) bestDay = { date: d, minutes };
+  }
+
+  const team = getRoomMembers(s, roomId)
+    .map((member) => ({
+      member,
+      activeDays: days.filter((d) => activeOn(member.userId, d)).length,
+      doneDays: days.filter((d) => doneOn(member.userId, d)).length,
+      minutes: recs.filter((r) => r.userId === member.userId && timeTaskIds.has(r.taskId)).reduce((a, r) => a + r.value, 0),
+    }))
+    .sort((a, b) => b.doneDays - a.doneDays || b.minutes - a.minutes);
+
+  const counted = new Set(getRoomTasks(s, roomId).filter((t) => t.countsTowardRoom).map((t) => t.id));
+  const likeCount = (id: ID) => s.postLikes.filter((l) => l.targetKind === "journal" && l.targetId === id).length;
+
+  return {
+    days,
+    weekStart: week[0],
+    weekEnd: week[6],
+    weekNo: journeyWeek(room, week[0] < room.startDate ? room.startDate : week[0]),
+    myActiveDays: days.filter((d) => activeOn(userId, d)).length,
+    myDoneDays: days.filter((d) => doneOn(userId, d)).length,
+    myTotals,
+    bestDay,
+    team,
+    photos: recs.filter((r) => r.photo).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    highlights: s.journalEntries
+      .filter((j) => j.roomId === roomId && j.visibility === "room" && inWeek(j.entryDate))
+      .sort((a, b) => likeCount(b.id) - likeCount(a.id) || b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 5),
+    sharedGain: recs.filter((r) => counted.has(r.taskId)).reduce((a, r) => a + r.value, 0),
+    quizzes: roomQuizzes(s, roomId).filter((q) => inWeek(q.createdAt.slice(0, 10))),
+  };
+}
+
+/** 旅程有哪些週（給週次切換用），由新到舊；每項是那週的週一 */
+export function journeyWeeks(s: PrototypeState, roomId: ID): DateKey[] {
+  const room = getRoom(s, roomId);
+  if (!room) return [];
+  const today = todayKey();
+  const last = room.endDate !== null && room.endDate < today ? room.endDate : today;
+  if (last < room.startDate) return [];
+  const out: DateKey[] = [];
+  for (let d = weekOf(last)[0]; d >= weekOf(room.startDate)[0]; d = addDays(d, -7)) out.push(d);
+  return out;
+}

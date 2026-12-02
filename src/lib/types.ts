@@ -304,6 +304,8 @@ export interface ChatMessage {
 }
 
 export type NotificationKind = "nudge" | "started" | "done" | "chat";
+/** 系統通知的主題（kind 為 nudge、senderId 為 null） */
+export type NotificationTopic = "join_request" | "join_approved" | "join_rejected" | "quiz";
 
 /** 通知：敲提醒、夥伴開始／達標、聊天 */
 export interface AppNotification {
@@ -313,8 +315,86 @@ export interface AppNotification {
   targetUserId: ID;
   kind: NotificationKind;
   body: string;
+  /** 申請加入、核可結果、房主出題等系統通知；一般通知為 null */
+  topic: NotificationTopic | null;
   createdAt: ISOTime;
   readAt: ISOTime | null;
+}
+
+/* ───────── 探索公開房間與加入申請（v6） ───────── */
+
+export type JoinStatus = "pending" | "approved" | "rejected";
+
+/** 加入申請：申請人看得到自己的；房主看得到自己房間的 */
+export interface JoinRequest {
+  id: ID;
+  roomId: ID;
+  userId: ID;
+  message: string;
+  status: JoinStatus;
+  createdAt: ISOTime;
+  decidedAt: ISOTime | null;
+}
+
+/** 探索頁的公開房間（不是成員也看得到的欄位） */
+export interface PublicRoom {
+  id: ID;
+  name: string;
+  description: string;
+  cover: CoverKey;
+  mission: string;
+  motivation: string;
+  startDate: DateKey;
+  endDate: DateKey | null;
+  goalMode: GoalMode;
+  goalType: GoalType;
+  goalUnit: string;
+  goalTarget: number;
+  memberCount: number;
+  memberLimit: number;
+  ownerName: string;
+  createdAt: ISOTime;
+  /** 我跟這個房間的關係 */
+  myStatus: "member" | JoinStatus | null;
+}
+
+/* ───────── 階段回顧：房主出的小測驗／反思題（v6） ───────── */
+
+export interface Quiz {
+  id: ID;
+  roomId: ID;
+  title: string;
+  description: string;
+  /** 截止日（含）；null＝不截止 */
+  closesOn: DateKey | null;
+  createdBy: ID;
+  createdAt: ISOTime;
+}
+
+export type QuizQuestionKind = "choice" | "text";
+
+export interface QuizQuestion {
+  id: ID;
+  quizId: ID;
+  roomId: ID;
+  /** choice：選擇題；text：反思題（寫一段話，沒有對錯） */
+  kind: QuizQuestionKind;
+  prompt: string;
+  options: string[];
+  sortOrder: number;
+  /** 正確答案；房主一直有，成員作答後才有（正式模式由 RLS 控制），反思題為 null */
+  correctIndex: number | null;
+}
+
+export interface QuizAnswer {
+  id: ID;
+  quizId: ID;
+  questionId: ID;
+  roomId: ID;
+  userId: ID;
+  choice: number | null;
+  text: string;
+  createdAt: ISOTime;
 }
 
 /** 成員今日狀態（PRD §9.1） */
@@ -341,4 +421,8 @@ export interface PrototypeState {
   notifications: AppNotification[];
   postLikes: PostLike[];
   postComments: PostComment[];
+  joinRequests: JoinRequest[];
+  quizzes: Quiz[];
+  quizQuestions: QuizQuestion[];
+  quizAnswers: QuizAnswer[];
 }
