@@ -374,3 +374,37 @@ do $$ begin
   assert (select count(*) from public.notifications where target_user_id = auth.uid() and kind = 'chat' and body like '%提到你%') = 1, '被 @ 一定收到通知';
 end $$;
 reset role;
+
+-- ── 14. v5：每日清單、提醒、貼文互動
+select pg_temp.login(:C);
+set role authenticated;
+do $$
+declare r uuid; t uuid; i uuid;
+begin
+  select id into r from public.rooms where name = 'C 的房間';
+  insert into public.tasks (room_id, title, tracking_type, created_by, schedule_days) values (r, '今日讀經', 'checklist', auth.uid(), '{1,2,3,4,5}') returning id into t;
+  insert into public.checklist_items (room_id, task_id, title, is_daily) values (r, t, '讀經文', true) returning id into i;
+  insert into public.checklist_checks (room_id, item_id, user_id, check_date) values (r, i, auth.uid(), current_date);
+  insert into public.checklist_checks (room_id, item_id, user_id, check_date) values (r, i, auth.uid(), current_date - 1);
+  assert (select count(*) from public.checklist_checks) = 2, '每日清單可分天勾';
+  update public.room_members set reminder_time = '00:00', reminder_tz = 'UTC' where room_id = r and user_id = auth.uid();
+  insert into public.journal_entries (room_id, user_id, entry_date, content, visibility, photo, task_id) values (r, auth.uid(), current_date, '私人備註', 'private', 'sb:x/y/z.jpg', t);
+  insert into public.post_likes (room_id, user_id, target_kind, target_id) values (r, auth.uid(), 'journal', gen_random_uuid());
+  insert into public.post_comments (room_id, user_id, target_kind, target_id, content) values (r, auth.uid(), 'journal', gen_random_uuid(), '加油');
+end $$;
+reset role;
+select pg_temp.login(:A);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.checklist_checks) = 0, 'A 看不到 C 房間的勾選';
+  assert (select count(*) from public.post_comments) = 0, 'A 看不到 C 房間的留言';
+end $$;
+reset role;
+-- 提醒：C 設 00:00 UTC，現在時間落在 30 分鐘窗內才會寄；直接把提醒時間設成「現在」
+update public.room_members set reminder_time = (now() at time zone 'UTC')::time where reminder_time is not null;
+delete from public.task_records where user_id = 'cccccccc-0000-0000-0000-000000000003' and record_date = (now() at time zone 'UTC')::date;
+do $$ begin
+  assert public.send_daily_reminders() = 1, '提醒時間到、今天沒紀錄 → 寄一則';
+  assert public.send_daily_reminders() = 0, '同一天不重複寄';
+  assert (select count(*) from public.notifications where target_user_id = 'cccccccc-0000-0000-0000-000000000003' and sender_id is null and kind = 'nudge') = 1, '系統提醒';
+end $$;

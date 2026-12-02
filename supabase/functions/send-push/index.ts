@@ -33,16 +33,16 @@ Deno.serve(async (req) => {
     const { notification_id } = await req.json();
     const { data: n } = await supabase
       .from("notifications")
-      .select("id, room_id, kind, body, target_user_id, rooms(name)")
+      .select("id, room_id, kind, body, sender_id, target_user_id, rooms(name)")
       .eq("id", notification_id)
       .single();
     if (!n) return new Response("not found", { status: 404 });
     const { data: subs } = await supabase.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", n.target_user_id);
     const roomName = (n as unknown as { rooms?: { name?: string } }).rooms?.name;
     const payload = JSON.stringify({
-      title: TITLES[n.kind] ?? "同航 OAR",
+      title: n.kind === "nudge" && !n.sender_id ? "每日提醒 ⏰" : (TITLES[n.kind] ?? "同航 OAR"),
       body: roomName ? `【${roomName}】${n.body}` : n.body,
-      url: n.kind === "chat" ? `/r/${n.room_id}/chat` : `/r/${n.room_id}`,
+      url: n.kind === "chat" ? `/r/${n.room_id}/chat` : n.kind === "nudge" && !n.sender_id ? `/r/${n.room_id}/tasks` : `/r/${n.room_id}`,
       tag: `${n.room_id}-${n.kind}`,
     });
     let sent = 0;
