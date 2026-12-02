@@ -203,6 +203,7 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
     newId: () => crypto.randomUUID(),
     inviteCode: () => "------",
     localRevisions: false,
+    localAutoEnd: false,
   });
   /** RPC 動作：本地樂觀更新但不走差異同步 */
   const localOnly = <R>(fn: () => R): R => {

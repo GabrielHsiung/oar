@@ -6,6 +6,8 @@
  */
 import type {
   ActivityLog,
+  AppNotification,
+  ChatMessage,
   ChecklistItem,
   JournalEntry,
   MissionRevision,
@@ -59,6 +61,18 @@ const metadataOf = (v: unknown): ActivityLog["metadata"] => {
   return out;
 };
 
+const prefsOf = (v: unknown): RoomMember["notifyPrefs"] => {
+  let o: Record<string, unknown> = {};
+  if (typeof v === "string") {
+    try {
+      o = JSON.parse(v);
+    } catch {
+      o = {};
+    }
+  } else if (v && typeof v === "object") o = v as Record<string, unknown>;
+  return { started: o.started !== false, done: o.done !== false, chat: o.chat !== false };
+};
+
 /* ───────── row → 型別 ───────── */
 
 export const fromProfile = (r: Row): Profile => ({
@@ -72,12 +86,15 @@ export const fromRoom = (r: Row): Room => ({
   name: str(r.name),
   description: str(r.description),
   cover: str(r.cover) as Room["cover"],
+  coverPhoto: strOrNull(r.cover_photo),
   mission: str(r.mission),
   motivation: str(r.motivation),
   hopedChange: str(r.hoped_change),
   expectedOutcome: str(r.expected_outcome),
   startDate: dateKey(r.start_date),
-  endDate: dateKey(r.end_date),
+  endDate: r.end_date == null ? null : dateKey(r.end_date),
+  endsOnGoal: bool(r.ends_on_goal),
+  goalMode: (str(r.goal_mode) || "total") as Room["goalMode"],
   goalType: str(r.goal_type) as Room["goalType"],
   goalUnit: str(r.goal_unit),
   goalTarget: num(r.goal_target),
@@ -106,6 +123,7 @@ export const fromMember = (r: Row): RoomMember => ({
   role: str(r.role) as RoomMember["role"],
   joinedAt: iso(r.joined_at),
   restDates: dateList(r.rest_dates),
+  notifyPrefs: prefsOf(r.notify_prefs),
 });
 
 export const fromTask = (r: Row): Task => ({
@@ -118,6 +136,7 @@ export const fromTask = (r: Row): Task => ({
   targetPeriod: str(r.target_period) as Task["targetPeriod"],
   unit: str(r.unit),
   countsTowardRoom: bool(r.counts_toward_room),
+  ownerId: strOrNull(r.owner_id),
   createdBy: str(r.created_by),
   createdAt: iso(r.created_at),
 });
@@ -150,6 +169,7 @@ export const fromRecord = (r: Row): TaskRecord => ({
   value: num(r.value),
   recordDate: dateKey(r.record_date),
   note: str(r.note),
+  photo: strOrNull(r.photo),
   recordSource: str(r.record_source) as TaskRecord["recordSource"],
   createdAt: iso(r.created_at),
 });
@@ -196,6 +216,26 @@ export const fromReaction = (r: Row): Reaction => ({
   createdAt: iso(r.created_at),
 });
 
+export const fromMessage = (r: Row): ChatMessage => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  userId: str(r.user_id),
+  content: str(r.content),
+  photo: strOrNull(r.photo),
+  createdAt: iso(r.created_at),
+});
+
+export const fromNotification = (r: Row): AppNotification => ({
+  id: str(r.id),
+  roomId: str(r.room_id),
+  senderId: strOrNull(r.sender_id),
+  targetUserId: str(r.target_user_id),
+  kind: str(r.kind) as AppNotification["kind"],
+  body: str(r.body),
+  createdAt: iso(r.created_at),
+  readAt: isoOrNull(r.read_at),
+});
+
 /* ───────── 型別 → row（insert 用的完整欄位） ───────── */
 
 export const toRoom = (x: Room): Row => ({
@@ -203,12 +243,15 @@ export const toRoom = (x: Room): Row => ({
   name: x.name,
   description: x.description,
   cover: x.cover,
+  cover_photo: x.coverPhoto,
   mission: x.mission,
   motivation: x.motivation,
   hoped_change: x.hopedChange,
   expected_outcome: x.expectedOutcome,
   start_date: x.startDate,
   end_date: x.endDate,
+  ends_on_goal: x.endsOnGoal,
+  goal_mode: x.goalMode,
   goal_type: x.goalType,
   goal_unit: x.goalUnit,
   goal_target: x.goalTarget,
@@ -227,6 +270,7 @@ export const toMember = (x: RoomMember): Row => ({
   role: x.role,
   joined_at: x.joinedAt,
   rest_dates: x.restDates,
+  notify_prefs: x.notifyPrefs,
 });
 
 export const toTask = (x: Task): Row => ({
@@ -239,6 +283,7 @@ export const toTask = (x: Task): Row => ({
   target_period: x.targetPeriod,
   unit: x.unit,
   counts_toward_room: x.countsTowardRoom,
+  owner_id: x.ownerId,
   created_by: x.createdBy,
   created_at: x.createdAt,
 });
@@ -260,6 +305,7 @@ export const toRecord = (x: TaskRecord): Row => ({
   value: x.value,
   record_date: x.recordDate,
   note: x.note,
+  photo: x.photo,
   record_source: x.recordSource,
   created_at: x.createdAt,
 });
@@ -305,4 +351,24 @@ export const toReaction = (x: Reaction): Row => ({
   related_activity_id: x.relatedActivityId,
   reaction_type: x.reactionType,
   created_at: x.createdAt,
+});
+
+export const toMessage = (x: ChatMessage): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  user_id: x.userId,
+  content: x.content,
+  photo: x.photo,
+  created_at: x.createdAt,
+});
+
+export const toNotification = (x: AppNotification): Row => ({
+  id: x.id,
+  room_id: x.roomId,
+  sender_id: x.senderId,
+  target_user_id: x.targetUserId,
+  kind: x.kind,
+  body: x.body,
+  created_at: x.createdAt,
+  read_at: x.readAt,
 });

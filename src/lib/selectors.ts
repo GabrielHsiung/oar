@@ -3,7 +3,7 @@
  * Phase 2 時，共同進度改由資料庫 view / RPC 計算（PRD §15：不完全信任前端數字），
  * 但計算規則必須與這裡一致。
  */
-import { eachDay, todayKey } from "./dates";
+import { eachDay, journeyLength, todayKey } from "./dates";
 import type {
   ActivityLog,
   ChecklistItem,
@@ -27,7 +27,16 @@ export const getRoom = (s: PrototypeState, roomId: ID): Room | undefined => s.ro
 export const getProfile = (s: PrototypeState, userId: ID): Profile | undefined =>
   s.profiles.find((p) => p.id === userId);
 
-export const getRoomTasks = (s: PrototypeState, roomId: ID): Task[] => s.tasks.filter((t) => t.roomId === roomId);
+/** 房間的共同任務（不含任何人的個人任務） */
+export const getRoomTasks = (s: PrototypeState, roomId: ID): Task[] => s.tasks.filter((t) => t.roomId === roomId && t.ownerId === null);
+
+/** 某人在房間裡要做的任務：共同任務＋自己的個人任務 */
+export const getMyTasks = (s: PrototypeState, roomId: ID, userId: ID = s.currentUserId): Task[] =>
+  s.tasks.filter((t) => t.roomId === roomId && (t.ownerId === null || t.ownerId === userId));
+
+/** 某人在房間的個人任務 */
+export const getPersonalTasks = (s: PrototypeState, roomId: ID, userId: ID): Task[] =>
+  s.tasks.filter((t) => t.roomId === roomId && t.ownerId === userId);
 
 export const getTask = (s: PrototypeState, taskId: ID): Task | undefined => s.tasks.find((t) => t.id === taskId);
 
@@ -141,6 +150,8 @@ export function taskDayProgress(s: PrototypeState, task: Task, userId: ID, date:
 /* ───────── 共同船隻進度（PRD §8.2） ───────── */
 
 export interface RoomProgress {
+  /** false = 目標模式「沒有共同目標」，不顯示船 */
+  enabled: boolean;
   /** 已完成量 */
   completed: number;
   target: number;
@@ -150,35 +161,61 @@ export interface RoomProgress {
   boatPosition: number;
   remaining: number;
   unit: string;
-  /** checklist 型且全部完成 */
+  /** 達標 */
   finished: boolean;
 }
 
-export function roomProgress(s: PrototypeState, roomId: ID): RoomProgress {
+/**
+ * 共同進度，依目標模式計算（規則與資料庫 view room_progress_all 一致）：
+ * - total：計入任務的紀錄總和 ÷ goalTarget
+ * - per_member：紀錄總和 ÷（goalTarget × 人數）
+ * - individual：紀錄總和 ÷ Σ（每位成員在每個計入任務的每日目標 × 旅程天數）＝大家完成率的加權平均
+ * - none：不計算
+ * - checklist 型：完成的共同里程碑 ÷ 全部共同里程碑
+ */
+export function roomProgress(s: PrototypeState, roomId: ID, today: DateKey = todayKey()): RoomProgress {
   const room = getRoom(s, roomId);
-  if (!room) return { completed: 0, target: 0, ratio: 0, boatPosition: 0, remaining: 0, unit: "", finished: false };
-  const counted = getRoomTasks(s, roomId).filter((t) => t.countsTowardRoom);
+  const empty = { enabled: false, completed: 0, target: 0, ratio: 0, boatPosition: 0, remaining: 0, unit: room?.goalUnit ?? "", finished: false };
+  if (!room || room.goalMode === "none") return empty;
+  const counted = getRoomTasks(s, roomId).filter((t) => t.countsTowardRoom && t.ownerId === null);
+  const ids = new Set(counted.map((t) => t.id));
   let completed = 0;
   let target = room.goalTarget;
   if (room.goalType === "checklist") {
-    const ids = new Set(counted.map((t) => t.id));
     const items = s.checklistItems.filter((c) => ids.has(c.taskId) && c.userId === null);
     completed = items.filter((c) => c.isCompleted).length;
     target = items.length || room.goalTarget;
   } else {
-    const ids = new Set(counted.map((t) => t.id));
     completed = sum(s.records.filter((r) => r.roomId === roomId && ids.has(r.taskId)));
+    const members = s.members.filter((m) => m.roomId === roomId);
+    if (room.goalMode === "per_member") target = room.goalTarget * Math.max(1, members.length);
+    if (room.goalMode === "individual") {
+      const days = journeyLength(room.startDate, room.endDate, today);
+      target = members.reduce((acc, m) => acc + counted.reduce((a, t) => a + personalTarget(s, t, m.userId) * days, 0), 0);
+    }
   }
   const ratio = target > 0 ? completed / target : 0;
   return {
+    enabled: true,
     completed,
     target,
     ratio,
     boatPosition: Math.min(1, ratio),
     remaining: Math.max(0, target - completed),
     unit: room.goalUnit,
-    finished: room.goalType === "checklist" ? completed >= target && target > 0 : ratio >= 1,
+    finished: target > 0 && completed >= target,
   };
+}
+
+/** 某成員在 individual 模式下的個人完成率（0..1+） */
+export function memberGoalRatio(s: PrototypeState, roomId: ID, userId: ID, today: DateKey = todayKey()): number {
+  const room = getRoom(s, roomId);
+  if (!room) return 0;
+  const counted = getRoomTasks(s, roomId).filter((t) => t.countsTowardRoom && t.ownerId === null && t.trackingType !== "checklist");
+  const days = journeyLength(room.startDate, room.endDate, today);
+  const target = counted.reduce((a, t) => a + personalTarget(s, t, userId) * days, 0);
+  const done = sum(s.records.filter((r) => r.roomId === roomId && r.userId === userId && counted.some((t) => t.id === r.taskId)));
+  return target > 0 ? done / target : 0;
 }
 
 /* ───────── 成員狀態（PRD §9.1） ───────── */
@@ -233,7 +270,7 @@ export interface DayPoint {
 
 /** 某任務每天的完成量，從旅程開始到今天（或結束日） */
 export function dailySeries(s: PrototypeState, task: Task, userId: ID, room: Room, today: DateKey = todayKey()): DayPoint[] {
-  const last = room.endDate < today ? room.endDate : today;
+  const last = room.endDate !== null && room.endDate < today ? room.endDate : today;
   if (last < room.startDate) return [];
   const target = personalTarget(s, task, userId);
   return eachDay(room.startDate, last).map((date) => ({
@@ -270,6 +307,23 @@ export function roomActivities(s: PrototypeState, roomId: ID, limit = 20): Activ
     .filter((a) => a.roomId === roomId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, limit);
+}
+
+/* ───────── 聊天與通知 ───────── */
+
+export function roomMessages(s: PrototypeState, roomId: ID) {
+  return s.messages.filter((m) => m.roomId === roomId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/** 我收到的通知（新到舊） */
+export function myNotifications(s: PrototypeState, roomId?: ID) {
+  return s.notifications
+    .filter((n) => n.targetUserId === s.currentUserId && (!roomId || n.roomId === roomId))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function unreadCount(s: PrototypeState, roomId?: ID, kinds?: string[]) {
+  return myNotifications(s, roomId).filter((n) => !n.readAt && (!kinds || kinds.includes(n.kind))).length;
 }
 
 export function reactionsFor(s: PrototypeState, activityId: ID) {

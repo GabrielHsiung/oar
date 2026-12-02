@@ -1,0 +1,133 @@
+"use client";
+
+/**
+ * 照片（紀錄照片、聊天照片、房間封面）
+ *
+ * 照片在資料裡存成一個「參照字串」：
+ * - 示範模式：壓縮後的 data URL（只存在這台瀏覽器）
+ * - 正式模式：`sb:{room_id}/{user_id}/{uuid}.jpg`，存在 Supabase Storage 的私人 bucket `photos`，
+ *   只有房間成員拿得到短期簽名網址（RLS 見 migration 20261202000000_v3_features.sql）
+ *
+ * 用法：
+ *   const ref = await uploadPhoto(file, roomId, userId);   // 先上傳
+ *   actions.addRecord({ ..., photo: ref });               // 再存參照
+ *   <Photo refValue={record.photo} />                      // 顯示
+ */
+import { useEffect, useState } from "react";
+import { getSupabaseBrowserClient } from "./supabase/client";
+import { isSupabaseConfigured } from "./supabase/config";
+
+const BUCKET = "photos";
+
+/** 把圖片縮到最長邊 maxSide 並轉成 JPEG */
+async function compress(file: File, maxSide: number, quality: number): Promise<Blob> {
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  let width: number;
+  let height: number;
+  let draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+  if (bitmap) {
+    width = bitmap.width;
+    height = bitmap.height;
+    draw = (ctx, w, h) => ctx.drawImage(bitmap, 0, 0, w, h);
+  } else {
+    // Safari 舊版沒有 createImageBitmap 的 fallback
+    const url = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("讀不到這張圖片"));
+      el.src = url;
+    });
+    width = img.naturalWidth;
+    height = img.naturalHeight;
+    draw = (ctx, w, h) => ctx.drawImage(img, 0, 0, w, h);
+    URL.revokeObjectURL(url);
+  }
+  const scale = Math.min(1, maxSide / Math.max(width, height));
+  const w = Math.round(width * scale);
+  const h = Math.round(height * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("瀏覽器不支援圖片處理");
+  draw(ctx, w, h);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("圖片轉換失敗"))), "image/jpeg", quality),
+  );
+}
+
+const blobToDataUrl = (b: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new Error("讀取圖片失敗"));
+    r.readAsDataURL(b);
+  });
+
+/** 上傳一張照片，回傳要存進資料的參照字串 */
+export async function uploadPhoto(file: File, roomId: string, userId: string): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("請選擇圖片檔");
+  if (!isSupabaseConfigured) {
+    // 示範模式：存小一點，避免塞爆 localStorage
+    return blobToDataUrl(await compress(file, 720, 0.7));
+  }
+  const client = getSupabaseBrowserClient();
+  if (!client) throw new Error("尚未連線");
+  const blob = await compress(file, 1600, 0.82);
+  const path = `${roomId}/${userId}/${crypto.randomUUID()}.jpg`;
+  const { error } = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  if (error) throw new Error("照片上傳失敗，請再試一次");
+  return `sb:${path}`;
+}
+
+/* ───────── 顯示 ───────── */
+
+const cache = new Map<string, { url: string; expires: number }>();
+const pending = new Map<string, Promise<string | null>>();
+
+async function signedUrl(path: string): Promise<string | null> {
+  const hit = cache.get(path);
+  if (hit && hit.expires > Date.now()) return hit.url;
+  const inflight = pending.get(path);
+  if (inflight) return inflight;
+  const p = (async () => {
+    const client = getSupabaseBrowserClient();
+    if (!client) return null;
+    const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, 3600);
+    if (error || !data) return null;
+    cache.set(path, { url: data.signedUrl, expires: Date.now() + 50 * 60_000 });
+    return data.signedUrl;
+  })();
+  pending.set(path, p);
+  try {
+    return await p;
+  } finally {
+    pending.delete(path);
+  }
+}
+
+/** 照片參照 → 可以放進 <img src> 的網址（載入中回傳 null） */
+export function usePhotoUrl(ref: string | null | undefined): string | null {
+  const direct = ref && !ref.startsWith("sb:") ? ref : null;
+  const path = ref?.startsWith("sb:") ? ref.slice(3) : null;
+  const [url, setUrl] = useState<string | null>(() => (path ? (cache.get(path)?.url ?? null) : null));
+  useEffect(() => {
+    if (!path) return;
+    let alive = true;
+    void signedUrl(path).then((u) => {
+      if (alive) setUrl(u);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [path]);
+  return direct ?? (path ? url : null);
+}
+
+/** 刪除正式模式的照片檔（示範模式不需要） */
+export async function removePhoto(ref: string | null | undefined): Promise<void> {
+  if (!ref?.startsWith("sb:")) return;
+  const client = getSupabaseBrowserClient();
+  await client?.storage.from(BUCKET).remove([ref.slice(3)]);
+}

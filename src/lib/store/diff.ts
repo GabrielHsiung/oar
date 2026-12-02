@@ -12,6 +12,8 @@ import {
   toChecklistItem,
   toJournal,
   toMember,
+  toMessage,
+  toNotification,
   toPersonalGoal,
   toReaction,
   toRecord,
@@ -29,7 +31,9 @@ export type SyncedKey =
   | "records"
   | "journalEntries"
   | "activities"
-  | "reactions";
+  | "reactions"
+  | "messages"
+  | "notifications";
 
 export type TableName =
   | "rooms"
@@ -40,7 +44,9 @@ export type TableName =
   | "task_records"
   | "journal_entries"
   | "activity_logs"
-  | "reactions";
+  | "reactions"
+  | "messages"
+  | "notifications";
 
 export type SyncOp =
   | { kind: "insert"; table: TableName; rows: Row[] }
@@ -81,6 +87,10 @@ export const TABLE_SPECS: TableSpec[] = [
       "goal_target",
       "member_limit",
       "visibility",
+      "goal_mode",
+      "goal_type",
+      "ends_on_goal",
+      "cover_photo",
     ],
     canDelete: false,
   },
@@ -88,14 +98,14 @@ export const TABLE_SPECS: TableSpec[] = [
     key: "members",
     table: "room_members",
     toRow: (x) => toMember(x as PrototypeState["members"][number]),
-    updatable: ["rest_dates"],
+    updatable: ["rest_dates", "notify_prefs"],
     canDelete: true,
   },
   {
     key: "tasks",
     table: "tasks",
     toRow: (x) => toTask(x as PrototypeState["tasks"][number]),
-    updatable: ["title", "description", "tracking_type", "target_value", "target_period", "unit", "counts_toward_room"],
+    updatable: ["title", "description", "target_value", "target_period", "unit", "counts_toward_room"],
     canDelete: true,
   },
   {
@@ -120,7 +130,7 @@ export const TABLE_SPECS: TableSpec[] = [
     key: "records",
     table: "task_records",
     toRow: (x) => toRecord(x as PrototypeState["records"][number]),
-    updatable: ["value", "note"],
+    updatable: ["value", "note", "photo"],
     canDelete: true,
   },
   {
@@ -142,6 +152,21 @@ export const TABLE_SPECS: TableSpec[] = [
     table: "reactions",
     toRow: (x) => toReaction(x as PrototypeState["reactions"][number]),
     updatable: [],
+    canDelete: true,
+  },
+  {
+    key: "messages",
+    table: "messages",
+    toRow: (x) => toMessage(x as PrototypeState["messages"][number]),
+    updatable: [],
+    canDelete: true,
+  },
+  {
+    // 前端只會新增「敲一下」與標記已讀；其他通知由資料庫 trigger 產生
+    key: "notifications",
+    table: "notifications",
+    toRow: (x) => toNotification(x as PrototypeState["notifications"][number]),
+    updatable: ["read_at"],
     canDelete: true,
   },
 ];

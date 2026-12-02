@@ -11,7 +11,9 @@ import {
   fromChecklistItem,
   fromJournal,
   fromMember,
+  fromMessage,
   fromMissionRevision,
+  fromNotification,
   fromPersonalGoal,
   fromProfile,
   fromReaction,
@@ -58,6 +60,8 @@ export function emptyState(currentUserId: ID = ""): PrototypeState {
     journalEntries: [],
     reactions: [],
     activities: [],
+    messages: [],
+    notifications: [],
   };
 }
 
@@ -85,7 +89,7 @@ async function fetchAll(client: SupabaseClient, table: string, order: string[]):
 
 /** 平行讀取所有我看得到的資料（RLS 會過濾），組成 PrototypeState */
 export async function loadSnapshot(client: SupabaseClient, userId: ID): Promise<PrototypeState> {
-  const [profiles, rooms, members, revisions, tasks, goals, sessions, records, checklist, journal, activities, reactions] =
+  const [profiles, rooms, members, revisions, tasks, goals, sessions, records, checklist, journal, activities, reactions, messages, notifications] =
     await Promise.all([
       fetchAll(client, "profiles", ["id"]),
       fetchAll(client, "rooms", ["created_at", "id"]),
@@ -99,6 +103,8 @@ export async function loadSnapshot(client: SupabaseClient, userId: ID): Promise<
       fetchAll(client, "journal_entries", ["created_at", "id"]),
       fetchAll(client, "activity_logs", ["created_at", "id"]),
       fetchAll(client, "reactions", ["created_at", "id"]),
+      fetchAll(client, "messages", ["created_at", "id"]),
+      fetchAll(client, "notifications", ["created_at", "id"]),
     ]);
   return {
     version: SEED_VERSION,
@@ -115,6 +121,8 @@ export async function loadSnapshot(client: SupabaseClient, userId: ID): Promise<
     journalEntries: journal.map(fromJournal),
     reactions: reactions.map(fromReaction),
     activities: activities.map(fromActivity),
+    messages: messages.map(fromMessage),
+    notifications: notifications.map(fromNotification),
   };
 }
 
@@ -147,12 +155,15 @@ export function createRoomPayload(room: Room, tasks: Task[], items: ChecklistIte
     name: room.name,
     description: room.description,
     cover: room.cover,
+    coverPhoto: room.coverPhoto,
     mission: room.mission,
     motivation: room.motivation,
     hopedChange: room.hopedChange,
     expectedOutcome: room.expectedOutcome,
     startDate: room.startDate,
     endDate: room.endDate,
+    endsOnGoal: room.endsOnGoal,
+    goalMode: room.goalMode,
     goalType: room.goalType,
     goalUnit: room.goalUnit,
     goalTarget: room.goalTarget,
@@ -188,6 +199,10 @@ export const REALTIME_TABLES = [
   "activity_logs",
   "reactions",
   "mission_revisions",
+  "messages",
+  "notifications",
+  "personal_goals",
+  "profiles",
 ] as const;
 
 /** 任何一張表有變更就呼叫 onChange；回傳取消訂閱函式 */

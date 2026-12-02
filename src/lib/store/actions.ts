@@ -4,17 +4,22 @@
  * - 正式模式：commit 先樂觀更新，再由 live-sync 把差異寫回 Supabase；RPC 動作另外包裝（見 live-sync.ts）。
  */
 import { todayKey } from "../dates";
-import { getRoom, roomProgress, sessionElapsedSeconds } from "../selectors";
+import { getRoom, getTask, personalTarget, recordsFor, roomProgress, sessionElapsedSeconds } from "../selectors";
+import { DEFAULT_NUDGE } from "./nudge-text";
 import type {
   ActivityLog,
+  AppNotification,
+  ChatMessage,
   ChecklistItem,
   CoverKey,
   DateKey,
+  GoalMode,
   GoalType,
   ID,
   JournalEntry,
   JournalVisibility,
   MissionField,
+  NotifyPrefs,
   PrototypeState,
   ReactionType,
   Room,
@@ -46,6 +51,30 @@ export interface NewTaskInput {
   checklist?: string[];
 }
 
+/** 房主可修改的房間設定 */
+export interface RoomSettingsPatch {
+  name?: string;
+  description?: string;
+  cover?: CoverKey;
+  coverPhoto?: string | null;
+  startDate?: DateKey;
+  endDate?: DateKey | null;
+  endsOnGoal?: boolean;
+  goalMode?: GoalMode;
+  goalUnit?: string;
+  goalTarget?: number;
+  memberLimit?: number;
+}
+
+export interface TaskPatch {
+  title?: string;
+  description?: string;
+  targetValue?: number;
+  targetPeriod?: TargetPeriod;
+  unit?: string;
+  countsTowardRoom?: boolean;
+}
+
 export interface CreateRoomInput {
   name: string;
   description: string;
@@ -55,8 +84,13 @@ export interface CreateRoomInput {
   hopedChange: string;
   expectedOutcome: string;
   startDate: DateKey;
-  endDate: DateKey;
+  /** null = 不設期限 */
+  endDate: DateKey | null;
+  endsOnGoal: boolean;
+  goalMode: GoalMode;
+  coverPhoto?: string | null;
   goalType: GoalType;
+  /** total：共同總量；per_member：每人的量；individual／none：不使用（填 1） */
   goalUnit: string;
   goalTarget: number;
   memberLimit: number;
@@ -72,8 +106,9 @@ export interface PrototypeActions {
   finishTimer(): Result & { minutes?: number };
   cancelTimer(): Result;
   /* 紀錄 */
-  addRecord(input: { roomId: ID; taskId: ID; value: number; date?: DateKey; note?: string; source: TaskRecord["recordSource"] }): Result;
-  updateRecord(recordId: ID, patch: { value?: number; note?: string }): Result;
+  /** photo：照片參照（先用 lib/photos.ts 的 uploadPhoto 上傳取得） */
+  addRecord(input: { roomId: ID; taskId: ID; value: number; date?: DateKey; note?: string; photo?: string | null; source: TaskRecord["recordSource"] }): Result;
+  updateRecord(recordId: ID, patch: { value?: number; note?: string; photo?: string | null }): Result;
   deleteRecord(recordId: ID): Result;
   /* Checklist（PRD §6.3） */
   toggleChecklistItem(itemId: ID): Result;
@@ -91,8 +126,22 @@ export interface PrototypeActions {
   /** 正式模式要問伺服器，所以回傳 Promise（示範模式也包成 Promise） */
   joinRoom(code: string): Promise<JoinResult>;
   updateMission(roomId: ID, patch: Partial<Record<MissionField, string>>): Result;
-  addTask(roomId: ID, input: NewTaskInput): Result;
+  /** personal = true：成員自己的個人任務（任何成員都可以加）；false：共同任務（只有房主） */
+  addTask(roomId: ID, input: NewTaskInput, personal?: boolean): Result;
+  updateTask(taskId: ID, patch: TaskPatch): Result;
+  deleteTask(taskId: ID): Result;
+  /** 設定自己在某任務的個人目標（各自目標模式用） */
+  setPersonalGoal(taskId: ID, targetValue: number): Result;
+  updateRoomSettings(roomId: ID, patch: RoomSettingsPatch): Result;
   endJourney(roomId: ID): Result;
+  /* 聊天室 */
+  sendMessage(roomId: ID, content: string, photo?: string | null): Result;
+  deleteMessage(messageId: ID): Result;
+  /* 提醒與通知 */
+  /** 敲一下夥伴（同一人 10 分鐘內只能敲一次） */
+  nudge(roomId: ID, targetUserId: ID, body?: string): Result;
+  markNotificationsRead(ids?: ID[]): Result;
+  setNotifyPrefs(roomId: ID, prefs: Partial<NotifyPrefs>): Result;
   /* Prototype 工具 */
   resetPrototype(): void;
 }
@@ -109,12 +158,17 @@ export interface BuildOptions {
   inviteCode(): string;
   /** 是否在本地寫入共同使命修改紀錄（正式模式由 trigger 寫，本地不寫以免重複） */
   localRevisions: boolean;
+  /** 達標自動結束旅程是否在本地處理（正式模式由資料庫 trigger 處理） */
+  localAutoEnd: boolean;
 }
+
+export const DEFAULT_PREFS: NotifyPrefs = { started: true, done: true, chat: true };
 
 export const demoBuildOptions: BuildOptions = {
   newId: demoUid,
   inviteCode: () => Math.random().toString(36).slice(2, 8).toUpperCase(),
   localRevisions: true,
+  localAutoEnd: true,
 };
 
 export function buildBaseActions(
@@ -139,7 +193,29 @@ export function buildBaseActions(
       metadata: { percent: m * 100 },
       createdAt: nowIso(),
     }));
-    return { ...next, activities: [...next.activities, ...logs] };
+    let out: PrototypeState = { ...next, activities: [...next.activities, ...logs] };
+    const room = getRoom(next, roomId);
+    if (opts.localAutoEnd && crossed.includes(1) && room?.endsOnGoal && room.status === "active") {
+      out = {
+        ...out,
+        rooms: out.rooms.map((r) => (r.id === roomId ? { ...r, status: "ended" } : r)),
+        sessions: out.sessions.filter((x) => x.roomId !== roomId),
+        activities: [...out.activities, { id: uid("a"), roomId, userId, activityType: "journey_ended", metadata: { reason: "goal" }, createdAt: nowIso() }],
+      };
+    }
+    return out;
+  };
+
+  /** 這筆紀錄讓今天剛好達標 → 寫一筆「今日達標」動態（會通知夥伴） */
+  const withDailyDone = (prev: PrototypeState, next: PrototypeState, taskId: ID, userId: ID, date: DateKey): PrototypeState => {
+    const task = getTask(next, taskId);
+    if (!task || task.trackingType === "free" || task.trackingType === "checklist") return next;
+    const target = personalTarget(next, task, userId);
+    if (!(target > 0) || date !== todayKey()) return next;
+    const before = recordsFor(prev, { taskId, userId, date }).reduce((a, r) => a + r.value, 0);
+    const after = recordsFor(next, { taskId, userId, date }).reduce((a, r) => a + r.value, 0);
+    if (before >= target || after < target) return next;
+    return { ...next, activities: [...next.activities, activity(task.roomId, userId, "daily_done", { taskTitle: task.title })] };
   };
 
   const activity = (roomId: ID, userId: ID, activityType: ActivityLog["activityType"], metadata: ActivityLog["metadata"] = {}): ActivityLog => {
@@ -147,6 +223,9 @@ export function buildBaseActions(
   };
 
   const taskOf = (s: PrototypeState, taskId: ID) => s.tasks.find((t) => t.id === taskId);
+  const isAdminOf = (s: PrototypeState, roomId: ID) => s.members.some((m) => m.roomId === roomId && m.userId === me() && m.role === "admin");
+  /** 共同任務：房主；個人任務：本人 */
+  const canEditTask = (s: PrototypeState, t: Task) => (t.ownerId === null ? isAdminOf(s, t.roomId) : t.ownerId === me());
 
   return {
     startTimer(roomId, taskId) {
@@ -205,6 +284,7 @@ export function buildBaseActions(
         value: minutes,
         recordDate: todayKey(new Date(cur.startTime)),
         note: "",
+        photo: null,
         recordSource: "timer",
         createdAt: nowIso(),
       };
@@ -214,7 +294,7 @@ export function buildBaseActions(
         records: [...s.records, record],
         activities: [...s.activities, activity(cur.roomId, me(), "record_added", { taskTitle: t.title, value: Math.round(minutes), unit: "分鐘" })],
       };
-      commit(withMilestone(s, next, cur.roomId, me()));
+      commit(withMilestone(s, withDailyDone(s, next, cur.taskId, me(), record.recordDate), cur.roomId, me()));
       return { ok: true, minutes };
     },
     cancelTimer() {
@@ -223,14 +303,14 @@ export function buildBaseActions(
       return ok;
     },
 
-    addRecord({ roomId, taskId, value, date, note = "", source }) {
+    addRecord({ roomId, taskId, value, date, note = "", photo = null, source }) {
       const s = get();
       const t = taskOf(s, taskId);
       if (!t) return fail("找不到任務。");
       if (getRoom(s, roomId)?.status === "ended") return fail("這段旅程已經結束了。");
       if (t.trackingType !== "free" && (!Number.isFinite(value) || value <= 0)) return fail("請輸入大於 0 的數字。");
       if (t.trackingType === "time" && value > 24 * 60) return fail("一次最多記 24 小時。");
-      if (t.trackingType === "free" && !note.trim()) return fail("寫一句今天完成的事吧。");
+      if (t.trackingType === "free" && !note.trim() && !photo) return fail("寫一句或拍張照吧。");
       const record: TaskRecord = {
         id: uid("r"),
         roomId,
@@ -239,6 +319,7 @@ export function buildBaseActions(
         value: t.trackingType === "free" ? 0 : value,
         recordDate: date ?? todayKey(),
         note: note.trim(),
+        photo,
         recordSource: source,
         createdAt: nowIso(),
       };
@@ -250,7 +331,7 @@ export function buildBaseActions(
           activity(roomId, me(), "record_added", { taskTitle: t.title, value: Math.round(record.value * 10) / 10, unit: t.unit }),
         ],
       };
-      commit(withMilestone(s, next, roomId, me()));
+      commit(withMilestone(s, withDailyDone(s, next, taskId, me(), record.recordDate), roomId, me()));
       return ok;
     },
     updateRecord(recordId, patch) {
@@ -382,8 +463,9 @@ export function buildBaseActions(
       const s = get();
       if (!input.name.trim()) return fail("請輸入房間名稱。");
       if (!input.mission.trim() || !input.motivation.trim()) return fail("請寫下共同目標與出發初衷。");
-      if (input.endDate < input.startDate) return fail("結束日期不能早於開始日期。");
-      if (input.goalType !== "checklist" && !(input.goalTarget > 0)) return fail("共同目標量要大於 0。");
+      if (input.endDate !== null && input.endDate < input.startDate) return fail("結束日期不能早於開始日期。");
+      if ((input.goalMode === "total" || input.goalMode === "per_member") && input.goalType !== "checklist" && !(input.goalTarget > 0))
+        return fail("目標量要大於 0。");
       const roomId = uid("room");
       const time = nowIso();
       const code = opts.inviteCode();
@@ -401,6 +483,7 @@ export function buildBaseActions(
           targetPeriod: t.targetPeriod,
           unit: t.trackingType === "time" ? "分鐘" : t.unit,
           countsTowardRoom: t.countsTowardRoom,
+          ownerId: null,
           createdBy: me(),
           createdAt: time,
         });
@@ -408,18 +491,21 @@ export function buildBaseActions(
           items.push({ id: uid("c"), taskId, userId: null, title, isCompleted: false, completedAt: null, completedBy: null, sortOrder: i }),
         );
       }
-      const goalTarget = input.goalType === "checklist" ? items.length || input.goalTarget : input.goalTarget;
+      const goalTarget = input.goalType === "checklist" ? items.length || 1 : input.goalTarget > 0 ? input.goalTarget : 1;
       const room: Room = {
         id: roomId,
         name: input.name.trim(),
         description: input.description.trim(),
         cover: input.cover,
+        coverPhoto: input.coverPhoto ?? null,
         mission: input.mission.trim(),
         motivation: input.motivation.trim(),
         hopedChange: input.hopedChange.trim(),
         expectedOutcome: input.expectedOutcome.trim(),
         startDate: input.startDate,
         endDate: input.endDate,
+        endsOnGoal: input.endsOnGoal,
+        goalMode: input.goalMode,
         goalType: input.goalType,
         goalUnit: input.goalType === "time" ? "分鐘" : input.goalUnit,
         goalTarget,
@@ -433,7 +519,7 @@ export function buildBaseActions(
       commit({
         ...s,
         rooms: [...s.rooms, room],
-        members: [...s.members, { id: uid("m"), roomId, userId: me(), role: "admin", joinedAt: time, restDates: [] }],
+        members: [...s.members, { id: uid("m"), roomId, userId: me(), role: "admin", joinedAt: time, restDates: [], notifyPrefs: { ...DEFAULT_PREFS } }],
         tasks: [...s.tasks, ...tasks],
         checklistItems: [...s.checklistItems, ...items],
         activities: [...s.activities, activity(roomId, me(), "joined")],
@@ -451,7 +537,7 @@ export function buildBaseActions(
       const time = nowIso();
       commit({
         ...s,
-        members: [...s.members, { id: uid("m"), roomId: room.id, userId: me(), role: "member", joinedAt: time, restDates: [] }],
+        members: [...s.members, { id: uid("m"), roomId: room.id, userId: me(), role: "member", joinedAt: time, restDates: [], notifyPrefs: { ...DEFAULT_PREFS } }],
         activities: [...s.activities, activity(room.id, me(), "joined")],
       });
       return { ok: true, roomId: room.id };
@@ -483,9 +569,12 @@ export function buildBaseActions(
       });
       return ok;
     },
-    addTask(roomId, input) {
+    addTask(roomId, input, personal = false) {
       const s = get();
       if (!input.title.trim()) return fail("請輸入任務名稱。");
+      if (getRoom(s, roomId)?.status === "ended") return fail("這段旅程已經結束了。");
+      if (!personal && !isAdminOf(s, roomId)) return fail("只有房主可以新增共同任務；你可以加自己的個人任務。");
+      if (personal && !s.members.some((m) => m.roomId === roomId && m.userId === me())) return fail("你不是這個房間的成員。");
       const taskId = uid("task");
       const time = nowIso();
       commit({
@@ -501,7 +590,8 @@ export function buildBaseActions(
             targetValue: input.targetValue,
             targetPeriod: input.targetPeriod,
             unit: input.trackingType === "time" ? "分鐘" : input.unit,
-            countsTowardRoom: input.countsTowardRoom,
+            countsTowardRoom: personal ? false : input.countsTowardRoom,
+            ownerId: personal ? me() : null,
             createdBy: me(),
             createdAt: time,
           },
@@ -511,7 +601,7 @@ export function buildBaseActions(
           ...(input.checklist ?? []).map((title, i) => ({
             id: uid("c"),
             taskId,
-            userId: null,
+            userId: personal ? me() : null,
             title,
             isCompleted: false,
             completedAt: null,
@@ -522,6 +612,69 @@ export function buildBaseActions(
       });
       return ok;
     },
+    updateTask(taskId, patch) {
+      const s = get();
+      const t = getTask(s, taskId);
+      if (!t) return fail("找不到任務。");
+      if (!canEditTask(s, t)) return fail("只有房主可以修改共同任務。");
+      if (patch.title !== undefined && !patch.title.trim()) return fail("任務名稱不能空白。");
+      if (patch.targetValue !== undefined && (!Number.isFinite(patch.targetValue) || patch.targetValue < 0)) return fail("目標要是 0 以上的數字。");
+      const next: Task = {
+        ...t,
+        ...patch,
+        title: patch.title?.trim() ?? t.title,
+        unit: t.trackingType === "time" ? "分鐘" : (patch.unit ?? t.unit),
+        countsTowardRoom: t.ownerId ? false : (patch.countsTowardRoom ?? t.countsTowardRoom),
+      };
+      commit({ ...s, tasks: s.tasks.map((x) => (x.id === taskId ? next : x)) });
+      return ok;
+    },
+    deleteTask(taskId) {
+      const s = get();
+      const t = getTask(s, taskId);
+      if (!t) return fail("找不到任務。");
+      if (!canEditTask(s, t)) return fail("只有房主可以刪除共同任務。");
+      if (s.sessions.some((x) => x.taskId === taskId)) return fail("有人正在計時這個任務，等結束後再刪。");
+      commit({
+        ...s,
+        tasks: s.tasks.filter((x) => x.id !== taskId),
+        // 資料庫有 on delete cascade；本地一起移除
+        records: s.records.filter((r) => r.taskId !== taskId),
+        checklistItems: s.checklistItems.filter((c) => c.taskId !== taskId),
+        personalGoals: s.personalGoals.filter((g) => g.taskId !== taskId),
+      });
+      return ok;
+    },
+    setPersonalGoal(taskId, targetValue) {
+      const s = get();
+      const t = getTask(s, taskId);
+      if (!t) return fail("找不到任務。");
+      if (!Number.isFinite(targetValue) || targetValue < 0) return fail("目標要是 0 以上的數字。");
+      const existing = s.personalGoals.find((g) => g.taskId === taskId && g.userId === me());
+      commit({
+        ...s,
+        personalGoals: existing
+          ? s.personalGoals.map((g) => (g.id === existing.id ? { ...g, targetValue, active: true } : g))
+          : [...s.personalGoals, { id: uid("pg"), roomId: t.roomId, taskId, userId: me(), targetValue, active: true }],
+      });
+      return ok;
+    },
+    updateRoomSettings(roomId, patch) {
+      const s = get();
+      const room = getRoom(s, roomId);
+      if (!room) return fail("找不到房間。");
+      if (!isAdminOf(s, roomId)) return fail("只有房主可以修改房間設定。");
+      if (patch.name !== undefined && !patch.name.trim()) return fail("房間名稱不能空白。");
+      const startDate = patch.startDate ?? room.startDate;
+      const endDate = patch.endDate === undefined ? room.endDate : patch.endDate;
+      if (endDate !== null && endDate < startDate) return fail("結束日期不能早於開始日期。");
+      if (patch.goalTarget !== undefined && !(patch.goalTarget > 0)) return fail("目標量要大於 0。");
+      const members = s.members.filter((m) => m.roomId === roomId).length;
+      if (patch.memberLimit !== undefined && patch.memberLimit < members) return fail(`房間已有 ${members} 人，上限不能更少。`);
+      const updated: Room = { ...room, ...patch, name: patch.name?.trim() ?? room.name, startDate, endDate };
+      commit({ ...s, rooms: s.rooms.map((r) => (r.id === roomId ? updated : r)) });
+      return ok;
+    },
     endJourney(roomId) {
       const s = get();
       if (!s.members.some((m) => m.roomId === roomId && m.userId === me() && m.role === "admin")) return fail("只有管理員可以結束旅程。");
@@ -530,6 +683,66 @@ export function buildBaseActions(
         rooms: s.rooms.map((r) => (r.id === roomId ? { ...r, status: "ended" } : r)),
         sessions: s.sessions.filter((x) => x.roomId !== roomId),
         activities: [...s.activities, activity(roomId, me(), "journey_ended")],
+      });
+      return ok;
+    },
+
+    sendMessage(roomId, content, photo = null) {
+      const s = get();
+      const text = content.trim();
+      if (!text && !photo) return fail("寫點什麼再送出吧。");
+      if (text.length > 2000) return fail("訊息太長了（最多 2000 字）。");
+      if (!s.members.some((m) => m.roomId === roomId && m.userId === me())) return fail("你不是這個房間的成員。");
+      const msg: ChatMessage = { id: uid("msg"), roomId, userId: me(), content: text, photo, createdAt: nowIso() };
+      commit({ ...s, messages: [...s.messages, msg] });
+      return ok;
+    },
+    deleteMessage(messageId) {
+      const s = get();
+      const m = s.messages.find((x) => x.id === messageId);
+      if (!m || m.userId !== me()) return fail("只能收回自己的訊息。");
+      commit({ ...s, messages: s.messages.filter((x) => x.id !== messageId) });
+      return ok;
+    },
+    nudge(roomId, targetUserId, body) {
+      const s = get();
+      if (targetUserId === me()) return fail("不能敲自己喔。");
+      if (!s.members.some((m) => m.roomId === roomId && m.userId === targetUserId)) return fail("對方不在這個房間。");
+      const recent = s.notifications.find(
+        (n) => n.kind === "nudge" && n.senderId === me() && n.targetUserId === targetUserId && Date.now() - new Date(n.createdAt).getTime() < 10 * 60_000,
+      );
+      if (recent) return fail("剛剛已經敲過了，過一會兒再試吧。");
+      const n: AppNotification = {
+        id: uid("n"),
+        roomId,
+        senderId: me(),
+        targetUserId,
+        kind: "nudge",
+        body: (body?.trim() || DEFAULT_NUDGE).slice(0, 200),
+        createdAt: nowIso(),
+        readAt: null,
+      };
+      commit({ ...s, notifications: [...s.notifications, n] });
+      return ok;
+    },
+    markNotificationsRead(ids) {
+      const s = get();
+      const time = nowIso();
+      const set = ids ? new Set(ids) : null;
+      let changed = false;
+      const notifications = s.notifications.map((n) => {
+        if (n.targetUserId !== me() || n.readAt || (set && !set.has(n.id))) return n;
+        changed = true;
+        return { ...n, readAt: time };
+      });
+      if (changed) commit({ ...s, notifications });
+      return ok;
+    },
+    setNotifyPrefs(roomId, prefs) {
+      const s = get();
+      commit({
+        ...s,
+        members: s.members.map((m) => (m.roomId === roomId && m.userId === me() ? { ...m, notifyPrefs: { ...m.notifyPrefs, ...prefs } } : m)),
       });
       return ok;
     },

@@ -19,7 +19,7 @@ import type {
   TaskSession,
 } from "../types";
 
-export const SEED_VERSION = 3;
+export const SEED_VERSION = 4;
 
 /** 可重現的亂數，讓每次產生的假資料一樣 */
 function rng(seed: number) {
@@ -71,6 +71,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
         role: i === 0 ? "admin" : "member",
         joinedAt: at(addDays(start, i === 0 ? -2 : -1), 20 + i),
         restDates: [],
+        notifyPrefs: { started: true, done: true, chat: true },
       }),
     );
   };
@@ -112,6 +113,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
             value: v,
             recordDate: d,
             note: "",
+            photo: null,
             recordSource: task.trackingType === "time" ? (manual ? "manual" : "timer") : "input",
             createdAt: at(d, hour + k * 6 + Math.floor(rand() * 2), Math.floor(rand() * 59)),
           });
@@ -130,12 +132,15 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       name: "30 天讀經同行",
       description: "每天一起讀一點馬太福音，彼此提醒、彼此代禱。",
       cover: "book",
+      coverPhoto: null,
       mission: "30 天一起讀完馬太福音，五個人合計累積 50 小時讀經。",
       motivation: "希望透過一起讀經，更認識耶穌，也建立穩定親近神的習慣。一個人常常讀兩天就停，所以想找夥伴一起。",
       hopedChange: "每天早上不再先滑手機，而是先安靜讀經；遇到難處時，想得起讀過的經文。",
       expectedOutcome: "完成馬太福音 28 章\n每人留下自己的閱讀心得\n建立旅程結束後也能持續的讀經習慣",
       startDate: start,
       endDate: end,
+      endsOnGoal: false,
+      goalMode: "total",
       goalType: "time",
       goalUnit: "分鐘",
       goalTarget: 3000,
@@ -159,6 +164,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       targetPeriod: "daily",
       unit: "分鐘",
       countsTowardRoom: true,
+      ownerId: null,
       createdBy: ME,
       createdAt: at(addDays(start, -3), 21),
     };
@@ -172,6 +178,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       targetPeriod: "daily",
       unit: "章",
       countsTowardRoom: false,
+      ownerId: null,
       createdBy: ME,
       createdAt: at(addDays(start, -3), 21),
     };
@@ -185,10 +192,31 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       targetPeriod: "daily",
       unit: "",
       countsTowardRoom: false,
+      ownerId: null,
       createdBy: ME,
       createdAt: at(addDays(start, -3), 21),
     };
     tasks.push(tRead, tChapters, tNote);
+    // 我自己加的個人任務
+    tasks.push({
+      id: "task-bible-verse",
+      roomId,
+      title: "背一節金句",
+      description: "只屬於我的小目標。",
+      trackingType: "quantity",
+      targetValue: 1,
+      targetPeriod: "daily",
+      unit: "節",
+      countsTowardRoom: false,
+      ownerId: ME,
+      createdBy: ME,
+      createdAt: at(addDays(start, 2), 21),
+    });
+    for (let d = 2; d < 19; d++) {
+      if (rand() > 0.6) continue;
+      const day = addDays(start, d);
+      records.push({ id: id("r"), roomId, taskId: "task-bible-verse", userId: ME, value: 1, recordDate: day, note: "", photo: null, recordSource: "input", createdAt: at(day, 22) });
+    }
 
     const goals: Record<string, number> = { [ME]: 20, "u-ming": 30, "u-hua": 20, "u-mei": 15, "u-zhe": 20 };
     for (const [userId, targetValue] of Object.entries(goals)) {
@@ -297,15 +325,18 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       name: "研究所備考 90 天",
       description: "三個人一起準備研究所考試，互相盯進度。",
       cover: "pen",
-      mission: "90 天三個人合計累積 600 小時讀書，每人刷完兩輪考古題。",
+      coverPhoto: null,
+      mission: "90 天每個人照自己的節奏，每天讀到自己定的時數，一起把考古題刷完兩輪。",
       motivation: "一個人在家讀書很容易分心，想讓彼此知道「現在有人也在讀」。",
       hopedChange: "可以穩定專注三小時以上，考試那天心裡是踏實的。",
       expectedOutcome: "三人都完成兩輪考古題\n留下每週的讀書紀錄與錯題心得",
       startDate: start,
       endDate: end,
+      endsOnGoal: false,
+      goalMode: "individual",
       goalType: "time",
       goalUnit: "分鐘",
-      goalTarget: 36000,
+      goalTarget: 1,
       inviteCode: "EXAM90",
       visibility: "private",
       memberLimit: 6,
@@ -324,6 +355,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       targetPeriod: "daily",
       unit: "分鐘",
       countsTowardRoom: true,
+      ownerId: null,
       createdBy: "u-hua",
       createdAt: at(addDays(start, -2), 22),
     };
@@ -337,6 +369,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       targetPeriod: "daily",
       unit: "題",
       countsTowardRoom: false,
+      ownerId: null,
       createdBy: "u-hua",
       createdAt: at(addDays(start, -2), 22),
     };
@@ -401,12 +434,15 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       name: "30 天完成個人網站",
       description: "兩個人各自做自己的作品集網站，一起趕進度。",
       cover: "code",
+      coverPhoto: null,
       mission: "30 天內各自把個人作品集網站上線。",
       motivation: "一直說要做網站，拖了一整年。這次約好一起，月底一定上線。",
       hopedChange: "敢把自己的作品公開給別人看。",
       expectedOutcome: "兩個可以公開分享的網站網址\n記錄每個里程碑卡住的地方",
       startDate: start,
       endDate: end,
+      endsOnGoal: true,
+      goalMode: "total",
       goalType: "checklist",
       goalUnit: "個里程碑",
       goalTarget: 6,
@@ -428,6 +464,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       targetPeriod: "total",
       unit: "項",
       countsTowardRoom: true,
+      ownerId: null,
       createdBy: "u-zhe",
       createdAt: at(addDays(start, -1), 23),
     };
@@ -441,6 +478,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       targetPeriod: "weekly",
       unit: "項",
       countsTowardRoom: false,
+      ownerId: null,
       createdBy: "u-zhe",
       createdAt: at(addDays(start, -1), 23),
     };
@@ -454,6 +492,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       targetPeriod: "daily",
       unit: "分鐘",
       countsTowardRoom: false,
+      ownerId: null,
       createdBy: "u-zhe",
       createdAt: at(addDays(start, -1), 23),
     };
@@ -511,12 +550,15 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       name: "21 天運動同行",
       description: "下班後一起動起來，跑步、重訓、散步都算。",
       cover: "run",
+      coverPhoto: null,
       mission: "21 天三個人合計運動 2,200 分鐘。",
       motivation: "久坐太久，身體一直在提醒我們。想用三週把運動變成生活的一部分。",
       hopedChange: "不用靠意志力也會想出門動一動。",
       expectedOutcome: "每人至少運動 15 天\n留下每週的身體感受紀錄",
       startDate: start,
       endDate: end,
+      endsOnGoal: false,
+      goalMode: "total",
       goalType: "time",
       goalUnit: "分鐘",
       goalTarget: 2200,
@@ -538,6 +580,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       targetPeriod: "daily",
       unit: "分鐘",
       countsTowardRoom: true,
+      ownerId: null,
       createdBy: "u-mei",
       createdAt: at(addDays(start, -2), 21),
     };
@@ -572,6 +615,39 @@ export function createSeed(now: Date = new Date()): PrototypeState {
     );
   }
 
+  /* 聊天室（30 天讀經同行） */
+  const chat: [string, number, string][] = [
+    ["u-hua", 60 * 26, "明天開始讀第 20 章，有人要一起早上 6 點讀嗎？"],
+    ["u-ming", 60 * 25, "+1，我 6:30 開始"],
+    ["u-mei", 60 * 24, "我晚上讀，大家加油～"],
+    [ME, 60 * 3, "早安！剛讀了 8 分鐘，晚上再補"],
+    ["u-zhe", 60 * 2, "今天休息一天，明天補上 🙏"],
+    ["u-ming", 30, "我開始讀囉"],
+  ];
+  const messages = chat.map(([userId, minutesAgo, content]) => ({
+    id: id("msg"),
+    roomId: "room-bible",
+    userId,
+    content,
+    photo: null,
+    createdAt: new Date(now.getTime() - minutesAgo * 60_000).toISOString(),
+  }));
+  const notifications = [
+    { kind: "nudge" as const, sender: "u-hua", minutesAgo: 70, body: "敲敲～今天也一起加油！" },
+    { kind: "started" as const, sender: "u-ming", minutesAgo: 25, body: "小明 開始了「每日讀經」" },
+    { kind: "done" as const, sender: "u-hua", minutesAgo: 120, body: "小華 完成了今天的「每日讀經」" },
+    { kind: "chat" as const, sender: "u-ming", minutesAgo: 30, body: "小明：我開始讀囉" },
+  ].map((n) => ({
+    id: id("n"),
+    roomId: "room-bible",
+    senderId: n.sender,
+    targetUserId: ME,
+    kind: n.kind,
+    body: n.body,
+    createdAt: new Date(now.getTime() - n.minutesAgo * 60_000).toISOString(),
+    readAt: null,
+  }));
+
   return {
     version: SEED_VERSION,
     currentUserId: ME,
@@ -597,5 +673,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
     journalEntries,
     reactions,
     activities,
+    messages,
+    notifications,
   };
 }

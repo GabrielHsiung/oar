@@ -17,6 +17,15 @@ export interface Profile {
 
 export type AvatarTone = "sea" | "leaf" | "sun" | "coral" | "sand";
 
+/**
+ * 目標模式：
+ * - total：大家一起累積到共同總量
+ * - per_member：每人目標 × 人數（goalTarget 是「每人」的量，人數變動時總量跟著變）
+ * - individual：各自設定每天要做多少，船＝大家完成率的平均
+ * - none：沒有共同目標，只看個人進度（不顯示船）
+ */
+export type GoalMode = "total" | "per_member" | "individual" | "none";
+
 /** 共同進度的主要計量方式（PRD §5.1 D） */
 export type GoalType = "time" | "count" | "quantity" | "pages" | "distance" | "checklist";
 
@@ -31,6 +40,8 @@ export interface Room {
   name: string;
   description: string;
   cover: CoverKey;
+  /** 使用者上傳的封面照片（照片參照，見 lib/photos.ts）；null 用插畫 */
+  coverPhoto: string | null;
   /** 我們想一起完成什麼？ */
   mission: string;
   /** 為什麼我們想做這件事？（出發初衷） */
@@ -40,7 +51,11 @@ export interface Room {
   /** 最後留下什麼成果？（一行一項） */
   expectedOutcome: string;
   startDate: DateKey;
-  endDate: DateKey;
+  /** null = 不設期限 */
+  endDate: DateKey | null;
+  /** 達成共同目標時自動結束旅程 */
+  endsOnGoal: boolean;
+  goalMode: GoalMode;
   goalType: GoalType;
   /** 顯示用單位，例如「分鐘」「章」「公里」 */
   goalUnit: string;
@@ -77,6 +92,17 @@ export interface RoomMember {
   joinedAt: ISOTime;
   /** 設定為休息日的日期 */
   restDates: DateKey[];
+  /** 通知設定 */
+  notifyPrefs: NotifyPrefs;
+}
+
+export interface NotifyPrefs {
+  /** 夥伴開始任務 */
+  started: boolean;
+  /** 夥伴完成今天的目標 */
+  done: boolean;
+  /** 聊天室新訊息 */
+  chat: boolean;
 }
 
 /** 任務四種紀錄模式（PRD §6） */
@@ -96,6 +122,8 @@ export interface Task {
   unit: string;
   /** 是否計入房間的共同船隻進度（單位必須與房間 goalUnit 相同） */
   countsTowardRoom: boolean;
+  /** null = 房間共同任務；有值 = 只屬於那個成員的個人任務 */
+  ownerId: ID | null;
   createdBy: ID;
   createdAt: ISOTime;
 }
@@ -139,6 +167,8 @@ export interface TaskRecord {
   value: number;
   recordDate: DateKey;
   note: string;
+  /** 照片參照（見 lib/photos.ts）；null = 沒有照片 */
+  photo: string | null;
   recordSource: RecordSource;
   createdAt: ISOTime;
 }
@@ -189,6 +219,7 @@ export type ActivityType =
   | "milestone"
   | "mission_updated"
   | "rest_day"
+  | "daily_done"
   | "journey_ended";
 
 export interface ActivityLog {
@@ -199,6 +230,30 @@ export interface ActivityLog {
   /** 例：{ taskTitle, value, unit, percent } */
   metadata: Record<string, string | number>;
   createdAt: ISOTime;
+}
+
+/** 聊天室訊息 */
+export interface ChatMessage {
+  id: ID;
+  roomId: ID;
+  userId: ID;
+  content: string;
+  photo: string | null;
+  createdAt: ISOTime;
+}
+
+export type NotificationKind = "nudge" | "started" | "done" | "chat";
+
+/** 通知：敲提醒、夥伴開始／達標、聊天 */
+export interface AppNotification {
+  id: ID;
+  roomId: ID;
+  senderId: ID | null;
+  targetUserId: ID;
+  kind: NotificationKind;
+  body: string;
+  createdAt: ISOTime;
+  readAt: ISOTime | null;
 }
 
 /** 成員今日狀態（PRD §9.1） */
@@ -220,4 +275,6 @@ export interface PrototypeState {
   journalEntries: JournalEntry[];
   reactions: Reaction[];
   activities: ActivityLog[];
+  messages: ChatMessage[];
+  notifications: AppNotification[];
 }

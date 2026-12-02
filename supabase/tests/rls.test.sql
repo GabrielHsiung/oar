@@ -166,7 +166,7 @@ begin
   delete from public.task_records where user_id <> auth.uid();
   get diagnostics n = row_count;
   assert n = 0, 'B 不能刪除 A 的紀錄';
-  assert (select completed from public.room_progress) between 99.9 and 100.2, format('共同進度應約 100 分鐘，實際 %s', (select completed from public.room_progress));
+  assert (select completed from public.room_progress_all) between 99.9 and 100.2, format('共同進度應約 100 分鐘，實際 %s', (select completed from public.room_progress_all));
   assert (select count(*) from public.journal_entries) = 1, 'B 只看得到 A 的共享心得';
   assert (select content from public.journal_entries) = 'A 的共享心得', '私人心得不會被其他成員看見';
   assert (select count(*) from public.mission_revisions) = 1, '成員看得到使命修改紀錄';
@@ -194,7 +194,7 @@ do $$ begin
   assert (select count(*) from public.journal_entries) = 0, 'C 看不到日誌';
   assert (select count(*) from public.activity_logs) = 0, 'C 看不到動態';
   assert (select count(*) from public.task_sessions) = 0, 'C 看不到計時狀態';
-  assert (select count(*) from public.room_progress) = 0, 'C 看不到進度';
+  assert (select count(*) from public.room_progress_all) = 0, 'C 看不到進度';
   assert (select count(*) from public.profiles) = 1, 'C 只看得到自己';
 end $$;
 select pg_temp.expect_error($$insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
@@ -254,4 +254,94 @@ begin
 end $$;
 -- 管理員也不能直接改狀態（要走 end_journey）
 select pg_temp.expect_error($$update public.rooms set status = 'ended' where name = '里程碑房'$$, '管理員直接改狀態');
+reset role;
+
+-- ── 12. v3：個人任務、聊天、敲提醒、通知、目標模式、達標結束
+select pg_temp.login(:A);
+set role authenticated;
+insert into pg_temp.ctx values ('room2', public.create_room(jsonb_build_object(
+  'name', '每人目標房', 'mission', '每人 100 分', 'motivation', 'x', 'goalMode', 'per_member',
+  'startDate', current_date, 'endDate', null, 'endsOnGoal', true,
+  'goalType', 'time', 'goalUnit', '分鐘', 'goalTarget', 50,
+  'tasks', jsonb_build_array(jsonb_build_object('title', '讀書', 'trackingType', 'time', 'targetValue', 30, 'countsTowardRoom', true)))
+)::text);
+insert into pg_temp.ctx select 'code2', invite_code from public.rooms where name = '每人目標房';
+insert into pg_temp.ctx select 'task2', id::text from public.tasks where title = '讀書';
+do $$ begin
+  assert (select end_date is null from public.rooms where name = '每人目標房'), '不設期限';
+  assert (select target from public.room_progress_all where room_id = (select v::uuid from pg_temp.ctx where k = 'room2')) = 50, '每人 50 × 1 人';
+end $$;
+reset role;
+select pg_temp.login(:B);
+set role authenticated;
+select public.join_room((select v from pg_temp.ctx where k = 'code2'));
+do $$ begin
+  assert (select target from public.room_progress_all where room_id = (select v::uuid from pg_temp.ctx where k = 'room2')) = 100, '每人 50 × 2 人';
+end $$;
+-- 成員可以加自己的個人任務，不能加共同任務、不能改共同任務
+insert into public.tasks (room_id, title, tracking_type, target_value, unit, created_by, owner_id)
+  values ((select v::uuid from pg_temp.ctx where k = 'room2'), '我的單字', 'quantity', 20, '個', auth.uid(), auth.uid());
+select pg_temp.expect_error($$insert into public.tasks (room_id, title, tracking_type, created_by) values ((select v::uuid from pg_temp.ctx where k = 'room2'), '偷加共同', 'free', auth.uid())$$, '成員加共同任務');
+select pg_temp.expect_error($$insert into public.tasks (room_id, title, tracking_type, created_by, owner_id, counts_toward_room) values ((select v::uuid from pg_temp.ctx where k = 'room2'), '個人推船', 'time', auth.uid(), auth.uid(), true)$$, '個人任務推動共同進度');
+do $$
+declare n int;
+begin
+  update public.tasks set title = '改名' where title = '讀書';
+  get diagnostics n = row_count;
+  assert n = 0, '成員不能改共同任務';
+  update public.tasks set target_value = 30 where title = '我的單字';
+  get diagnostics n = row_count;
+  assert n = 1, '成員可以改自己的個人任務';
+end $$;
+-- 聊天
+insert into public.messages (room_id, user_id, content) values ((select v::uuid from pg_temp.ctx where k = 'room2'), auth.uid(), '大家加油');
+select pg_temp.expect_error($$insert into public.messages (room_id, user_id, content) values ((select v::uuid from pg_temp.ctx where k = 'room2'), 'aaaaaaaa-0000-0000-0000-000000000001', '冒名')$$, '冒名聊天');
+-- 敲提醒
+insert into public.notifications (room_id, sender_id, target_user_id, kind, body)
+  values ((select v::uuid from pg_temp.ctx where k = 'room2'), auth.uid(), 'aaaaaaaa-0000-0000-0000-000000000001', 'nudge', '該讀書囉');
+select pg_temp.expect_error($$insert into public.notifications (room_id, sender_id, target_user_id, kind, body) values ((select v::uuid from pg_temp.ctx where k = 'room2'), auth.uid(), 'aaaaaaaa-0000-0000-0000-000000000001', 'nudge', '再敲')$$, '10 分鐘內重複敲');
+select pg_temp.expect_error($$insert into public.notifications (room_id, sender_id, target_user_id, kind, body) values ((select v::uuid from pg_temp.ctx where k = 'room2'), auth.uid(), 'aaaaaaaa-0000-0000-0000-000000000001', 'chat', '偽造')$$, '偽造系統通知');
+-- B 開始計時 → A 收到「開始」通知
+select public.start_timer((select v::uuid from pg_temp.ctx where k = 'task2'));
+select public.cancel_timer();
+reset role;
+select pg_temp.login(:A);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.notifications where target_user_id = auth.uid() and kind = 'nudge') = 1, 'A 收到敲提醒';
+  assert (select count(*) from public.notifications where target_user_id = auth.uid() and kind = 'chat') = 1, 'A 收到聊天通知';
+  assert (select count(*) from public.notifications where target_user_id = auth.uid() and kind = 'started') = 1, 'A 收到開始通知';
+  assert (select count(*) from public.messages) = 1, 'A 看得到聊天';
+end $$;
+-- A 關掉聊天通知
+update public.room_members set notify_prefs = '{"started": true, "done": true, "chat": false}' where user_id = auth.uid() and room_id = (select v::uuid from pg_temp.ctx where k = 'room2');
+update public.notifications set read_at = now() where target_user_id = auth.uid();
+-- 達標自動結束：兩人合計 100 分鐘
+insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
+  values ((select v::uuid from pg_temp.ctx where k = 'room2'), (select v::uuid from pg_temp.ctx where k = 'task2'), auth.uid(), 60, current_date, 'manual');
+reset role;
+select pg_temp.login(:B);
+set role authenticated;
+insert into public.messages (room_id, user_id, content) values ((select v::uuid from pg_temp.ctx where k = 'room2'), auth.uid(), '第二則');
+insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
+  values ((select v::uuid from pg_temp.ctx where k = 'room2'), (select v::uuid from pg_temp.ctx where k = 'task2'), auth.uid(), 40, current_date, 'manual');
+do $$ begin
+  assert (select status from public.rooms where name = '每人目標房') = 'ended', '達標自動結束';
+  assert (select count(*) from public.notifications where kind = 'nudge' and sender_id = auth.uid()) = 1, '寄件人看得到自己敲的';
+end $$;
+reset role;
+select pg_temp.login(:A);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.notifications where target_user_id = auth.uid() and kind = 'chat') = 1, '關掉聊天通知後不再收到';
+  assert (select count(*) from public.notifications where target_user_id = auth.uid() and read_at is null) = 0, '已讀';
+end $$;
+reset role;
+-- 外人看不到聊天與通知
+select pg_temp.login(:C);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.messages) = 0, 'C 看不到聊天';
+  assert (select count(*) from public.notifications) = 0, 'C 看不到通知';
+end $$;
 reset role;

@@ -30,15 +30,27 @@ export function diffDays(a: DateKey, b: DateKey): number {
   return Math.round(ms / 86_400_000);
 }
 
-/** 旅程總天數（含首尾） */
-export function journeyLength(start: DateKey, end: DateKey): number {
+/** 旅程總天數（含首尾）。不設期限（end = null）時＝到今天為止的天數 */
+export function journeyLength(start: DateKey, end: DateKey | null, today: DateKey = todayKey()): number {
+  if (end === null) return Math.max(1, diffDays(start, today) + 1);
   return diffDays(start, end) + 1;
 }
 
-/** 今天是旅程第幾天（1 起算，夾在 1..總天數） */
-export function journeyDay(start: DateKey, end: DateKey, today: DateKey = todayKey()): number {
-  const n = diffDays(start, today) + 1;
-  return Math.min(Math.max(n, 1), journeyLength(start, end));
+/** 今天是旅程第幾天（1 起算；有期限時夾在 1..總天數） */
+export function journeyDay(start: DateKey, end: DateKey | null, today: DateKey = todayKey()): number {
+  const n = Math.max(diffDays(start, today) + 1, 1);
+  return end === null ? n : Math.min(n, journeyLength(start, end));
+}
+
+/** 倒數：距離結束日還有幾天（含今天）；不設期限回傳 null；已過期回傳 0 */
+export function daysLeft(end: DateKey | null, today: DateKey = todayKey()): number | null {
+  if (end === null) return null;
+  return Math.max(0, diffDays(today, end) + 1);
+}
+
+/** 還沒開始的旅程：距離開始還有幾天；已開始回傳 0 */
+export function daysUntilStart(start: DateKey, today: DateKey = todayKey()): number {
+  return Math.max(0, diffDays(today, start));
 }
 
 /** 從 start 到 end（含）的每一天 */
