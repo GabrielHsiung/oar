@@ -345,3 +345,32 @@ do $$ begin
   assert (select count(*) from public.notifications) = 0, 'C 看不到通知';
 end $$;
 reset role;
+
+-- ── 13. v4：@提及、個人資料
+select pg_temp.login(:A);
+set role authenticated;
+update public.profiles set bio = '一起加油', avatar_tone = 'leaf' where id = auth.uid();
+do $$
+declare n int;
+begin
+  update public.profiles set display_name = '駭客' where id <> auth.uid();
+  get diagnostics n = row_count;
+  assert n = 0, '不能改別人的個人資料';
+end $$;
+reset role;
+-- A 已關掉聊天通知（第 12 節）；B 在房間 room2 @小明（A 的名字）
+select pg_temp.login(:B);
+set role authenticated;
+do $$
+declare before int;
+begin
+  -- 房間已結束，但聊天仍可發
+  insert into public.messages (room_id, user_id, content) values ((select v::uuid from pg_temp.ctx where k = 'room2'), auth.uid(), '@小明 明天一起讀');
+end $$;
+reset role;
+select pg_temp.login(:A);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.notifications where target_user_id = auth.uid() and kind = 'chat' and body like '%提到你%') = 1, '被 @ 一定收到通知';
+end $$;
+reset role;

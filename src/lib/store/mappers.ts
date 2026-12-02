@@ -79,6 +79,16 @@ export const fromProfile = (r: Row): Profile => ({
   id: str(r.id),
   displayName: str(r.display_name),
   avatarTone: (str(r.avatar_tone) || "sea") as Profile["avatarTone"],
+  avatarPhoto: strOrNull(r.avatar_photo),
+  bio: str(r.bio),
+});
+
+export const toProfile = (x: Profile): Row => ({
+  id: x.id,
+  display_name: x.displayName,
+  avatar_tone: x.avatarTone,
+  avatar_photo: x.avatarPhoto,
+  bio: x.bio,
 });
 
 export const fromRoom = (r: Row): Room => ({
@@ -137,6 +147,7 @@ export const fromTask = (r: Row): Task => ({
   unit: str(r.unit),
   countsTowardRoom: bool(r.counts_toward_room),
   ownerId: strOrNull(r.owner_id),
+  inputMode: (str(r.input_mode) || "amount") as Task["inputMode"],
   createdBy: str(r.created_by),
   createdAt: iso(r.created_at),
 });
@@ -290,6 +301,7 @@ export const toTask = (x: Task): Row => ({
   unit: x.unit,
   counts_toward_room: x.countsTowardRoom,
   owner_id: x.ownerId,
+  input_mode: x.inputMode,
   created_by: x.createdBy,
   created_at: x.createdAt,
 });

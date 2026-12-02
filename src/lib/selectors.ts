@@ -309,6 +309,18 @@ export function roomActivities(s: PrototypeState, roomId: ID, limit = 20): Activ
     .slice(0, limit);
 }
 
+/* ───────── 累計型輸入（讀到第幾頁） ───────── */
+
+/** 到某天（含）為止的累計量＝目前「做到第幾」 */
+export function cumulativeUpTo(s: PrototypeState, taskId: ID, userId: ID, date: DateKey): number {
+  return sum(s.records.filter((r) => r.taskId === taskId && r.userId === userId && r.recordDate <= date));
+}
+
+/** 輸入「做到第 position」→ 這次的量（可能 ≤ 0，表示比之前還少，呼叫端要擋） */
+export function cumulativeDelta(s: PrototypeState, taskId: ID, userId: ID, date: DateKey, position: number): number {
+  return position - cumulativeUpTo(s, taskId, userId, date);
+}
+
 /* ───────── 聊天與通知 ───────── */
 
 export function roomMessages(s: PrototypeState, roomId: ID) {

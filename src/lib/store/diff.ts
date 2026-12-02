@@ -14,6 +14,7 @@ import {
   toMember,
   toMessage,
   toNotification,
+  toProfile,
   toPersonalGoal,
   toReaction,
   toRecord,
@@ -33,7 +34,8 @@ export type SyncedKey =
   | "activities"
   | "reactions"
   | "messages"
-  | "notifications";
+  | "notifications"
+  | "profiles";
 
 export type TableName =
   | "rooms"
@@ -46,7 +48,8 @@ export type TableName =
   | "activity_logs"
   | "reactions"
   | "messages"
-  | "notifications";
+  | "notifications"
+  | "profiles";
 
 export type SyncOp =
   | { kind: "insert"; table: TableName; rows: Row[] }
@@ -62,6 +65,8 @@ interface TableSpec {
   updatable: string[];
   /** RLS 有 delete policy 才送 */
   canDelete: boolean;
+  /** 不送 insert（例如 profiles 由 trigger 建立） */
+  noInsert?: boolean;
 }
 
 const checklistRoomId = (item: ChecklistItem, prev: PrototypeState, next: PrototypeState): ID | null =>
@@ -69,6 +74,15 @@ const checklistRoomId = (item: ChecklistItem, prev: PrototypeState, next: Protot
 
 /** parents → children（外鍵順序） */
 export const TABLE_SPECS: TableSpec[] = [
+  {
+    // profiles 由註冊 trigger 建立；前端只會更新自己的（RLS：只能改自己）
+    key: "profiles",
+    table: "profiles",
+    toRow: (x) => toProfile(x as PrototypeState["profiles"][number]),
+    updatable: ["display_name", "avatar_tone", "avatar_photo", "bio"],
+    canDelete: false,
+    noInsert: true,
+  },
   {
     key: "rooms",
     table: "rooms",
@@ -105,7 +119,7 @@ export const TABLE_SPECS: TableSpec[] = [
     key: "tasks",
     table: "tasks",
     toRow: (x) => toTask(x as PrototypeState["tasks"][number]),
-    updatable: ["title", "description", "target_value", "target_period", "unit", "counts_toward_room"],
+    updatable: ["title", "description", "target_value", "target_period", "unit", "counts_toward_room", "input_mode"],
     canDelete: true,
   },
   {
@@ -194,6 +208,7 @@ export function diffStates(prev: PrototypeState, next: PrototypeState): SyncOp[]
     for (const item of after) {
       const old = beforeById.get(item.id);
       if (!old) {
+        if (spec.noInsert) continue;
         const row = spec.toRow(item, ctx);
         if (row) inserted.push(row);
         continue;

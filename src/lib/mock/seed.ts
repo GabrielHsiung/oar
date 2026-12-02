@@ -19,7 +19,7 @@ import type {
   TaskSession,
 } from "../types";
 
-export const SEED_VERSION = 4;
+export const SEED_VERSION = 5;
 
 /** 可重現的亂數，讓每次產生的假資料一樣 */
 function rng(seed: number) {
@@ -44,11 +44,11 @@ export function createSeed(now: Date = new Date()): PrototypeState {
 
   const ME = "u-me";
   const profiles: Profile[] = [
-    { id: ME, displayName: "以約", avatarTone: "sea" },
-    { id: "u-ming", displayName: "小明", avatarTone: "leaf" },
-    { id: "u-hua", displayName: "小華", avatarTone: "sun" },
-    { id: "u-mei", displayName: "小美", avatarTone: "coral" },
-    { id: "u-zhe", displayName: "阿哲", avatarTone: "sand" },
+    { id: ME, displayName: "以約", avatarTone: "sea", avatarPhoto: null, bio: "一步一步，一起往前。" },
+    { id: "u-ming", displayName: "小明", avatarTone: "leaf", avatarPhoto: null, bio: "" },
+    { id: "u-hua", displayName: "小華", avatarTone: "sun", avatarPhoto: null, bio: "" },
+    { id: "u-mei", displayName: "小美", avatarTone: "coral", avatarPhoto: null, bio: "" },
+    { id: "u-zhe", displayName: "阿哲", avatarTone: "sand", avatarPhoto: null, bio: "" },
   ];
 
   const rooms: Room[] = [];
@@ -165,6 +165,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       unit: "分鐘",
       countsTowardRoom: true,
       ownerId: null,
+      inputMode: "amount",
       createdBy: ME,
       createdAt: at(addDays(start, -3), 21),
     };
@@ -179,6 +180,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       unit: "章",
       countsTowardRoom: false,
       ownerId: null,
+      inputMode: "amount",
       createdBy: ME,
       createdAt: at(addDays(start, -3), 21),
     };
@@ -193,6 +195,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       unit: "",
       countsTowardRoom: false,
       ownerId: null,
+      inputMode: "amount",
       createdBy: ME,
       createdAt: at(addDays(start, -3), 21),
     };
@@ -209,6 +212,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       unit: "節",
       countsTowardRoom: false,
       ownerId: ME,
+      inputMode: "amount",
       createdBy: ME,
       createdAt: at(addDays(start, 2), 21),
     });
@@ -356,6 +360,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       unit: "分鐘",
       countsTowardRoom: true,
       ownerId: null,
+      inputMode: "amount",
       createdBy: "u-hua",
       createdAt: at(addDays(start, -2), 22),
     };
@@ -370,10 +375,32 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       unit: "題",
       countsTowardRoom: false,
       ownerId: null,
+      inputMode: "amount",
       createdBy: "u-hua",
       createdAt: at(addDays(start, -2), 22),
     };
     tasks.push(tStudy, tQuiz);
+    // 累計型：輸入「讀到第幾頁」
+    tasks.push({
+      id: "task-exam-book",
+      roomId,
+      title: "原文書",
+      description: "記錄讀到第幾頁。",
+      trackingType: "quantity",
+      targetValue: 15,
+      targetPeriod: "daily",
+      unit: "頁",
+      countsTowardRoom: false,
+      ownerId: ME,
+      inputMode: "cumulative",
+      createdBy: ME,
+      createdAt: at(addDays(start, 1), 21),
+    });
+    for (let d = 1; d < 40; d++) {
+      if (rand() > 0.75) continue;
+      const day = addDays(start, d);
+      records.push({ id: id("r"), roomId, taskId: "task-exam-book", userId: ME, value: 10 + Math.floor(rand() * 10), recordDate: day, note: "", photo: null, recordSource: "input", createdAt: at(day, 22) });
+    }
     personalGoals.push(
       { id: id("pg"), roomId, taskId: tStudy.id, userId: ME, targetValue: 180, active: true },
       { id: id("pg"), roomId, taskId: tStudy.id, userId: "u-hua", targetValue: 240, active: true },
@@ -465,6 +492,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       unit: "項",
       countsTowardRoom: true,
       ownerId: null,
+      inputMode: "amount",
       createdBy: "u-zhe",
       createdAt: at(addDays(start, -1), 23),
     };
@@ -479,6 +507,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       unit: "項",
       countsTowardRoom: false,
       ownerId: null,
+      inputMode: "amount",
       createdBy: "u-zhe",
       createdAt: at(addDays(start, -1), 23),
     };
@@ -493,6 +522,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       unit: "分鐘",
       countsTowardRoom: false,
       ownerId: null,
+      inputMode: "amount",
       createdBy: "u-zhe",
       createdAt: at(addDays(start, -1), 23),
     };
@@ -581,6 +611,7 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       unit: "分鐘",
       countsTowardRoom: true,
       ownerId: null,
+      inputMode: "amount",
       createdBy: "u-mei",
       createdAt: at(addDays(start, -2), 21),
     };

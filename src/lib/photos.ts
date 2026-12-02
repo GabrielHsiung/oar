@@ -81,6 +81,19 @@ export async function uploadPhoto(file: File, roomId: string, userId: string): P
   return `sb:${path}`;
 }
 
+/** 上傳頭像（正方形裁切、512px）。正式模式存在 photos bucket 的 avatars/{user_id}/ */
+export async function uploadAvatar(file: File, userId: string): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("請選擇圖片檔");
+  if (!isSupabaseConfigured) return blobToDataUrl(await compress(file, 256, 0.75));
+  const client = getSupabaseBrowserClient();
+  if (!client) throw new Error("尚未連線");
+  const blob = await compress(file, 512, 0.85);
+  const path = `avatars/${userId}/${crypto.randomUUID()}.jpg`;
+  const { error } = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  if (error) throw new Error("頭像上傳失敗，請再試一次");
+  return `sb:${path}`;
+}
+
 /* ───────── 顯示 ───────── */
 
 const cache = new Map<string, { url: string; expires: number }>();

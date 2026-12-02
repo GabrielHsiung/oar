@@ -13,6 +13,10 @@ export interface Profile {
   displayName: string;
   /** 頭像底色（token 名稱：sea / leaf / sun / coral / sand） */
   avatarTone: AvatarTone;
+  /** 頭像照片（照片參照，見 lib/photos.ts uploadAvatar）；null 用名字首字 */
+  avatarPhoto: string | null;
+  /** 一句話自我介紹 */
+  bio: string;
 }
 
 export type AvatarTone = "sea" | "leaf" | "sun" | "coral" | "sand";
@@ -107,6 +111,7 @@ export interface NotifyPrefs {
 
 /** 任務四種紀錄模式（PRD §6） */
 export type TrackingType = "time" | "quantity" | "checklist" | "free";
+export type InputMode = "amount" | "cumulative";
 export type TargetPeriod = "daily" | "weekly" | "total";
 
 export interface Task {
@@ -124,6 +129,12 @@ export interface Task {
   countsTowardRoom: boolean;
   /** null = 房間共同任務；有值 = 只屬於那個成員的個人任務 */
   ownerId: ID | null;
+  /**
+   * 數量型的輸入方式：
+   * - amount：輸入這次做了多少（預設）
+   * - cumulative：輸入「做到第幾」（例如讀到第 56 頁），系統用 cumulativeDelta() 算出這次的量再存成紀錄
+   */
+  inputMode: InputMode;
   createdBy: ID;
   createdAt: ISOTime;
 }

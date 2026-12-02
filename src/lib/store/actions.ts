@@ -15,11 +15,13 @@ import type {
   DateKey,
   GoalMode,
   GoalType,
+  InputMode,
   ID,
   JournalEntry,
   JournalVisibility,
   MissionField,
   NotifyPrefs,
+  Profile,
   PrototypeState,
   ReactionType,
   Room,
@@ -49,6 +51,8 @@ export interface NewTaskInput {
   countsTowardRoom: boolean;
   /** checklist 型的初始項目 */
   checklist?: string[];
+  /** 數量型：amount（這次做了多少）或 cumulative（做到第幾） */
+  inputMode?: InputMode;
 }
 
 /** 房主可修改的房間設定 */
@@ -73,6 +77,7 @@ export interface TaskPatch {
   targetPeriod?: TargetPeriod;
   unit?: string;
   countsTowardRoom?: boolean;
+  inputMode?: InputMode;
 }
 
 export interface CreateRoomInput {
@@ -108,6 +113,19 @@ export interface PrototypeActions {
   /* 紀錄 */
   /** photo：照片參照（先用 lib/photos.ts 的 uploadPhoto 上傳取得） */
   addRecord(input: { roomId: ID; taskId: ID; value: number; date?: DateKey; note?: string; photo?: string | null; source: TaskRecord["recordSource"] }): Result;
+  /**
+   * 一次補登多天。cumulative = true 時 value 是「做到第幾」（例如讀到第 56 頁），
+   * 依日期排序後逐筆換算成當天的量；換算後 ≤ 0 的那筆會被略過並回報。
+   */
+  addRecords(input: {
+    roomId: ID;
+    taskId: ID;
+    entries: { date: DateKey; value: number; note?: string }[];
+    cumulative?: boolean;
+    source?: TaskRecord["recordSource"];
+  }): Result & { added?: number; skipped?: DateKey[] };
+  /** 修改自己的個人資料 */
+  updateProfile(patch: { displayName?: string; avatarTone?: Profile["avatarTone"]; avatarPhoto?: string | null; bio?: string }): Result;
   updateRecord(recordId: ID, patch: { value?: number; note?: string; photo?: string | null }): Result;
   deleteRecord(recordId: ID): Result;
   /* Checklist（PRD §6.3） */
@@ -484,6 +502,7 @@ export function buildBaseActions(
           unit: t.trackingType === "time" ? "分鐘" : t.unit,
           countsTowardRoom: t.countsTowardRoom,
           ownerId: null,
+          inputMode: t.inputMode ?? "amount",
           createdBy: me(),
           createdAt: time,
         });
@@ -592,6 +611,7 @@ export function buildBaseActions(
             unit: input.trackingType === "time" ? "分鐘" : input.unit,
             countsTowardRoom: personal ? false : input.countsTowardRoom,
             ownerId: personal ? me() : null,
+            inputMode: input.inputMode ?? "amount",
             createdBy: me(),
             createdAt: time,
           },
@@ -744,6 +764,66 @@ export function buildBaseActions(
         ...s,
         members: s.members.map((m) => (m.roomId === roomId && m.userId === me() ? { ...m, notifyPrefs: { ...m.notifyPrefs, ...prefs } } : m)),
       });
+      return ok;
+    },
+
+    addRecords({ roomId, taskId, entries, cumulative = false, source = "manual" }) {
+      const s = get();
+      const t = taskOf(s, taskId);
+      if (!t) return fail("找不到任務。");
+      if (getRoom(s, roomId)?.status === "ended") return fail("這段旅程已經結束了。");
+      if (t.trackingType === "checklist") return fail("清單型任務不能用補登。");
+      const sorted = [...entries].filter((e) => Number.isFinite(e.value)).sort((a, b) => a.date.localeCompare(b.date));
+      if (!sorted.length) return fail("沒有可以補登的資料。");
+      const today = todayKey();
+      if (sorted.some((e) => e.date > today)) return fail("不能補登未來的日期。");
+      let next: PrototypeState = s;
+      const skipped: DateKey[] = [];
+      let added = 0;
+      for (const e of sorted) {
+        let value = e.value;
+        if (cumulative) {
+          const upTo = next.records.filter((r) => r.taskId === taskId && r.userId === me() && r.recordDate <= e.date).reduce((a, r) => a + r.value, 0);
+          value = e.value - upTo;
+        }
+        if (!(value > 0) || (t.trackingType === "time" && value > 24 * 60)) {
+          skipped.push(e.date);
+          continue;
+        }
+        const record: TaskRecord = {
+          id: uid("r"),
+          roomId,
+          taskId,
+          userId: me(),
+          value: Math.round(value * 10) / 10,
+          recordDate: e.date,
+          note: (e.note ?? "").trim(),
+          photo: null,
+          recordSource: source,
+          createdAt: nowIso(),
+        };
+        const before = next;
+        next = { ...next, records: [...next.records, record] };
+        next = withDailyDone(before, next, taskId, me(), e.date);
+        added++;
+      }
+      if (!added) return { ok: false, error: cumulative ? "每一筆都沒有比之前多，請確認數字。" : "請輸入大於 0 的數字。", skipped };
+      next = {
+        ...next,
+        activities: [...next.activities, activity(roomId, me(), "record_added", { taskTitle: t.title, value: added, unit: "天補登" })],
+      };
+      commit(withMilestone(s, next, roomId, me()));
+      return { ok: true, added, skipped };
+    },
+    updateProfile(patch) {
+      const s = get();
+      const p = s.profiles.find((x) => x.id === me());
+      if (!p) return fail("找不到個人資料。");
+      const name = patch.displayName?.trim();
+      if (patch.displayName !== undefined && (!name || name.length > 30)) return fail("名字要 1–30 個字。");
+      if (patch.bio !== undefined && patch.bio.length > 80) return fail("自我介紹最多 80 個字。");
+      const updated: Profile = { ...p, ...patch, displayName: name ?? p.displayName, bio: patch.bio?.trim() ?? p.bio };
+      commit({ ...s, profiles: s.profiles.map((x) => (x.id === me() ? updated : x)) });
       return ok;
     },
   };
