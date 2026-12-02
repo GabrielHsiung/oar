@@ -2,11 +2,13 @@
 
 import { MoreHorizontal, Plus, Sailboat, Ticket, Trophy } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Voyage } from "@/components/boat/Voyage";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { ResetDemoButton } from "@/components/entry/ResetDemoButton";
 import { RoomRow } from "@/components/entry/RoomRow";
+import { BestStreakCard } from "@/components/streak/BestStreakCard";
 import { ProfileAvatar } from "@/components/ui/Avatar";
 import { ActionTile, AppBar, Card, CircleButton, Pill, SectionTitle } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
@@ -23,6 +25,17 @@ export default function RoomsPage() {
   const active = rooms.filter((r) => r.status === "active");
   const ended = rooms.filter((r) => r.status === "ended");
   const me = getProfile(state, state.currentUserId);
+  const router = useRouter();
+
+  // 桌面捷徑：/rooms?quick=timer → 正在計時的房間（或第一個進行中房間）的任務頁；quick=chat → 聊天
+  const firstActive = active[0]?.id;
+  const runningRoom = state.sessions.find((x) => x.userId === state.currentUserId)?.roomId;
+  useEffect(() => {
+    const quick = new URLSearchParams(window.location.search).get("quick");
+    const target = runningRoom ?? firstActive;
+    if (!quick || !target) return;
+    router.replace(quick === "chat" ? `/r/${target}/chat` : `/r/${target}/tasks`);
+  }, [firstActive, runningRoom, router]);
 
   return (
     <Page className="pb-12">
@@ -69,6 +82,9 @@ export default function RoomsPage() {
         </>
       ) : (
         <>
+          <div className="mt-2">
+            <BestStreakCard />
+          </div>
           <SectionTitle action={<Pill tone="sea" className="tabular">{active.length}</Pill>}>進行中</SectionTitle>
           {active.length ? (
             <ul className="space-y-3">

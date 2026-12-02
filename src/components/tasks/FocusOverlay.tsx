@@ -1,47 +1,65 @@
 "use client";
 
-import { Minimize2, Pause, Play, Square } from "lucide-react";
+import { Coffee, Minimize2, NotebookPen, Pause, Play, SkipForward, Square } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ProgressRing } from "@/components/ui/App";
+import { TimerScene } from "@/components/timer/TimerScene";
+import { BREAK_PRESETS, WORK_PRESETS, formatCountdown, usePomodoro } from "@/components/timer/usePomodoro";
+import { cn } from "@/lib/cn";
 import { formatMinutes, formatStopwatch } from "@/lib/format";
+import { useNow } from "@/lib/hooks/useNow";
+import { sessionElapsedSeconds } from "@/lib/selectors";
+import type { CoverKey, TaskSession } from "@/lib/types";
 import { RoundButton } from "./TaskCard";
 
 /**
- * 專注模式：全螢幕深 sea 底、超大圓環計時器、底部暫停／結束。
- * 有目標時圓環是「今日累積 / 目標」，沒有目標時一圈代表一小時。
+ * 專注模式：全螢幕深 sea 底、依房間封面的計時動畫、大圓環、底部暫停／結束。
+ * - 自由計時：有目標時圓環是「今日累積 / 目標」，沒有目標時一圈代表一小時。
+ * - 番茄鐘：專注倒數（只算專注時間）→ 自動暫停休息 → 提示繼續下一輪。
  */
 export function FocusOverlay({
   title,
-  elapsed,
-  running,
+  cover,
+  session,
   recorded,
   target,
   onPauseResume,
   onFinish,
+  onNote,
   onClose,
 }: {
   title: string;
-  elapsed: number;
-  running: boolean;
+  cover: CoverKey;
+  session: TaskSession;
   recorded: number;
   target: number;
   onPauseResume: () => void;
   onFinish: () => void;
+  /** 暫停時「寫備註」 */
+  onNote: () => void;
   onClose: () => void;
 }) {
+  const now = useNow(1000);
+  const pomo = usePomodoro(session, now);
+  const elapsed = sessionElapsedSeconds(session, now);
+  const running = session.status === "running";
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
   });
   const withThis = recorded + elapsed / 60;
-  const ratio = target > 0 ? withThis / target : (elapsed % 3600) / 3600;
+  const isPomo = pomo.state.mode === "pomo";
+  const phase = pomo.state.phase;
+  const resting = isPomo && phase !== "work";
+  const ratio = isPomo ? pomo.ratio : target > 0 ? withThis / target : (elapsed % 3600) / 3600;
 
   useEffect(() => {
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCloseRef.current();
+      // 上面還開著「記一下這段」時，Esc 只關那個
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) onCloseRef.current();
     };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -52,12 +70,14 @@ export function FocusOverlay({
     };
   }, []);
 
+  const status = resting ? (phase === "break" ? "休息中" : "休息結束") : running ? (isPomo ? `第 ${pomo.state.round} 輪・專注中` : "前進中") : "暫停";
+
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={`專注模式：${title}`}
-      className="fixed inset-0 z-50 flex flex-col bg-sea-700 text-white"
+      className={cn("fixed inset-0 z-50 flex flex-col overflow-y-auto text-white transition-colors duration-500", resting ? "bg-leaf-600" : "bg-sea-700")}
     >
       <div className="mx-auto flex w-full max-w-lg items-center gap-3 px-5 pt-5">
         <button
@@ -70,36 +90,178 @@ export function FocusOverlay({
         >
           <Minimize2 size={20} />
         </button>
-        <p className="min-w-0 flex-1 truncate text-center text-[15px] font-semibold text-sea-100">{title}</p>
+        <p className="min-w-0 flex-1 truncate text-center text-[15px] font-semibold text-white/80">{title}</p>
         <span className="h-12 w-12 shrink-0" aria-hidden />
       </div>
 
-      <div className="flex flex-1 items-center justify-center px-5">
-        <ProgressRing ratio={ratio} size={280} stroke={12} tone="white" track="rgb(255 255 255 / 0.15)">
+      <div className="mx-auto mt-3 w-full max-w-lg px-5">
+        <DarkToggle
+          label="計時方式"
+          value={pomo.state.mode}
+          onChange={pomo.setMode}
+          options={[
+            { value: "free", label: "自由計時" },
+            { value: "pomo", label: "番茄鐘" },
+          ]}
+        />
+      </div>
+
+      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center gap-3 px-5 py-3">
+        <TimerScene cover={cover} running={running} height={128} />
+        <ProgressRing ratio={ratio} size={232} stroke={11} tone={resting ? "sun" : "white"} track="rgb(255 255 255 / 0.15)">
           <span className="flex flex-col items-center">
-            <span className="flex items-center gap-1.5 text-[13px] font-medium text-sea-100">
-              {running ? <span className="h-2 w-2 rounded-full bg-white" aria-hidden /> : <Pause size={13} aria-hidden />}
-              {running ? "前進中" : "暫停"}
+            <span className="flex items-center gap-1.5 text-[13px] font-medium text-white/80">
+              {resting ? <Coffee size={13} aria-hidden /> : running ? <span className="h-2 w-2 rounded-full bg-white" aria-hidden /> : <Pause size={13} aria-hidden />}
+              {status}
             </span>
-            <span className="tabular mt-2 text-[56px] leading-none font-bold tracking-tight" role="timer" aria-live="off">
-              {formatStopwatch(elapsed)}
+            <span className="tabular mt-2 text-[50px] leading-none font-bold tracking-tight" role="timer" aria-live="off">
+              {isPomo
+                ? phase === "work"
+                  ? formatCountdown(pomo.workLeft)
+                  : phase === "break"
+                    ? formatCountdown(pomo.breakLeft)
+                    : "00:00"
+                : formatStopwatch(elapsed)}
             </span>
-            <span className="tabular mt-3 rounded-full bg-white/15 px-3 py-1 text-[13px] text-sea-100">
-              {target > 0 ? `${formatMinutes(withThis)} / ${formatMinutes(target)}` : `今日 ${formatMinutes(withThis)}`}
+            <span className="tabular mt-3 rounded-full bg-white/15 px-3 py-1 text-[13px] text-white/85">
+              {isPomo
+                ? `專注 ${formatStopwatch(elapsed)}`
+                : target > 0
+                  ? `${formatMinutes(withThis)} / ${formatMinutes(target)}`
+                  : `今日 ${formatMinutes(withThis)}`}
             </span>
           </span>
         </ProgressRing>
+
+        {isPomo ? (
+          <div className="w-full space-y-2">
+            <PresetRow label="專注" unit="分" values={WORK_PRESETS} value={pomo.state.work} onChange={pomo.setWork} />
+            <PresetRow label="休息" unit="分" values={BREAK_PRESETS} value={pomo.state.brk} onChange={pomo.setBreak} />
+          </div>
+        ) : (
+          <p className="text-center text-[13px] text-white/70">一步一步，往目標前進</p>
+        )}
       </div>
-      <p className="px-5 text-center text-[13px] text-sea-200">一步一步，往目標前進</p>
 
       <div
-        className="mx-auto flex w-full max-w-lg items-center justify-center gap-8 px-5 pt-4"
-        style={{ paddingBottom: "max(2.5rem, env(safe-area-inset-bottom))" }}
+        className="mx-auto flex w-full max-w-lg flex-col items-center gap-3 px-5 pt-2"
+        style={{ paddingBottom: "max(2rem, env(safe-area-inset-bottom))" }}
       >
-        <RoundButton icon={running ? Pause : Play} label={running ? "暫停" : "繼續"} size={72} variant="glass" fillIcon onClick={onPauseResume} />
-        <RoundButton icon={Square} label="結束並記錄" size={72} variant="white" fillIcon iconSize={26} onClick={onFinish} />
+        {resting ? (
+          <>
+            <button
+              type="button"
+              onClick={pomo.nextRound}
+              className={cn(
+                "inline-flex h-16 w-full max-w-xs items-center justify-center gap-2 rounded-full text-[17px] font-semibold shadow-[var(--shadow-card)] transition-transform active:scale-95",
+                phase === "ready" ? "bg-white text-leaf-600" : "bg-white/15 text-white",
+              )}
+            >
+              {phase === "ready" ? <Play size={20} fill="currentColor" aria-hidden /> : <SkipForward size={20} aria-hidden />}
+              {phase === "ready" ? `繼續第 ${pomo.state.round + 1} 輪` : "跳過休息，繼續下一輪"}
+            </button>
+            <div className="flex gap-2">
+              <SmallAction icon={NotebookPen} label="寫備註" onClick={onNote} />
+              <SmallAction icon={Square} label="結束並記錄" onClick={onFinish} />
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center justify-center gap-8">
+              <RoundButton icon={running ? Pause : Play} label={running ? "暫停" : "繼續"} size={72} variant="glass" fillIcon onClick={onPauseResume} />
+              <RoundButton icon={Square} label="結束並記錄" size={72} variant="white" fillIcon iconSize={26} onClick={onFinish} />
+            </div>
+            <div className="h-10">{!running && <SmallAction icon={NotebookPen} label="寫備註" onClick={onNote} />}</div>
+          </>
+        )}
       </div>
     </div>,
     document.body,
+  );
+}
+
+function SmallAction({ icon: Icon, label, onClick }: { icon: typeof Play; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/15 px-4 text-[14px] font-medium text-white transition-transform active:scale-95"
+    >
+      <Icon size={16} aria-hidden />
+      {label}
+    </button>
+  );
+}
+
+function DarkToggle<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string }[];
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="mx-auto flex max-w-60 rounded-full bg-white/12 p-1">
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "h-9 flex-1 rounded-full text-[14px] font-medium transition-colors",
+              on ? "bg-white text-sea-700" : "text-white/75",
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function PresetRow({
+  label,
+  unit,
+  values,
+  value,
+  onChange,
+}: {
+  label: string;
+  unit: string;
+  values: readonly number[];
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={`${label}時間`} className="flex items-center justify-center gap-2">
+      <span className="w-9 text-[13px] text-white/70">{label}</span>
+      {values.map((v) => {
+        const on = v === value;
+        return (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(v)}
+            className={cn(
+              "tabular h-9 min-w-16 rounded-full px-3 text-[14px] font-medium transition-colors",
+              on ? "bg-white/90 text-sea-700" : "bg-white/10 text-white/80",
+            )}
+          >
+            {v} {unit}
+          </button>
+        );
+      })}
+    </div>
   );
 }

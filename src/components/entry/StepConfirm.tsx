@@ -2,6 +2,7 @@
 
 import {
   CalendarDays,
+  CircleCheck,
   Compass,
   Flag,
   Gift,
@@ -21,10 +22,13 @@ import { CoverArt } from "@/components/art";
 import { Card, CircleButton, IconTile, ListRow, Pill, SectionTitle, StatTile, type Tone } from "@/components/ui/App";
 import { formatDateLong } from "@/lib/dates";
 import { formatAmount } from "@/lib/format";
-import type { TrackingType } from "@/lib/types";
+import { DEFAULT_SCHEDULE, scheduleSummary } from "@/components/tasks/SchedulePicker";
 import {
-  EXTRA_TYPES,
   GOAL_MODES,
+  extraKind,
+  extraSummary,
+  mainIsCheck,
+  type ExtraKind,
   draftDays,
   draftEndDate,
   goalTargetValue,
@@ -35,7 +39,7 @@ import {
 } from "./room-draft";
 import { GOAL_MODE_ICONS } from "./goal-mode-icons";
 
-const EXTRA_ICONS: Record<TrackingType, LucideIcon> = { time: Timer, quantity: Hash, checklist: ListTodo, free: PenLine };
+const EXTRA_ICONS: Record<ExtraKind, LucideIcon> = { time: Timer, quantity: Hash, check: CircleCheck, checklist: ListTodo, free: PenLine };
 
 function EditButton({ label, onClick }: { label: string; onClick: () => void }) {
   return <CircleButton icon={Pencil} label={`修改${label}`} onClick={onClick} />;
@@ -155,22 +159,20 @@ export function StepConfirm({ draft, onEdit }: { draft: RoomDraft; onEdit: (step
           icon={Sailboat}
           tone="leaf"
           title={draft.mainTitle}
-          subtitle={checklist ? `${milestones.length} 個里程碑` : `每日 ${formatAmount(Number(draft.mainTarget), unit)}`}
+          subtitle={
+            checklist
+              ? `${milestones.length} 個里程碑`
+              : scheduleSummary(draft.mainSchedule ?? DEFAULT_SCHEDULE, mainIsCheck(draft) ? "做了就打勾" : `每次 ${formatAmount(Number(draft.mainTarget), unit)}`)
+          }
           trailing={draft.goalMode !== "none" ? <Pill tone="leaf">推船</Pill> : undefined}
         />
         {draft.extras.map((x) => (
           <ListRow
             key={x.key}
-            icon={EXTRA_ICONS[x.trackingType]}
+            icon={EXTRA_ICONS[extraKind(x)]}
             tone="sand"
             title={x.title}
-            subtitle={
-              x.trackingType === "time"
-                ? `每日 ${formatAmount(Number(x.target), "分鐘")}`
-                : x.trackingType === "quantity"
-                  ? `每日 ${formatAmount(Number(x.target), x.unit)}`
-                  : EXTRA_TYPES.find((t) => t.value === x.trackingType)?.label
-            }
+            subtitle={extraSummary(x)}
           />
         ))}
       </Card>

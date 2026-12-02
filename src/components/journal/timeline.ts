@@ -36,19 +36,23 @@ export function storyRecords(s: PrototypeState, roomId: ID): { record: TaskRecor
 export function timelineItems(s: PrototypeState, roomId: ID, view: JournalView): TimelineItem[] {
   const me = s.currentUserId;
   // visibleJournal 已排除別人的私人心得
-  const entries = visibleJournal(s, roomId).filter((j) => (view === "mine" ? j.userId === me : j.visibility === "room"));
+  const entries = visibleJournal(s, roomId).filter(
+    (j) => (view === "mine" ? j.userId === me : j.visibility === "room") && (view !== "photos" || !!j.photo),
+  );
   const records = storyRecords(s, roomId).filter(({ record }) =>
     view === "mine" ? record.userId === me : view === "photos" ? !!record.photo : true,
   );
 
   const items: TimelineItem[] = [
-    // 心得目前沒有照片欄位，照片牆只放行動紀錄
-    ...(view === "photos"
-      ? []
-      : entries.map((entry): TimelineItem => ({ kind: "journal", id: entry.id, date: entry.entryDate, at: entry.createdAt, userId: entry.userId, entry }))),
+    ...entries.map((entry): TimelineItem => ({ kind: "journal", id: entry.id, date: entry.entryDate, at: entry.createdAt, userId: entry.userId, entry })),
     ...records.map(({ record, task }): TimelineItem => ({ kind: "record", id: record.id, date: record.recordDate, at: record.createdAt, userId: record.userId, record, task })),
   ];
   return items.sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
+}
+
+/** 時間軸項目的照片（心得或行動紀錄） */
+export function itemPhoto(it: TimelineItem): string | null {
+  return it.kind === "journal" ? it.entry.photo : it.record.photo;
 }
 
 /** 依日期分組（新的日子在上） */

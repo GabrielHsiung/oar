@@ -1,24 +1,47 @@
 "use client";
 
-import { BookmarkCheck, Check, Plus, PlusCircle, Sailboat, Target, X } from "lucide-react";
+import { BookmarkCheck, CalendarCheck, Check, CircleCheck, Plus, PlusCircle, Sailboat, Target, X, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
+import { formatAmount, formatMinutes } from "@/lib/format";
+import { checklistFor, isDailyChecklist } from "@/lib/selectors";
 import { usePrototype, type NewTaskInput } from "@/lib/store/prototype-store";
 import type { InputMode, Room, Task, TrackingType } from "@/lib/types";
 import { TYPE_ICON } from "./meta";
+import {
+  DEFAULT_SCHEDULE,
+  SchedulePicker,
+  ScheduleSummaryLine,
+  SwitchRow,
+  scheduleFromTask,
+  scheduleSummary,
+  scheduleToInput,
+  scheduleValid,
+  type ScheduleValue,
+} from "./SchedulePicker";
 
-const TYPES: TrackingType[] = ["time", "quantity", "checklist", "free"];
+/** 表單上的類型：check＝打勾型（數量型、目標 1 次） */
+type FormKind = TrackingType | "check";
+const KINDS: FormKind[] = ["time", "quantity", "check", "checklist", "free"];
+const KIND_META: Record<FormKind, { icon: LucideIcon; label: string; hint: string }> = {
+  time: { icon: TYPE_ICON.time.icon, label: "時間", hint: "計時或補登分鐘數，例如讀書、練琴" },
+  quantity: { icon: TYPE_ICON.quantity.icon, label: "數量", hint: "記下做了多少，例如頁數、題數、公里" },
+  check: { icon: CircleCheck, label: "打勾", hint: "做了就打勾，不用算數量，例如運動、早睡" },
+  checklist: { icon: TYPE_ICON.checklist.icon, label: "清單", hint: "幾個小項目，可以設成每天重新打勾" },
+  free: { icon: TYPE_ICON.free.icon, label: "自由", hint: "不算量，寫下今天做了什麼" },
+};
 
 /** 這個類型能不能推動房間的船（單位要跟房間一致） */
-function canCount(room: Room, type: TrackingType): boolean {
+function canCount(room: Room, kind: FormKind, daily: boolean): boolean {
   if (room.goalMode === "none") return false;
-  if (room.goalType === "checklist") return type === "checklist";
-  if (room.goalType === "time") return type === "time";
-  return type === "quantity";
+  if (room.goalType === "checklist") return kind === "checklist" && !daily;
+  if (room.goalType === "time") return kind === "time";
+  if (kind === "check") return room.goalUnit === "次";
+  return kind === "quantity";
 }
 
 /**
@@ -48,29 +71,54 @@ export function TaskFormSheet({
 }
 
 function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; personal: boolean; onDone: () => void }) {
-  const { actions } = usePrototype();
+  const { state, actions } = usePrototype();
   const toast = useToast();
   const editing = Boolean(task);
-  const [type, setType] = useState<TrackingType>(task?.trackingType ?? "time");
+  const [kind, setKind] = useState<FormKind>(task ? (task.simpleCheck && task.trackingType === "quantity" ? "check" : task.trackingType) : "time");
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
   const [target, setTarget] = useState(task && task.targetValue > 0 ? String(task.targetValue) : "");
-  const [unit, setUnit] = useState(task?.trackingType === "quantity" ? task.unit : "");
+  const [unit, setUnit] = useState(task?.trackingType === "quantity" && !task.simpleCheck ? task.unit : "");
   const [counts, setCounts] = useState(task?.countsTowardRoom ?? false);
   const [inputMode, setInputMode] = useState<InputMode>(task?.inputMode ?? "amount");
+  const [schedule, setSchedule] = useState<ScheduleValue>(() => (task ? scheduleFromTask(task) : { ...DEFAULT_SCHEDULE }));
+  const wasDaily = task ? isDailyChecklist(state, task) : false;
+  const [daily, setDaily] = useState(task ? wasDaily : personal);
   const [items, setItems] = useState<string[]>([]);
   const [itemDraft, setItemDraft] = useState("");
 
-  const hasTarget = type === "time" || type === "quantity";
-  const countable = !personal && canCount(room, type);
+  const type: TrackingType = kind === "check" ? "quantity" : kind;
+  const simple = kind === "check";
+  const hasTarget = (type === "time" || type === "quantity") && !simple;
+  const isDaily = type === "checklist" && daily;
+  /** 一般清單（里程碑）不分天，不用排程 */
+  const showSchedule = type !== "checklist" || isDaily;
+  const countable = !personal && canCount(room, kind, isDaily);
   const countsOn = countable && counts;
   /** 計入船的數量型：單位跟房間一樣 */
-  const lockedUnit = countsOn && type === "quantity" ? room.goalUnit : null;
-  const finalUnit = type === "time" ? "分鐘" : type === "checklist" ? "項" : type === "free" ? "" : (lockedUnit ?? unit.trim());
-  const targetNum = target.trim() === "" ? 0 : Number(target);
+  const lockedUnit = countsOn && type === "quantity" && !simple ? room.goalUnit : null;
+  const finalUnit = simple ? "次" : type === "time" ? "分鐘" : type === "checklist" ? "項" : type === "free" ? "" : (lockedUnit ?? unit.trim());
+  const targetNum = simple ? 1 : target.trim() === "" ? 0 : Number(target);
   const targetOk = !hasTarget || (Number.isFinite(targetNum) && targetNum >= 0);
   const unitOk = type !== "quantity" || finalUnit !== "";
-  const valid = title.trim() !== "" && targetOk && unitOk;
+  /** 新的每日清單至少要一個小項目（每日的設定存在項目上） */
+  const itemsOk = editing || !isDaily || items.length > 0 || itemDraft.trim() !== "";
+  const valid = title.trim() !== "" && targetOk && unitOk && itemsOk && (!showSchedule || scheduleValid(schedule));
+  const sched = showSchedule ? scheduleToInput(schedule) : { scheduleDays: [], timesPerWeek: null };
+
+  /** 一行人話摘要 */
+  const how = simple
+    ? "做了就打勾"
+    : isDaily
+      ? "勾完所有小項目＝完成"
+      : type === "checklist"
+        ? "一項一項完成，不分哪一天"
+        : type === "free"
+          ? "寫下做了什麼"
+          : targetNum > 0
+            ? `每次 ${type === "time" ? formatMinutes(targetNum) : formatAmount(targetNum, finalUnit || "")}`
+            : "記下做了多少";
+  const summary = type === "checklist" && !isDaily ? how : scheduleSummary(schedule, how);
 
   const addItem = () => {
     const t = itemDraft.trim();
@@ -86,13 +134,22 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
       const r = actions.updateTask(task.id, {
         title,
         description: description.trim(),
-        ...(hasTarget ? { targetValue: targetNum } : {}),
-        ...(type === "quantity" ? { unit: finalUnit, inputMode } : {}),
-        ...(countable ? { countsTowardRoom: countsOn } : {}),
+        ...(hasTarget || simple ? { targetValue: targetNum } : {}),
+        ...(type === "quantity" ? { unit: finalUnit, inputMode: simple ? "amount" : inputMode, simpleCheck: simple } : {}),
+        ...(countable || task.countsTowardRoom ? { countsTowardRoom: countsOn } : {}),
+        ...sched,
       });
       if (!r.ok) {
         toast(r.error, "error");
         return;
+      }
+      // 清單切換「每日清單」：TaskPatch 沒有這個欄位，把我看得到的項目重建成新的模式
+      if (type === "checklist" && isDaily !== wasDaily) {
+        const mine = checklistFor(state, task, state.currentUserId);
+        for (const it of mine) {
+          actions.deleteChecklistItem(it.id);
+          actions.addChecklistItem(task.id, it.title, it.userId === null, isDaily);
+        }
       }
       toast("已更新任務", "success");
       onDone();
@@ -103,12 +160,15 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
       title,
       description: description.trim(),
       trackingType: type,
-      targetValue: hasTarget ? targetNum : 0,
+      targetValue: hasTarget || simple ? targetNum : 0,
       targetPeriod: "daily",
       unit: finalUnit,
       countsTowardRoom: countsOn,
-      inputMode: type === "quantity" ? inputMode : "amount",
+      inputMode: type === "quantity" && !simple ? inputMode : "amount",
       checklist: type === "checklist" ? (pending ? [...items, pending] : items) : undefined,
+      simpleCheck: simple,
+      checklistDaily: isDaily,
+      ...sched,
     };
     const r = actions.addTask(room.id, input, personal);
     if (!r.ok) {
@@ -122,20 +182,20 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
   return (
     <form onSubmit={submit} className="space-y-5">
       {!editing && (
-        <div role="radiogroup" aria-label="任務類型" className="grid grid-cols-4 gap-2">
-          {TYPES.map((t) => {
-            const meta = TYPE_ICON[t];
+        <div role="radiogroup" aria-label="任務類型" className="grid grid-cols-5 gap-1.5">
+          {KINDS.map((t) => {
+            const meta = KIND_META[t];
             const Icon = meta.icon;
-            const active = type === t;
+            const active = kind === t;
             return (
               <button
                 key={t}
                 type="button"
                 role="radio"
                 aria-checked={active}
-                onClick={() => setType(t)}
+                onClick={() => setKind(t)}
                 className={cn(
-                  "flex h-20 flex-col items-center justify-center gap-1.5 rounded-2xl text-[13px] font-semibold transition-transform active:scale-95",
+                  "flex h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl text-[13px] font-semibold transition-transform active:scale-95",
                   active ? "bg-sea-500 text-white shadow-[var(--shadow-card)]" : "bg-white text-ink-700 shadow-[var(--shadow-card)]",
                 )}
               >
@@ -152,7 +212,7 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
           id="task-title"
           autoFocus={!editing}
           maxLength={40}
-          placeholder={personal ? "例：背 20 個單字" : "例：每日閱讀"}
+          placeholder={simple ? "例：運動、喝水、早睡" : personal ? "例：背 20 個單字" : "例：每日閱讀"}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           className="h-12"
@@ -171,7 +231,7 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
       </Field>
 
       {hasTarget && (
-        <Field label="每日目標" htmlFor="task-target">
+        <Field label={`${personal ? "我的目標" : "房間預設目標"}（${schedule.kind === "daily" ? "每天" : "做的那天"}）`} htmlFor="task-target">
           <div className="flex items-center gap-2">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sun-100 text-sun-700" aria-hidden>
               <Target size={20} />
@@ -205,7 +265,7 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
         </Field>
       )}
 
-      {type === "quantity" && (
+      {type === "quantity" && !simple && (
         <Field label="記錄方式">
           <div role="radiogroup" aria-label="記錄方式" className="grid grid-cols-2 gap-2">
             {(
@@ -238,8 +298,18 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
         </Field>
       )}
 
+      {type === "checklist" && (
+        <SwitchRow
+          icon={CalendarCheck}
+          title="每天重新打勾（每日清單）"
+          hint="勾完所有小項目＝今天完成，不用另外計時"
+          checked={daily}
+          onChange={setDaily}
+        />
+      )}
+
       {!editing && type === "checklist" && (
-        <Field label="項目" htmlFor="task-item">
+        <Field label={isDaily ? "每天要做的小項目" : "項目"} htmlFor="task-item">
           {items.length > 0 && (
             <ul className="space-y-1.5">
               {items.map((it, i) => (
@@ -286,6 +356,13 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
         </Field>
       )}
 
+      {showSchedule && (
+        <Field label="什麼時候做">
+          <SchedulePicker value={schedule} onChange={setSchedule} />
+          {schedule.kind === "days" && !schedule.days.length && <p className="mt-2 text-[13px] text-coral-700">至少選一天</p>}
+        </Field>
+      )}
+
       {countable && (
         <button
           type="button"
@@ -312,6 +389,8 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
           </span>
         </button>
       )}
+
+      <ScheduleSummaryLine text={summary} />
 
       <Button type="submit" block size="lg" disabled={!valid}>
         {editing ? <Check size={20} /> : <Plus size={20} />}

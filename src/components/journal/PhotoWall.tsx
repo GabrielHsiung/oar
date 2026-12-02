@@ -12,15 +12,18 @@ import { Avatar } from "@/components/ui/Avatar";
 import { formatClock, todayKey } from "@/lib/dates";
 import { usePhotoUrl } from "@/lib/photos";
 import { getProfile } from "@/lib/selectors";
-import type { ID, PrototypeState, TaskRecord } from "@/lib/types";
+import type { ID, PrototypeState } from "@/lib/types";
 import { dayLabel } from "./JournalList";
-import { recordAmount, type TimelineItem } from "./timeline";
+import { itemPhoto, recordAmount, type TimelineItem } from "./timeline";
 
-type PhotoItem = Extract<TimelineItem, { kind: "record" }> & { record: TaskRecord & { photo: string } };
+type PhotoItem = TimelineItem & { photo: string };
 
-/** 三欄照片牆；點開看大圖，下方顯示當天、作者與任務 */
+/** 三欄照片牆（行動紀錄與心得的照片）；點開看大圖，下方顯示當天、作者與任務 */
 export function PhotoWall({ state, roomId, items }: { state: PrototypeState; roomId: ID; items: TimelineItem[] }) {
-  const photos = items.filter((it): it is PhotoItem => it.kind === "record" && !!it.record.photo);
+  const photos = items.flatMap((it): PhotoItem[] => {
+    const photo = itemPhoto(it);
+    return photo ? [{ ...it, photo }] : [];
+  });
   const [open, setOpen] = useState<number | null>(null);
 
   if (!photos.length) {
@@ -28,7 +31,7 @@ export function PhotoWall({ state, roomId, items }: { state: PrototypeState; roo
       <Card className="flex flex-col items-center py-6 text-center">
         <EmptyArt kind="photos" className="w-40" />
         <p className="mt-2 text-[15px] font-semibold text-ink-900">還沒有照片</p>
-        <p className="mt-1 text-[13px] text-ink-500">完成任務時可以順手拍一張</p>
+        <p className="mt-1 text-[13px] text-ink-500">寫心得或完成任務時可以順手拍一張</p>
         <Link
           href={`/r/${roomId}/tasks`}
           className="mt-4 inline-flex h-12 items-center gap-2 rounded-full bg-sea-500 px-5 text-[15px] font-semibold text-white shadow-[var(--shadow-card)] transition-transform active:scale-95"
@@ -45,7 +48,7 @@ export function PhotoWall({ state, roomId, items }: { state: PrototypeState; roo
       <ul className="grid grid-cols-3 gap-1.5" aria-label="照片牆">
         {photos.map((p, i) => (
           <li key={p.id}>
-            <Thumb refValue={p.record.photo} label={`${getProfile(state, p.userId)?.displayName ?? "成員"}・${p.task.title}`} onClick={() => setOpen(i)} />
+            <Thumb refValue={p.photo} label={`${getProfile(state, p.userId)?.displayName ?? "成員"}・${p.kind === "record" ? p.task.title : "心得"}`} onClick={() => setOpen(i)} />
           </li>
         ))}
       </ul>
@@ -98,13 +101,15 @@ function PhotoViewer({
   onClose: () => void;
   onMove: (delta: number) => void;
 }) {
-  const url = usePhotoUrl(item.record.photo);
+  const url = usePhotoUrl(item.photo);
   const author = getProfile(state, item.userId);
   const name = author?.displayName ?? "成員";
   const mine = item.userId === state.currentUserId;
-  const type = TYPE_ICON[item.task.trackingType];
-  const amount = recordAmount(item.record, item.task);
-  const note = item.record.note.trim();
+  const rec = item.kind === "record" ? item : null;
+  const type = rec ? TYPE_ICON[rec.task.trackingType] : null;
+  const amount = rec ? recordAmount(rec.record, rec.task) : null;
+  const note = (rec ? rec.record.note : item.kind === "journal" ? item.entry.content : "").trim();
+  const title = rec ? rec.task.title : "心得";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -134,7 +139,7 @@ function PhotoViewer({
 
       <div className="relative flex min-h-0 flex-1 items-center justify-center p-4" onClick={onClose}>
         {url ? (
-          <img src={url} alt={note || `${item.task.title}的照片`} className="max-h-full max-w-full rounded-2xl object-contain" onClick={(e) => e.stopPropagation()} />
+          <img src={url} alt={note || `${title}的照片`} className="max-h-full max-w-full rounded-2xl object-contain" onClick={(e) => e.stopPropagation()} />
         ) : (
           <ImageIcon size={40} className="text-white/40" aria-hidden />
         )}
@@ -152,7 +157,7 @@ function PhotoViewer({
             <Avatar name={name} tone={author?.avatarTone ?? "sand"} photo={author?.avatarPhoto} size="md" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-semibold">{mine ? `${name}（我）` : name}</p>
-              <p className="tabular text-[12px] text-white/70">{formatClock(item.record.createdAt)}</p>
+              <p className="tabular text-[12px] text-white/70">{formatClock(item.at)}</p>
             </div>
             {total > 1 && (
               <span className="tabular shrink-0 text-[12px] text-white/70">
@@ -160,11 +165,13 @@ function PhotoViewer({
               </span>
             )}
           </div>
-          <div className="mt-3 flex items-center gap-2.5">
-            <IconTile icon={type.icon} tone={type.tone} size="sm" />
-            <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{item.task.title}</span>
-            {amount && <span className="tabular shrink-0 text-[15px] font-bold">{amount}</span>}
-          </div>
+          {rec && type && (
+            <div className="mt-3 flex items-center gap-2.5">
+              <IconTile icon={type.icon} tone={type.tone} size="sm" />
+              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{title}</span>
+              {amount && <span className="tabular shrink-0 text-[15px] font-bold">{amount}</span>}
+            </div>
+          )}
           {note && <p className="mt-2 line-clamp-3 text-[14px] leading-relaxed break-words whitespace-pre-wrap text-white/85">{note}</p>}
         </div>
       </div>

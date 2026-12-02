@@ -2,6 +2,9 @@
 
 import {
   BookOpen,
+  CalendarCheck,
+  CalendarDays,
+  CircleCheck,
   CircleOff,
   Flag,
   Hash,
@@ -29,6 +32,13 @@ import { cn } from "@/lib/cn";
 import { formatAmount, formatMinutes } from "@/lib/format";
 import type { GoalMode, GoalType } from "@/lib/types";
 import {
+  DEFAULT_SCHEDULE,
+  SchedulePicker,
+  ScheduleSummaryLine,
+  SwitchRow,
+  scheduleSummary,
+} from "@/components/tasks/SchedulePicker";
+import {
   EXTRA_TYPES,
   GOAL_DEFAULTS,
   GOAL_MODES,
@@ -36,9 +46,13 @@ import {
   MAX_EXTRAS,
   allowsChecklist,
   emptyExtra,
+  extraKind,
+  extraSummary,
   goalTargetValue,
+  mainCanCheck,
+  mainIsCheck,
+  type ExtraKind,
   type ExtraTaskDraft,
-  type ExtraType,
 } from "./room-draft";
 import type { StepProps } from "./StepBasics";
 import { GOAL_MODE_ICONS } from "./goal-mode-icons";
@@ -54,9 +68,10 @@ const GOAL_ICONS: Record<GoalType, LucideIcon> = {
   checklist: ListTodo,
 };
 
-const EXTRA_ICONS: Record<ExtraType, LucideIcon> = {
+const EXTRA_ICONS: Record<ExtraKind, LucideIcon> = {
   time: Timer,
   quantity: Hash,
+  check: CircleCheck,
   checklist: ListTodo,
   free: PenLine,
 };
@@ -94,10 +109,12 @@ export function StepGoal({ draft, set, errors }: StepProps) {
   const setExtra = (key: string, patch: Partial<ExtraTaskDraft>) =>
     set({ extras: draft.extras.map((x) => (x.key === key ? { ...x, ...patch } : x)) });
 
-  const changeExtraType = (x: ExtraTaskDraft, t: ExtraType) => {
+  const changeExtraType = (x: ExtraTaskDraft, t: ExtraKind) => {
     const fresh = emptyExtra(t);
-    setExtra(x.key, { trackingType: t, target: fresh.target, unit: fresh.unit });
+    setExtra(x.key, { ...fresh, key: x.key, title: x.title, schedule: x.schedule });
   };
+  const mainCheck = mainIsCheck(draft);
+  const mainSchedule = draft.mainSchedule ?? DEFAULT_SCHEDULE;
 
   const converted = hasTarget && isTime && draft.timeInput === "hour" && Number(draft.goalTarget) > 0 ? goalTargetValue(draft) : null;
   const perMember = mode === "per_member" && Number(draft.goalTarget) > 0 ? goalTargetValue(draft) : 0;
@@ -307,7 +324,19 @@ export function StepGoal({ draft, set, errors }: StepProps) {
             onChange={(e) => set({ mainTitle: e.target.value })}
           />
           <ErrorText>{errors.mainTitle}</ErrorText>
-          {!isChecklist && (
+          {mainCanCheck(draft) && (
+            <div className="mt-3">
+              <SwitchRow
+                onCard
+                icon={CircleCheck}
+                title="打勾型"
+                hint="做了就打勾，不用算數量（每次 1 次）"
+                checked={draft.mainSimpleCheck}
+                onChange={(v) => set({ mainSimpleCheck: v, ...(v ? { mainTarget: "1" } : {}) })}
+              />
+            </div>
+          )}
+          {!isChecklist && !mainCheck && (
             <div className="mt-3 flex items-center gap-2">
               <Target size={18} className="shrink-0 text-ink-500" aria-hidden />
               <label htmlFor="main-target" className="text-[14px] font-semibold text-ink-700">
@@ -327,18 +356,30 @@ export function StepGoal({ draft, set, errors }: StepProps) {
             </div>
           )}
           <ErrorText>{errors.mainTarget}</ErrorText>
-          {mode === "individual" && !isChecklist && (
+          {mode === "individual" && !isChecklist && !mainCheck && (
             <p className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-500">
               <UserCog size={15} aria-hidden />
               每個人可以改成自己的量
             </p>
+          )}
+          {!isChecklist && (
+            <>
+              <ScheduleHead />
+              <SchedulePicker onCard idPrefix="main" value={mainSchedule} onChange={(v) => set({ mainSchedule: v })} />
+              <ErrorText>{errors.mainSchedule}</ErrorText>
+              <div className="mt-3">
+                <ScheduleSummaryLine
+                  text={scheduleSummary(mainSchedule, mainCheck ? "做了就打勾" : `每次 ${formatAmount(Number(draft.mainTarget) || 0, unit || "")}`)}
+                />
+              </div>
+            </>
           )}
         </Card>
 
         {draft.extras.map((x, i) => (
           <Card key={x.key}>
             <CardHead
-              icon={EXTRA_ICONS[x.trackingType]}
+              icon={EXTRA_ICONS[extraKind(x)]}
               tone="sand"
               title={`額外任務 ${i + 1}`}
               trailing={
@@ -353,14 +394,14 @@ export function StepGoal({ draft, set, errors }: StepProps) {
                 </button>
               }
             />
-            <div role="radiogroup" aria-label="紀錄方式" className="grid grid-cols-4 gap-2">
+            <div role="radiogroup" aria-label="紀錄方式" className="grid grid-cols-5 gap-1.5">
               {EXTRA_TYPES.map((t) => (
                 <IconOption
                   key={t.value}
                   icon={EXTRA_ICONS[t.value]}
                   label={t.label}
                   tone="sand"
-                  selected={x.trackingType === t.value}
+                  selected={extraKind(x) === t.value}
                   onSelect={() => changeExtraType(x, t.value)}
                   compact
                 />
@@ -378,7 +419,7 @@ export function StepGoal({ draft, set, errors }: StepProps) {
               />
               <ErrorText>{errors[`extra-${x.key}-title`]}</ErrorText>
             </div>
-            {(x.trackingType === "time" || x.trackingType === "quantity") && (
+            {(x.trackingType === "time" || x.trackingType === "quantity") && !x.simpleCheck && (
               <div className="mt-3 flex items-center gap-2">
                 <Target size={18} className="shrink-0 text-ink-500" aria-hidden />
                 <label htmlFor={`extra-${x.key}-target`} className="text-[14px] font-semibold text-ink-700">
@@ -408,6 +449,66 @@ export function StepGoal({ draft, set, errors }: StepProps) {
               </div>
             )}
             <ErrorText>{errors[`extra-${x.key}-target`] ?? errors[`extra-${x.key}-unit`]}</ErrorText>
+            {x.trackingType === "checklist" && (
+              <div className="mt-3">
+                <SwitchRow
+                  onCard
+                  icon={CalendarCheck}
+                  title="每天重新打勾（每日清單）"
+                  hint="勾完所有小項目＝今天完成，不用另外計時"
+                  checked={!!x.daily}
+                  onChange={(v) => setExtra(x.key, { daily: v, items: x.items ?? ["", ""] })}
+                />
+                {x.daily && (
+                  <ul className="mt-2 space-y-2">
+                    {(x.items ?? []).map((it, j) => (
+                      <li key={j} className="flex items-center gap-2">
+                        <span className="h-5 w-5 shrink-0 rounded-full ring-2 ring-ink-300 ring-inset" aria-hidden />
+                        <div className="min-w-0 flex-1">
+                          <IconInput
+                            aria-label={`小項目 ${j + 1}`}
+                            maxLength={40}
+                            value={it}
+                            placeholder={j === 0 ? "例如：背 30 個單字" : "下一個小項目"}
+                            onChange={(e) => setExtra(x.key, { items: (x.items ?? []).map((v, k) => (k === j ? e.target.value : v)) })}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={`刪除小項目 ${j + 1}`}
+                          disabled={(x.items ?? []).length <= 1}
+                          onClick={() => setExtra(x.key, { items: (x.items ?? []).filter((_, k) => k !== j) })}
+                          className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ink-500 transition-transform active:scale-95 disabled:opacity-30"
+                        >
+                          <X size={20} aria-hidden />
+                        </button>
+                      </li>
+                    ))}
+                    {(x.items ?? []).length < 10 && (
+                      <li>
+                        <AddButton onClick={() => setExtra(x.key, { items: [...(x.items ?? []), ""] })}>新增小項目</AddButton>
+                      </li>
+                    )}
+                  </ul>
+                )}
+                <ErrorText>{errors[`extra-${x.key}-items`]}</ErrorText>
+              </div>
+            )}
+            {(x.trackingType !== "checklist" || x.daily) && (
+              <>
+                <ScheduleHead />
+                <SchedulePicker
+                  onCard
+                  idPrefix={`extra-${x.key}`}
+                  value={x.schedule ?? DEFAULT_SCHEDULE}
+                  onChange={(v) => setExtra(x.key, { schedule: v })}
+                />
+                <ErrorText>{errors[`extra-${x.key}-schedule`]}</ErrorText>
+              </>
+            )}
+            <div className="mt-3">
+              <ScheduleSummaryLine text={extraSummary(x)} />
+            </div>
           </Card>
         ))}
 
@@ -418,6 +519,16 @@ export function StepGoal({ draft, set, errors }: StepProps) {
         )}
       </div>
     </>
+  );
+}
+
+/** 「什麼時候做」小標題 */
+function ScheduleHead() {
+  return (
+    <p className="mt-4 mb-2 flex items-center gap-1.5 border-t border-line pt-4 text-[13px] font-semibold text-ink-700">
+      <CalendarDays size={15} aria-hidden />
+      什麼時候做
+    </p>
   );
 }
 

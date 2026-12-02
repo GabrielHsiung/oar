@@ -5,6 +5,7 @@
 import { addDays, diffDays, todayKey } from "@/lib/dates";
 import type { CreateRoomInput, NewTaskInput } from "@/lib/store/prototype-store";
 import type { CoverKey, DateKey, GoalMode, GoalType, TrackingType } from "@/lib/types";
+import { DEFAULT_SCHEDULE, scheduleToInput, scheduleValid, scheduleWords, type ScheduleValue } from "@/components/tasks/SchedulePicker";
 
 export type ExtraType = TrackingType;
 
@@ -16,6 +17,14 @@ export interface ExtraTaskDraft {
   target: string;
   /** quantity 型的單位 */
   unit: string;
+  /** 什麼時候做；沒有＝每天 */
+  schedule?: ScheduleValue;
+  /** 打勾型（quantity、目標 1 次） */
+  simpleCheck?: boolean;
+  /** checklist 型：每天重新打勾（每日清單） */
+  daily?: boolean;
+  /** 每日清單的小項目 */
+  items?: string[];
 }
 
 /** 結束方式：選結束日期／不設期限／達成目標就結束（可另外設最晚日期） */
@@ -48,6 +57,10 @@ export interface RoomDraft {
   mainTitle: string;
   /** 主任務每日目標（時間型為分鐘） */
   mainTarget: string;
+  /** 主任務什麼時候做 */
+  mainSchedule: ScheduleValue;
+  /** 主任務打勾型（只有「次數」計量可用：目標 1 次） */
+  mainSimpleCheck: boolean;
   extras: ExtraTaskDraft[];
 }
 
@@ -78,12 +91,40 @@ export const GOAL_DEFAULTS: Record<GoalType, { unit: string; mainTitle: string; 
   checklist: { unit: "個里程碑", mainTitle: "共同里程碑", mainTarget: "0" },
 };
 
-export const EXTRA_TYPES: { value: ExtraType; label: string }[] = [
+/** 額外任務的類型選項；check＝打勾型（數量型＋simpleCheck） */
+export type ExtraKind = ExtraType | "check";
+
+export const EXTRA_TYPES: { value: ExtraKind; label: string }[] = [
   { value: "time", label: "時間" },
   { value: "quantity", label: "數量" },
+  { value: "check", label: "打勾" },
   { value: "checklist", label: "清單" },
-  { value: "free", label: "自由紀錄" },
+  { value: "free", label: "自由" },
 ];
+
+export const extraKind = (x: ExtraTaskDraft): ExtraKind => (x.simpleCheck && x.trackingType === "quantity" ? "check" : x.trackingType);
+
+/** 主任務能不能設成打勾型：計量是「次數」 */
+export const mainCanCheck = (d: RoomDraft) => d.goalType === "count";
+export const mainIsCheck = (d: RoomDraft) => mainCanCheck(d) && d.mainSimpleCheck;
+
+/** 一行人話：「一週任選 3 天，做了就打勾」 */
+export function extraSummary(x: ExtraTaskDraft): string {
+  const sched = x.schedule ?? DEFAULT_SCHEDULE;
+  const kind = extraKind(x);
+  if (kind === "checklist" && !x.daily) return "清單，一項一項完成";
+  const how =
+    kind === "check"
+      ? "做了就打勾"
+      : kind === "checklist"
+        ? "勾完所有小項目＝完成"
+        : kind === "free"
+          ? "寫下做了什麼"
+          : kind === "time"
+            ? `每次 ${x.target || 0} 分鐘`
+            : `每次 ${x.target || 0} ${x.unit}`;
+  return `${scheduleWords(sched)}，${how}`;
+}
 
 /** 結束日期快選（天數，含開始日） */
 export const DAY_QUICK = [7, 21, 30, 90] as const;
@@ -111,8 +152,18 @@ export const COVER_LABELS: Record<CoverKey, string> = {
 let seq = 0;
 export const newKey = () => `x${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-export function emptyExtra(type: ExtraType = "free"): ExtraTaskDraft {
-  return { key: newKey(), title: "", trackingType: type, target: type === "time" ? "15" : type === "quantity" ? "1" : "", unit: type === "quantity" ? "個" : "" };
+export function emptyExtra(kind: ExtraKind = "free"): ExtraTaskDraft {
+  if (kind === "check") return { key: newKey(), title: "", trackingType: "quantity", target: "1", unit: "次", simpleCheck: true };
+  const type = kind;
+  return {
+    key: newKey(),
+    title: "",
+    trackingType: type,
+    target: type === "time" ? "15" : type === "quantity" ? "1" : "",
+    unit: type === "quantity" ? "個" : "",
+    daily: type === "checklist" ? true : undefined,
+    items: type === "checklist" ? ["", ""] : undefined,
+  };
 }
 
 export function emptyDraft(): RoomDraft {
@@ -136,6 +187,8 @@ export function emptyDraft(): RoomDraft {
     milestones: ["", "", ""],
     mainTitle: GOAL_DEFAULTS.time.mainTitle,
     mainTarget: GOAL_DEFAULTS.time.mainTarget,
+    mainSchedule: { ...DEFAULT_SCHEDULE },
+    mainSimpleCheck: false,
     extras: [],
   };
 }
@@ -177,6 +230,8 @@ export const TEMPLATES: RoomTemplate[] = [
       milestones: ["", "", ""],
       mainTitle: "每日讀經",
       mainTarget: "20",
+      mainSchedule: { ...DEFAULT_SCHEDULE },
+      mainSimpleCheck: false,
       extras: [
         { key: newKey(), title: "讀完的章數", trackingType: "quantity", target: "1", unit: "章" },
         { key: newKey(), title: "今天的領受", trackingType: "free", target: "", unit: "" },
@@ -204,6 +259,8 @@ export const TEMPLATES: RoomTemplate[] = [
       milestones: ["", "", ""],
       mainTitle: "今天運動",
       mainTarget: "1",
+      mainSchedule: { ...DEFAULT_SCHEDULE },
+      mainSimpleCheck: true,
       extras: [{ key: newKey(), title: "運動時間", trackingType: "time", target: "30", unit: "" }],
     }),
   },
@@ -228,6 +285,8 @@ export const TEMPLATES: RoomTemplate[] = [
       milestones: ["", "", ""],
       mainTitle: "每日讀書",
       mainTarget: "180",
+      mainSchedule: { ...DEFAULT_SCHEDULE, kind: "weekdays" },
+      mainSimpleCheck: false,
       extras: [{ key: newKey(), title: "完成題數", trackingType: "quantity", target: "20", unit: "題" }],
     }),
   },
@@ -252,6 +311,8 @@ export const TEMPLATES: RoomTemplate[] = [
       milestones: ["決定網站架構與內容", "完成設計稿", "完成首頁", "完成內頁", "部署上線", "分享給朋友"],
       mainTitle: "共同里程碑",
       mainTarget: "0",
+      mainSchedule: { ...DEFAULT_SCHEDULE },
+      mainSimpleCheck: false,
       extras: [{ key: newKey(), title: "今天寫程式", trackingType: "time", target: "60", unit: "" }],
     }),
   },
@@ -338,7 +399,8 @@ export function validateStep(step: number, d: RoomDraft): DraftErrors {
         if (!positive(d.goalTarget)) e.goalTarget = `${who}要大於 0。`;
         else if (goalTargetValue(d) < 1) e.goalTarget = `${who}至少 1 分鐘。`;
       }
-      if (!positive(d.mainTarget)) e.mainTarget = "每日目標要大於 0。";
+      if (!mainIsCheck(d) && !positive(d.mainTarget)) e.mainTarget = "每日目標要大於 0。";
+      if (!scheduleValid(d.mainSchedule ?? DEFAULT_SCHEDULE)) e.mainSchedule = "至少選一天。";
     }
     if (d.endMode === "goal") {
       if (d.goalMode === "none") e.goalMode = "「達成目標就結束」需要共同目標，請換個模式或回上一步改期間。";
@@ -351,6 +413,9 @@ export function validateStep(step: number, d: RoomDraft): DraftErrors {
       if ((x.trackingType === "time" || x.trackingType === "quantity") && !positive(x.target))
         e[`extra-${x.key}-target`] = "每日目標要大於 0。";
       if (x.trackingType === "quantity" && !x.unit.trim()) e[`extra-${x.key}-unit`] = "請填寫單位。";
+      if (x.schedule && !scheduleValid(x.schedule)) e[`extra-${x.key}-schedule`] = "至少選一天。";
+      if (x.trackingType === "checklist" && x.daily && !(x.items ?? []).some((t) => t.trim()))
+        e[`extra-${x.key}-items`] = "每日清單至少寫一個小項目。";
     });
   }
   return e;
@@ -376,20 +441,31 @@ export function toCreateInput(d: RoomDraft): CreateRoomInput {
       : {
           title: d.mainTitle.trim(),
           trackingType: d.goalType === "time" ? "time" : "quantity",
-          targetValue: Number(d.mainTarget),
+          targetValue: mainIsCheck(d) ? 1 : Number(d.mainTarget),
           targetPeriod: "daily",
           unit,
           countsTowardRoom: true,
+          simpleCheck: mainIsCheck(d),
+          ...scheduleToInput(d.mainSchedule ?? DEFAULT_SCHEDULE),
         };
-  const extras: NewTaskInput[] = d.extras.map((x) => ({
-    title: x.title.trim(),
-    description: x.trackingType === "checklist" ? "每個人可以加入自己的項目。" : "",
-    trackingType: x.trackingType,
-    targetValue: x.trackingType === "time" || x.trackingType === "quantity" ? Number(x.target) : 0,
-    targetPeriod: "daily",
-    unit: x.trackingType === "time" ? "分鐘" : x.trackingType === "quantity" ? x.unit.trim() : x.trackingType === "checklist" ? "項" : "",
-    countsTowardRoom: false,
-  }));
+  const extras: NewTaskInput[] = d.extras.map((x) => {
+    const check = extraKind(x) === "check";
+    const daily = x.trackingType === "checklist" && !!x.daily;
+    const items = daily ? (x.items ?? []).map((t) => t.trim()).filter(Boolean) : undefined;
+    return {
+      title: x.title.trim(),
+      description: daily ? "勾完所有小項目＝今天完成。" : x.trackingType === "checklist" ? "每個人可以加入自己的項目。" : "",
+      trackingType: x.trackingType,
+      targetValue: check ? 1 : x.trackingType === "time" || x.trackingType === "quantity" ? Number(x.target) : 0,
+      targetPeriod: "daily",
+      unit: check ? "次" : x.trackingType === "time" ? "分鐘" : x.trackingType === "quantity" ? x.unit.trim() : x.trackingType === "checklist" ? "項" : "",
+      countsTowardRoom: false,
+      simpleCheck: check,
+      checklistDaily: daily,
+      checklist: items,
+      ...(x.trackingType === "checklist" && !daily ? { scheduleDays: [], timesPerWeek: null } : scheduleToInput(x.schedule ?? DEFAULT_SCHEDULE)),
+    };
+  });
   return {
     name: d.name.trim(),
     description: d.description.trim(),

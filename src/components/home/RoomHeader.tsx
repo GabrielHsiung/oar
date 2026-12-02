@@ -42,7 +42,7 @@ export function countdown(room: Room): Countdown {
 }
 
 /** 房間首頁頂部：大圖橫幅（封面照片或插畫）＋房名＋倒數徽章＋右上圓鈕 */
-export function RoomHeader({ room }: { room: Room }) {
+export function RoomHeader({ room, badge }: { room: Room; /** 倒數旁的額外膠囊（🔥 連續天數） */ badge?: React.ReactNode }) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const canInvite = room.status === "active";
   const cd = countdown(room);
@@ -84,6 +84,7 @@ export function RoomHeader({ room }: { room: Room }) {
               {cd.big && <span className="text-[22px] leading-none font-extrabold">{cd.big}</span>}
               <span className="text-[14px] font-semibold">{cd.text}</span>
             </span>
+            {badge}
             {room.endsOnGoal && room.status === "active" && (
               <Pill icon={Flag} tone="leaf" className="h-8 px-3">
                 達標就抵達

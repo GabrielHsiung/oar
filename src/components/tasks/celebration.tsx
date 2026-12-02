@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { celebrate } from "@/lib/celebrate";
 import { formatDateShort, todayKey } from "@/lib/dates";
-import { getMyTasks, roomProgress, taskDayProgress } from "@/lib/selectors";
+import { dayStatus, getMyTasks, roomProgress, taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 
 /**
@@ -11,6 +11,13 @@ import { usePrototype } from "@/lib/store/prototype-store";
  * 剛好跨過門檻才放煙火（載入、別人的更新都不會觸發）。
  */
 const ArmContext = createContext<() => void>(() => {});
+/** 任務頁選到的日期（DayStrip）；沒有 scope 時是 null＝今天 */
+const DateContext = createContext<string | null>(null);
+
+/** 任務頁選到的日期；不在任務頁時回傳今天 */
+export function useTaskDate(): string {
+  return useContext(DateContext) ?? todayKey();
+}
 
 /** 在呼叫 actions.xxx 之前呼叫回傳的函式 */
 export function useCelebrateArm() {
@@ -39,7 +46,7 @@ export function CelebrationScope({ roomId, date, children }: { roomId: string; d
     return {
       date,
       done,
-      all: tasks.length > 0 && done.size === tasks.length,
+      all: dayStatus(state, roomId, me, date).allDone,
       quarter: rp.enabled && rp.target > 0 ? Math.min(4, Math.floor(rp.ratio * 4)) : -1,
     };
   }, [state, roomId, date]);
@@ -79,5 +86,9 @@ export function CelebrationScope({ roomId, date, children }: { roomId: string; d
     armedUntil.current = Date.now() + 2500;
   }, []);
 
-  return <ArmContext.Provider value={arm}>{children}</ArmContext.Provider>;
+  return (
+    <ArmContext.Provider value={arm}>
+      <DateContext.Provider value={date}>{children}</DateContext.Provider>
+    </ArmContext.Provider>
+  );
 }

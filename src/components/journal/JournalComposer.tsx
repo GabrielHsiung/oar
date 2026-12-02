@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { IconTile } from "@/components/ui/App";
 import { Button } from "@/components/ui/Button";
 import { Photo } from "@/components/ui/Photo";
+import { PhotoPicker } from "@/components/ui/PhotoPicker";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
@@ -58,6 +59,7 @@ function ComposerForm({
   const toast = useToast();
   const [content, setContent] = useState(editing?.content ?? (prompt ? `${prompt.text}\n` : ""));
   const [visibility, setVisibility] = useState<JournalVisibility>(editing?.visibility ?? "private");
+  const [photo, setPhoto] = useState<string | null>(editing?.photo ?? null);
   const [added, setAdded] = useState<Set<string>>(() => new Set());
   const fieldId = useId();
   const summary = editing ? [] : todayTaskSummary(state, roomId, state.currentUserId);
@@ -87,6 +89,7 @@ function ComposerForm({
       entryDate: editing?.entryDate ?? todayKey(),
       content,
       visibility,
+      photo,
     });
     if (!res.ok) {
       toast(res.error, "error");
@@ -161,6 +164,11 @@ function ComposerForm({
         className="w-full rounded-2xl bg-white px-4 py-3 text-[15px] leading-relaxed text-ink-900 shadow-[var(--shadow-card)] placeholder:text-ink-300 focus:ring-2 focus:ring-sea-400 focus:outline-none"
       />
 
+      <div className="flex items-center gap-3">
+        <PhotoPicker value={photo} onChange={setPhoto} roomId={roomId} userId={state.currentUserId} label="加照片" size="sm" />
+        <p className="min-w-0 flex-1 text-[13px] text-ink-500">{photo ? "照片會跟著這則心得一起顯示" : "加一張照片（可不加）"}</p>
+      </div>
+
       <div>
         <div role="radiogroup" aria-label="誰可以看到" className="grid grid-cols-2 gap-2">
           <VisibilityOption icon={Lock} label="只有我" active={visibility === "private"} onClick={() => setVisibility("private")} />
@@ -169,7 +177,7 @@ function ComposerForm({
         <p className="mt-2 truncate text-center text-[12px] text-ink-500">{VISIBILITY_HINT[visibility]}</p>
       </div>
 
-      <Button block size="lg" onClick={save} disabled={!content.trim()} className="h-13 rounded-2xl">
+      <Button block size="lg" onClick={save} disabled={!content.trim() && !photo} className="h-13 rounded-2xl">
         <Check size={20} />
         {editing ? "儲存修改" : "留下心得"}
       </Button>

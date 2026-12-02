@@ -8,6 +8,7 @@ import { NotifyToaster } from "@/components/notify/NotifyToaster";
 import { GOAL_MODES } from "@/components/settings/GoalModePicker";
 import { NotifySettings } from "@/components/settings/NotifySettings";
 import { PushSettings } from "@/components/settings/PushSettings";
+import { ReminderSettings } from "@/components/settings/ReminderSettings";
 import { RoomSettingsForm } from "@/components/settings/RoomSettingsForm";
 import { AppBar, Card, ListRow, SectionTitle } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
@@ -35,7 +36,7 @@ function RoomInfo({ room }: { room: Room }) {
   );
 }
 
-/** 房間設定（v3）：房主改房間；所有人改自己的通知與推播 */
+/** 房間設定：房主改房間；所有人改自己的每日提醒、通知與推播 */
 export default function RoomSettingsPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const { state } = usePrototype();
@@ -67,11 +68,16 @@ export default function RoomSettingsPage() {
         <RoomInfo room={room} />
       )}
 
+      <SectionTitle>提醒</SectionTitle>
+      <ReminderSettings roomId={roomId} pushHref="#push" />
+
       <SectionTitle>我的通知</SectionTitle>
       <NotifySettings roomId={roomId} />
 
-      <SectionTitle>這台裝置的推播</SectionTitle>
-      <PushSettings />
+      <div id="push" className="scroll-mt-4">
+        <SectionTitle>這台裝置的推播</SectionTitle>
+        <PushSettings />
+      </div>
 
       {active && (
         <>

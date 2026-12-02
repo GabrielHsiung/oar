@@ -1,13 +1,14 @@
 "use client";
 
-import { Check, Lock, Pencil, Plus, Trash2, Users, X } from "lucide-react";
+import { CalendarCheck, Check, Lock, Pencil, PartyPopper, Plus, Trash2, Users, X } from "lucide-react";
 import { useState } from "react";
 import { Pill } from "@/components/ui/App";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
-import { taskDayProgress } from "@/lib/selectors";
+import { formatDateShort, todayKey } from "@/lib/dates";
+import { isAdmin, isDailyChecklist, itemDoneOn, taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
-import type { ChecklistItem, Room, Task } from "@/lib/types";
+import type { ChecklistItem, DateKey, Room, Task } from "@/lib/types";
 import { useCelebrateArm } from "./celebration";
 import { ConfirmSheet } from "./ConfirmSheet";
 import { RoundButton, TaskCard } from "./TaskCard";
@@ -15,15 +16,22 @@ import { RoundButton, TaskCard } from "./TaskCard";
 /**
  * D-4 Checklist：勾選、新增、改名、刪除。
  * 計入共同船隻的任務新增的是共同里程碑（shared），其他是個人項目。
+ * v5 每日清單（isDaily）：跟著日期列，每天重新打勾；勾完所有小項目＝那天完成。
  */
-export function ChecklistTask({ room, task, readOnly }: { room: Room; task: Task; readOnly: boolean }) {
+export function ChecklistTask({ room, task, readOnly, date = todayKey() }: { room: Room; task: Task; readOnly: boolean; date?: DateKey }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
   const arm = useCelebrateArm();
-  const p = taskDayProgress(state, task, state.currentUserId);
+  const me = state.currentUserId;
+  const daily = isDailyChecklist(state, task);
+  const p = taskDayProgress(state, task, me, daily ? date : todayKey());
   const items = p.checklist?.items ?? [];
-  const shared = task.countsTowardRoom;
   const personal = task.ownerId !== null;
+  /** 每日清單：房主加的項目大家都有；一般清單：計入船的是共同里程碑 */
+  const shared = daily ? !personal && isAdmin(state, room.id, me) : task.countsTowardRoom;
+  const isDone = (item: ChecklistItem) => (daily ? itemDoneOn(state, item, me, date) : item.isCompleted);
+  const dayWord = date === todayKey() ? "今天" : formatDateShort(date);
+  const completed = p.checklist?.completed ?? 0;
 
   const [editMode, setEditMode] = useState(false);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
@@ -31,23 +39,24 @@ export function ChecklistTask({ room, task, readOnly }: { room: Room; task: Task
   const [draft, setDraft] = useState("");
 
   const toggle = (item: ChecklistItem) => {
-    if (!item.isCompleted) arm();
-    const r = actions.toggleChecklistItem(item.id);
+    const wasDone = isDone(item);
+    if (!wasDone) arm();
+    const r = daily ? actions.toggleDailyCheck(item.id, date) : actions.toggleChecklistItem(item.id);
     if (!r.ok) {
       toast(r.error, "error");
       return;
     }
-    if (item.isCompleted) {
+    if (wasDone) {
       toast(`「${item.title}」改回未完成`, "info");
       return;
     }
     const allDone = p.checklist && p.checklist.completed + 1 === p.checklist.total;
-    toast(allDone ? `完成「${item.title}」，全部完成了！` : `完成「${item.title}」`, "success");
+    toast(allDone ? (daily ? `${dayWord}的清單全部勾完了！` : `完成「${item.title}」，全部完成了！`) : `完成「${item.title}」`, "success");
   };
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
-    const r = actions.addChecklistItem(task.id, draft, shared);
+    const r = actions.addChecklistItem(task.id, draft, shared, daily || undefined);
     if (!r.ok) {
       toast(r.error, "error");
       return;
@@ -67,9 +76,38 @@ export function ChecklistTask({ room, task, readOnly }: { room: Room; task: Task
   };
 
   return (
-    <TaskCard room={room} task={task} value={p.value} target={p.target} ratio={p.ratio} done={p.done} readOnly={readOnly}>
+    <TaskCard
+      room={room}
+      task={task}
+      value={p.value}
+      target={p.target}
+      ratio={p.ratio}
+      done={p.done}
+      readOnly={readOnly}
+      subtitle={
+        daily ? (
+          <span className={cn("font-semibold", p.done ? "text-leaf-600" : "text-ink-500")}>
+            <span className="tabular">
+              {completed}/{items.length}
+            </span>{" "}
+            {dayWord}
+            {p.done ? "・完成了" : "・勾完＝完成"}
+          </span>
+        ) : undefined
+      }
+    >
+      {daily && p.done && (
+        <div className="mb-2 flex items-center gap-2.5 rounded-2xl bg-leaf-50 px-3.5 py-2.5 text-leaf-600 motion-safe:animate-[oar-check-pop_420ms_ease-out]">
+          <PartyPopper size={20} aria-hidden className="shrink-0" />
+          <p className="text-[14px] font-semibold">{dayWord}的清單都勾完了，{dayWord === "今天" ? "今天" : "這天"}完成！</p>
+        </div>
+      )}
       <div className="-mt-1 mb-1 flex min-h-12 items-center justify-between">
-        {personal ? (
+        {daily ? (
+          <Pill icon={CalendarCheck} tone="leaf">
+            每日清單・每天重新打勾
+          </Pill>
+        ) : personal ? (
           <span />
         ) : shared ? (
           <Pill icon={Users} tone="sea">
@@ -122,7 +160,7 @@ export function ChecklistTask({ room, task, readOnly }: { room: Room; task: Task
                     <button
                       type="button"
                       role="checkbox"
-                      aria-checked={item.isCompleted}
+                      aria-checked={isDone(item)}
                       disabled={readOnly || editMode}
                       onClick={() => toggle(item)}
                       className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left transition-transform active:scale-[0.98] disabled:cursor-default disabled:active:scale-100"
@@ -130,13 +168,13 @@ export function ChecklistTask({ room, task, readOnly }: { room: Room; task: Task
                       <span
                         className={cn(
                           "flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors",
-                          item.isCompleted ? "bg-leaf-500 text-white" : "bg-white ring-2 ring-ink-300 ring-inset",
+                          isDone(item) ? "bg-leaf-500 text-white" : "bg-white ring-2 ring-ink-300 ring-inset",
                         )}
                         aria-hidden
                       >
-                        {item.isCompleted && <Check size={18} strokeWidth={3} />}
+                        {isDone(item) && <Check size={18} strokeWidth={3} className="motion-safe:animate-[oar-check-pop_320ms_ease-out]" />}
                       </span>
-                      <span className={cn("min-w-0 text-[15px] break-words", item.isCompleted ? "text-ink-500 line-through" : "text-ink-900")}>
+                      <span className={cn("min-w-0 text-[15px] break-words", isDone(item) ? "text-ink-500 line-through" : "text-ink-900")}>
                         {item.title}
                       </span>
                     </button>

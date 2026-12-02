@@ -1,13 +1,15 @@
 "use client";
 
-import { Check, Pencil, Sailboat, Target, UserRound, type LucideIcon } from "lucide-react";
+import { CalendarDays, Check, CircleCheck, Pencil, Sailboat, Target, UserRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { IconTile, Pill, ProgressRing } from "@/components/ui/App";
 import { cn } from "@/lib/cn";
 import { formatAmount, formatMinutes, formatNumber, formatPercent } from "@/lib/format";
-import { isAdmin, personalTarget } from "@/lib/selectors";
+import { todayKey } from "@/lib/dates";
+import { isAdmin, scheduleLabel, weekProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { Room, Task } from "@/lib/types";
+import { useTaskDate } from "./celebration";
 import { TYPE_ICON } from "./meta";
 import { GoalSheet } from "./GoalSheet";
 import { TaskMenu } from "./TaskMenu";
@@ -44,6 +46,7 @@ export function TaskCard({
   readOnly = false,
   active = false,
   subtitle,
+  trailing,
   children,
 }: {
   room: Room;
@@ -57,12 +60,14 @@ export function TaskCard({
   active?: boolean;
   /** 取代預設的目標小字 */
   subtitle?: React.ReactNode;
+  /** 取代右側的進度圓環（打勾型用大勾勾） */
+  trailing?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const { state } = usePrototype();
   const [goalOpen, setGoalOpen] = useState(false);
   const me = state.currentUserId;
-  const meta = TYPE_ICON[task.trackingType];
+  const meta = task.simpleCheck && task.trackingType === "quantity" ? { icon: CircleCheck, tone: "leaf" as const } : TYPE_ICON[task.trackingType];
   const free = task.trackingType === "free";
   const personal = task.ownerId !== null;
   const hasTarget = !free && target > 0;
@@ -71,15 +76,22 @@ export function TaskCard({
   const canEdit = !readOnly && (personal ? task.ownerId === me : isAdmin(state, room.id, me));
   /** 一次補登多天：時間型、數量型，每個成員都可以 */
   const canBulk = !readOnly && (task.trackingType === "time" || task.trackingType === "quantity") && (!personal || task.ownerId === me);
-  const goalEditable = !readOnly && !personal && (task.trackingType === "time" || task.trackingType === "quantity");
+  const goalEditable = !readOnly && !personal && !task.simpleCheck && (task.trackingType === "time" || task.trackingType === "quantity");
   const hasOwnGoal = state.personalGoals.some((g) => g.taskId === task.id && g.userId === me && g.active);
-  const myGoal = !personal && hasOwnGoal && personalTarget(state, task, me) !== task.targetValue;
+  /** 目標只顯示一個：有個人目標（或個人任務）＝「我的目標」，否則「房間預設」 */
+  const goalWord = personal || hasOwnGoal ? "我的目標" : "房間預設";
+  const schedule = scheduleLabel({ ...task, scheduleDays: task.scheduleDays ?? [] });
   /** 各自目標模式還沒設定自己的目標 → 提示 */
   const needGoal = goalEditable && room.goalMode === "individual" && !hasOwnGoal;
 
+  const goalTarget = (task.trackingType === "time" || task.trackingType === "quantity") && hasTarget;
   const line =
     subtitle ??
-    (free ? (task.description || "寫下今天做了什麼") : hasTarget ? `${PERIOD_SHORT[task.targetPeriod]}${progressText(task, value, target)}` : "還沒有目標");
+    (free
+      ? task.description || "寫下今天做了什麼"
+      : hasTarget
+        ? `${PERIOD_SHORT[task.targetPeriod]}${progressText(task, value, target)}${goalTarget ? `・${goalWord}` : ""}`
+        : "還沒有目標");
 
   return (
     <section
@@ -104,16 +116,6 @@ export function TaskCard({
             {free && !personal && (
               <Pill tone="sand" className="shrink-0 px-2 py-0.5 text-[11px]">
                 不推動船
-              </Pill>
-            )}
-            {personal && (
-              <Pill icon={UserRound} tone="coral" className={cn("shrink-0 px-1.5 py-0.5 text-[11px]", active && "bg-white/20 text-white")}>
-                個人
-              </Pill>
-            )}
-            {myGoal && (
-              <Pill icon={Target} tone="sun" className={cn("shrink-0 px-1.5 py-0.5 text-[11px]", active && "bg-white/20 text-white")}>
-                我的目標
               </Pill>
             )}
           </div>
@@ -142,7 +144,18 @@ export function TaskCard({
           ) : (
             <p className={cn("tabular mt-0.5 truncate text-[13px]", active ? "text-sea-100" : "text-ink-500")}>{line}</p>
           )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+            <Pill icon={CalendarDays} tone="sea" className={cn("px-2 py-0.5 text-[11px]", active && "bg-white/20 text-white")}>
+              {schedule}
+            </Pill>
+            {personal && (
+              <Pill icon={UserRound} tone="coral" className={cn("px-2 py-0.5 text-[11px]", active && "bg-white/20 text-white")}>
+                個人
+              </Pill>
+            )}
+          </div>
         </div>
+        {trailing ?? (
         <ProgressRing
           ratio={ringRatio}
           size={56}
@@ -169,8 +182,10 @@ export function TaskCard({
             <span className={cn("text-[13px] font-bold", active ? "text-sea-100" : "text-ink-300")}>—</span>
           )}
         </ProgressRing>
+        )}
         {(canEdit || canBulk) && <TaskMenu room={room} task={task} onDark={active} canEdit={canEdit} canBulk={canBulk} />}
       </div>
+      {task.timesPerWeek ? <WeekDots task={task} onDark={active} /> : null}
       {children && <div className="mt-4">{children}</div>}
       {goalEditable && <GoalSheet open={goalOpen} onClose={() => setGoalOpen(false)} room={room} task={task} />}
     </section>
@@ -226,5 +241,45 @@ export function RoundButton({
     >
       <Icon size={icon} strokeWidth={2.2} fill={fillIcon ? "currentColor" : "none"} />
     </button>
+  );
+}
+
+const WEEK_LETTERS = ["一", "二", "三", "四", "五", "六", "日"];
+
+/** 一週 N 天：本週 x/N＋週一到週日 7 顆點（做了＝實心、今天＝外圈） */
+export function WeekDots({ task, onDark = false }: { task: Task; onDark?: boolean }) {
+  const { state } = usePrototype();
+  const date = useTaskDate();
+  const today = todayKey();
+  const wp = weekProgress(state, task, state.currentUserId, date);
+  return (
+    <div
+      className={cn("mt-3 flex items-center gap-3 rounded-2xl px-3 py-2", onDark ? "bg-white/15" : wp.done ? "bg-leaf-50" : "bg-sand-50")}
+      aria-label={`本週做了 ${wp.doneDays} 天，目標 ${wp.target} 天`}
+      role="group"
+    >
+      <p className={cn("tabular shrink-0 text-[13px] font-semibold", onDark ? "text-white" : wp.done ? "text-leaf-600" : "text-ink-700")}>
+        本週 <span className="text-[17px] font-bold">{wp.doneDays}</span>/{wp.target}
+        {wp.done && <Check size={14} strokeWidth={3} className="ml-0.5 inline -translate-y-px" aria-hidden />}
+      </p>
+      <ol className="flex flex-1 justify-between" aria-hidden>
+        {wp.days.map((d, i) => {
+          const isToday = d.date === today;
+          const future = d.date > today;
+          return (
+            <li key={d.date} className="flex flex-col items-center gap-0.5">
+              <span
+                className={cn(
+                  "h-3.5 w-3.5 rounded-full transition-colors",
+                  d.done ? (onDark ? "bg-white" : "bg-leaf-500") : onDark ? "bg-white/25" : future ? "bg-sand-200" : "bg-sand-300",
+                  isToday && (onDark ? "ring-2 ring-white ring-offset-2 ring-offset-sea-500" : "ring-2 ring-sea-400 ring-offset-2 ring-offset-sand-50"),
+                )}
+              />
+              <span className={cn("text-[10px] leading-none", onDark ? "text-sea-100" : isToday ? "font-bold text-sea-600" : "text-ink-500")}>{WEEK_LETTERS[i]}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }

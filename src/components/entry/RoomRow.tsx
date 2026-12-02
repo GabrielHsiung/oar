@@ -6,7 +6,9 @@ import { RoomBanner } from "@/components/art";
 import { Pill, ProgressRing } from "@/components/ui/App";
 import { daysLeft, daysUntilStart, journeyDay, journeyLength } from "@/lib/dates";
 import { formatPercent } from "@/lib/format";
-import { getMyTasks, roomProgress, taskDayProgress } from "@/lib/selectors";
+import { getMyTasks, roomProgress, roomStreak, taskDayProgress } from "@/lib/selectors";
+import { todayCounted } from "@/lib/streak-celebrate";
+import { StreakChip } from "@/components/streak/StreakBadge";
 import type { PrototypeState, Room } from "@/lib/types";
 import { GOAL_MODE_ICONS } from "./goal-mode-icons";
 
@@ -76,7 +78,10 @@ export function RoomRow({ state, room }: { state: PrototypeState; room: Room }) 
         <div className="min-w-0 flex-1">
           <p className="truncate text-[16px] font-bold text-ink-900">{room.name}</p>
           <div className="mt-2 flex items-center justify-between gap-2">
-            <ModeIcon size={16} className="shrink-0 text-ink-300" aria-hidden />
+            <span className="flex min-w-0 items-center gap-2">
+              <ModeIcon size={16} className="shrink-0 text-ink-300" aria-hidden />
+              {!ended && <StreakChip days={roomStreak(state, room.id)} lit={todayCounted(state, room.id)} />}
+            </span>
             <CountdownPill room={room} />
           </div>
         </div>

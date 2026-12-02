@@ -4,7 +4,7 @@ import { Moon } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { eachDay, fromDateKey } from "@/lib/dates";
-import { getMyTasks, taskDayProgress } from "@/lib/selectors";
+import { dayStatus } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { DateKey, Room } from "@/lib/types";
 
@@ -42,15 +42,11 @@ export function DayStrip({
 
   const me = state.currentUserId;
   const statuses = useMemo(() => {
-    // checklist 不分天，不算進每日狀態
-    const tasks = getMyTasks(state, room.id, me).filter((t) => t.trackingType !== "checklist");
-    const rest = new Set(state.members.find((m) => m.roomId === room.id && m.userId === me)?.restDates ?? []);
+    // 只看那天「該做」的任務（排到那天、有目標），跟連續天數同一套
     const out = new Map<DateKey, { status: DayState; resting: boolean }>();
     for (const d of days) {
-      const ps = tasks.map((t) => taskDayProgress(state, t, me, d));
-      const done = ps.length > 0 && ps.every((p) => p.done);
-      const some = ps.some((p) => p.records.length > 0);
-      out.set(d, { status: done ? "done" : some ? "some" : "none", resting: rest.has(d) });
+      const st = dayStatus(state, room.id, me, d);
+      out.set(d, { status: st.allDone ? "done" : st.doneCount > 0 || st.anyActivity ? "some" : "none", resting: st.resting });
     }
     return out;
   }, [state, room.id, me, days]);

@@ -1,12 +1,13 @@
 "use client";
 
-import { CalendarCheck, CircleCheck, Hourglass, ListChecks, Lock, Moon, Plus, UserRound, Users } from "lucide-react";
+import { CalendarCheck, CalendarOff, ChevronDown, CircleCheck, Hourglass, ListChecks, Lock, Moon, Plus, UserRound, Users } from "lucide-react";
 import { useState } from "react";
 import { AppBar, Card, IconTile, Pill, ProgressRing } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { diffDays, formatDateLong, fromDateKey, todayKey } from "@/lib/dates";
 import { formatMinutes } from "@/lib/format";
-import { getMyTasks, getRoom, isAdmin, taskDayProgress } from "@/lib/selectors";
+import { cn } from "@/lib/cn";
+import { dayStatus, getMyTasks, getRoom, isAdmin, isScheduledOn, taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { DateKey, Room, Task } from "@/lib/types";
 import { CelebrationScope } from "./celebration";
@@ -15,17 +16,21 @@ import { DayStrip, journeyDays } from "./DayStrip";
 import { FreeTask } from "./FreeTask";
 import { QuantityTask } from "./QuantityTask";
 import { RestDayToggle, useResting } from "./RestDayToggle";
+import { SimpleCheckTask } from "./SimpleCheckTask";
 import { TaskFormSheet } from "./TaskFormSheet";
 import { TimeTask } from "./TimeTask";
 
 function TaskItem({ room, task, readOnly, date }: { room: Room; task: Task; readOnly: boolean; date: DateKey }) {
+  if (task.simpleCheck && task.trackingType !== "checklist" && task.trackingType !== "free") {
+    return <SimpleCheckTask room={room} task={task} readOnly={readOnly} date={date} />;
+  }
   switch (task.trackingType) {
     case "time":
       return <TimeTask room={room} task={task} readOnly={readOnly} date={date} />;
     case "quantity":
       return <QuantityTask room={room} task={task} readOnly={readOnly} date={date} />;
     case "checklist":
-      return <ChecklistTask room={room} task={task} readOnly={readOnly} />;
+      return <ChecklistTask room={room} task={task} readOnly={readOnly} date={date} />;
     case "free":
       return <FreeTask room={room} task={task} readOnly={readOnly} date={date} />;
   }
@@ -53,6 +58,7 @@ export function TasksView({ roomId }: { roomId: string }) {
   const today = todayKey();
   /** 選的日期；null＝今天（跨午夜時自動跟著換） */
   const [picked, setPicked] = useState<DateKey | null>(null);
+  const [offOpen, setOffOpen] = useState(false);
   const room = getRoom(state, roomId);
   if (!room) return null;
 
@@ -62,15 +68,23 @@ export function TasksView({ roomId }: { roomId: string }) {
   const pick = (d: DateKey) => setPicked(d === today ? null : d);
   const me = state.currentUserId;
   const tasks = getMyTasks(state, roomId, me);
-  const shared = tasks.filter((t) => t.ownerId === null);
-  const mine = tasks.filter((t) => t.ownerId === me);
+  const scheduled = (t: Task) => isScheduledOn({ ...t, scheduleDays: t.scheduleDays ?? [] }, date);
+  const shared = tasks.filter((t) => t.ownerId === null && scheduled(t));
+  const sharedCount = tasks.filter((t) => t.ownerId === null).length;
+  const mine = tasks.filter((t) => t.ownerId === me && scheduled(t));
+  /** 這天沒排到的任務：收進最下面的摺疊區，不算進度 */
+  const off = tasks.filter((t) => !scheduled(t));
   const progress = tasks.map((t) => taskDayProgress(state, t, me, date));
+  /** 該做的任務（排到這天、有目標）；跟連續天數、團隊看板同一套算法 */
+  const status = dayStatus(state, roomId, me, date);
   const restedThatDay = state.members.find((m) => m.roomId === roomId && m.userId === me)?.restDates.includes(date) ?? false;
   const dayLabel = isToday ? "今日" : "當天";
   const pickedDate = fromDateKey(date);
-  const doneCount = progress.filter((p) => p.done).length;
+  const doneCount = status.doneCount;
+  const totalCount = status.total;
   const minutes = progress.filter((p) => p.task.trackingType === "time").reduce((acc, p) => acc + p.value, 0);
-  const allDone = tasks.length > 0 && doneCount === tasks.length;
+  const allDone = status.allDone;
+  const offWord = isToday ? "今天" : "這天";
   const readOnly = room.status === "ended";
   const admin = isAdmin(state, roomId, me);
 
@@ -137,23 +151,29 @@ export function TasksView({ roomId }: { roomId: string }) {
           /* 摘要卡：今日整體完成 */
           <Card className="flex items-center gap-5">
             <ProgressRing
-              ratio={doneCount / tasks.length}
+              ratio={totalCount ? doneCount / totalCount : status.anyActivity ? 1 : 0}
               size={96}
               stroke={9}
               tone="leaf"
-              label={`${dayLabel}完成 ${doneCount} / ${tasks.length} 個任務`}
+              label={totalCount ? `${dayLabel}完成 ${doneCount} / ${totalCount} 個該做的任務` : `${dayLabel}沒有排定的任務`}
             >
-              <span className="tabular text-[22px] font-bold text-ink-900">
-                {doneCount}
-                <span className="text-[15px] font-semibold text-ink-500">/{tasks.length}</span>
-              </span>
+              {totalCount ? (
+                <span className="tabular text-[22px] font-bold text-ink-900">
+                  {doneCount}
+                  <span className="text-[15px] font-semibold text-ink-500">/{totalCount}</span>
+                </span>
+              ) : (
+                <Moon size={26} className="text-sun-700" aria-hidden />
+              )}
             </ProgressRing>
             <div className="min-w-0 flex-1 space-y-3">
               <div className="flex items-center gap-2.5">
                 <IconTile icon={CircleCheck} tone="leaf" size="sm" />
                 <div className="min-w-0">
-                  <p className="tabular text-[17px] leading-tight font-bold text-ink-900">{allDone ? "全部完成" : `${doneCount} 完成`}</p>
-                  <p className="text-[11px] text-ink-500">{dayLabel}任務</p>
+                  <p className="tabular text-[17px] leading-tight font-bold text-ink-900">
+                    {allDone ? "全部完成" : totalCount ? `${doneCount} 完成` : "沒有排定"}
+                  </p>
+                  <p className="text-[11px] text-ink-500">{dayLabel}該做的任務</p>
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
@@ -171,7 +191,9 @@ export function TasksView({ roomId }: { roomId: string }) {
         <GroupTitle icon={Users} count={shared.length}>
           共同任務
         </GroupTitle>
-        {shared.length === 0 ? (
+        {shared.length === 0 && sharedCount > 0 ? (
+          <p className="px-1 text-[13px] text-ink-500">{offWord}沒有排共同任務，可以休息一下</p>
+        ) : shared.length === 0 ? (
           <Card className="flex flex-col items-center py-8 text-center">
             <IconTile icon={ListChecks} tone="sand" size="xl" />
             <p className="mt-3 text-[15px] font-semibold text-ink-900">還沒有共同任務</p>
@@ -220,6 +242,34 @@ export function TasksView({ roomId }: { roomId: string }) {
             </span>
             加我的小任務
           </button>
+        )}
+
+        {off.length > 0 && (
+          <div className="mt-8">
+            <button
+              type="button"
+              aria-expanded={offOpen}
+              aria-controls="off-tasks"
+              onClick={() => setOffOpen((v) => !v)}
+              className="flex h-14 w-full items-center gap-3 rounded-2xl bg-sand-100 px-4 text-left transition-transform active:scale-[0.98]"
+            >
+              <CalendarOff size={20} className="shrink-0 text-ink-500" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold text-ink-700">
+                  {offWord}沒排的任務（{off.length}）
+                </span>
+                <span className="block text-[12px] text-ink-500">不算進{offWord}的進度，想做還是可以記</span>
+              </span>
+              <ChevronDown size={20} className={cn("shrink-0 text-ink-500 transition-transform", offOpen && "rotate-180")} aria-hidden />
+            </button>
+            {offOpen && (
+              <div id="off-tasks" className="mt-3 space-y-3 opacity-90">
+                {off.map((task) => (
+                  <TaskItem key={`${task.id}-${date}`} room={room} task={task} readOnly={readOnly} date={date} />
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {!readOnly && (

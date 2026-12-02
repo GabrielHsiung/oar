@@ -1,7 +1,11 @@
 "use client";
 
-import { CircleCheck, ClockPlus, History, Maximize2, Pause, Play, Square, Timer, X } from "lucide-react";
+import { CircleCheck, ClockPlus, Coffee, History, Maximize2, NotebookPen, Pause, Play, Square, Timer, X } from "lucide-react";
 import { useState } from "react";
+import { FinishSheet } from "@/components/timer/FinishSheet";
+import { clearTimerLocal } from "@/components/timer/local";
+import { TimerScene } from "@/components/timer/TimerScene";
+import { pomoLabel, usePomodoro } from "@/components/timer/usePomodoro";
 import { Pill } from "@/components/ui/App";
 import { useToast } from "@/components/ui/Toast";
 import { todayKey } from "@/lib/dates";
@@ -31,8 +35,6 @@ export function TimeTask({ room, task, readOnly, date = todayKey() }: { room: Ro
   const [listOpen, setListOpen] = useState(readOnly);
   const [focus, setFocus] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  /** 計時剛結束：問「記一下這次做了什麼？」 */
-  const [afterOpen, setAfterOpen] = useState(false);
 
   const me = state.currentUserId;
   const p = taskDayProgress(state, task, me, date);
@@ -42,12 +44,6 @@ export function TimeTask({ room, task, readOnly, date = todayKey() }: { room: Ro
   const records = [...p.records].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const listId = `records-${task.id}`;
   const editing = editingId ? state.records.find((r) => r.id === editingId) : undefined;
-  /** 我在這個任務最新的一筆計時紀錄（跨午夜的計時日期可能是昨天，所以不限今天） */
-  const lastTimer = afterOpen
-    ? state.records
-        .filter((r) => r.taskId === task.id && r.userId === me && r.recordSource === "timer")
-        .reduce<TaskRecord | undefined>((a, r) => (!a || r.createdAt > a.createdAt ? r : a), undefined)
-    : undefined;
 
   /** 存下 minutes 後的回饋（剛好達標的煙火由 CelebrationScope 負責） */
   const announce = (minutes: number, verb: string) => {
@@ -86,14 +82,11 @@ export function TimeTask({ room, task, readOnly, date = todayKey() }: { room: Ro
       {mine ? (
         <ActiveTimer
           session={mine}
+          room={room}
           task={task}
           recorded={p.value}
           target={p.target}
-          onFinished={(m) => {
-            announce(m, "已記錄");
-            setListOpen(true);
-            setAfterOpen(true);
-          }}
+          onFinished={() => setListOpen(true)}
           onOpenFocus={() => setFocus(true)}
           focus={focus}
           onCloseFocus={() => setFocus(false)}
@@ -169,7 +162,6 @@ export function TimeTask({ room, task, readOnly, date = todayKey() }: { room: Ro
       {!readOnly && (
         <>
           <RecordEditSheet open={editing !== undefined} onClose={() => setEditingId(null)} record={editing} task={task} />
-          <RecordEditSheet open={afterOpen} onClose={() => setAfterOpen(false)} record={lastTimer} task={task} mode="after" />
         </>
       )}
     </TaskCard>
@@ -201,9 +193,14 @@ function TimeRecord({ r, onDark, onEdit }: { r: TaskRecord; onDark: boolean; onE
   );
 }
 
-/** 進行中的計時：大字碼錶（點了開專注模式）、暫停／繼續、結束、取消 */
+/**
+ * 進行中的計時：依房間封面的小動畫、大字碼錶（點了開專注模式）、暫停／繼續、結束、取消。
+ * 結束 → 「記一下這段」sheet（備註／照片／私人心得／也算進其他任務），按存下才結算。
+ * 暫停時多一顆「寫備註」。
+ */
 function ActiveTimer({
   session,
+  room,
   task,
   recorded,
   target,
@@ -213,6 +210,7 @@ function ActiveTimer({
   onCloseFocus,
 }: {
   session: TaskSession;
+  room: Room;
   task: Task;
   recorded: number;
   target: number;
@@ -223,26 +221,20 @@ function ActiveTimer({
 }) {
   const { actions } = usePrototype();
   const toast = useToast();
-  const arm = useCelebrateArm();
   const now = useNow(1000);
+  const pomo = usePomodoro(session, now);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [sheet, setSheet] = useState<"finish" | "note" | null>(null);
   const running = session.status === "running";
   const elapsed = sessionElapsedSeconds(session, now);
   const withThis = recorded + elapsed / 60;
   const reachedNow = target > 0 && withThis >= target && recorded < target;
+  const pomoText = pomoLabel(pomo);
+  const resting = pomo.active && pomo.state.phase !== "work";
 
   const pauseOrResume = () => {
     const r = running ? actions.pauseTimer() : actions.resumeTimer();
     if (!r.ok) toast(r.error, "error");
-  };
-
-  const finish = () => {
-    arm();
-    const r = actions.finishTimer();
-    if (r.ok) {
-      onCloseFocus();
-      onFinished(r.minutes ?? 0);
-    } else toast(r.error, "info");
   };
 
   return (
@@ -251,11 +243,12 @@ function ActiveTimer({
         type="button"
         onClick={onOpenFocus}
         aria-label={`專注模式，已前進 ${formatStopwatch(elapsed)}`}
-        className="group mx-auto flex flex-col items-center rounded-3xl px-4 py-1 transition-transform active:scale-[0.98]"
+        className="group mx-auto flex w-full flex-col items-center rounded-3xl px-4 py-1 transition-transform active:scale-[0.98]"
       >
+        <TimerScene cover={room.cover} running={running} height={112} className="mb-1" />
         <span className="flex items-center gap-1.5 text-[12px] font-medium text-sea-100">
-          {running ? <span className="h-2 w-2 rounded-full bg-white" aria-hidden /> : <Pause size={12} aria-hidden />}
-          {running ? "前進中" : "暫停"}
+          {resting ? <Coffee size={12} aria-hidden /> : running ? <span className="h-2 w-2 rounded-full bg-white" aria-hidden /> : <Pause size={12} aria-hidden />}
+          {pomoText ?? (running ? "前進中" : "暫停")}
           <Maximize2 size={12} aria-hidden className="opacity-70" />
         </span>
         <span className="tabular mt-1 text-[52px] leading-none font-bold tracking-tight text-white" aria-hidden>
@@ -272,8 +265,18 @@ function ActiveTimer({
       <div className="mt-4 flex items-center justify-center gap-5">
         <RoundButton icon={X} label="取消這次計時" variant="glass" onClick={() => setConfirmCancel(true)} />
         <RoundButton icon={running ? Pause : Play} label={running ? "暫停" : "繼續"} size={56} variant="glass" fillIcon onClick={pauseOrResume} />
-        <RoundButton icon={Square} label="結束並記錄" size={64} variant="white" fillIcon iconSize={22} onClick={finish} />
+        <RoundButton icon={Square} label="結束並記錄" size={64} variant="white" fillIcon iconSize={22} onClick={() => setSheet("finish")} />
       </div>
+      {!running && (
+        <button
+          type="button"
+          onClick={() => setSheet("note")}
+          className="mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-white/15 px-4 text-[14px] font-medium text-white transition-transform active:scale-95"
+        >
+          <NotebookPen size={16} aria-hidden />
+          寫備註
+        </button>
+      )}
 
       <ConfirmSheet
         open={confirmCancel}
@@ -282,21 +285,33 @@ function ActiveTimer({
         body={`${formatStopwatch(elapsed)} 不會存成紀錄。`}
         confirmLabel="取消計時"
         onConfirm={() => {
+          clearTimerLocal(session.id);
           actions.cancelTimer();
           onCloseFocus();
           toast("已取消這次計時", "info");
         }}
       />
 
+      <FinishSheet
+        open={sheet !== null}
+        mode={sheet ?? "finish"}
+        onClose={() => setSheet(null)}
+        onFinished={(m) => {
+          onCloseFocus();
+          onFinished(m);
+        }}
+      />
+
       {focus && (
         <FocusOverlay
           title={task.title}
-          elapsed={elapsed}
-          running={running}
+          cover={room.cover}
+          session={session}
           recorded={recorded}
           target={target}
           onPauseResume={pauseOrResume}
-          onFinish={finish}
+          onFinish={() => setSheet("finish")}
+          onNote={() => setSheet("note")}
           onClose={onCloseFocus}
         />
       )}

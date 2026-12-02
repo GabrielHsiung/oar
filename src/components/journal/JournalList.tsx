@@ -1,7 +1,8 @@
 "use client";
 
 import { addDays, formatDateLong, todayKey } from "@/lib/dates";
-import { getProfile } from "@/lib/selectors";
+import { Card } from "@/components/ui/App";
+import { getProfile, getTask } from "@/lib/selectors";
 import type { DateKey, ID, JournalEntry, PrototypeState } from "@/lib/types";
 import { ActionRecordItem } from "./ActionRecordItem";
 import { JournalEntryItem } from "./JournalEntryItem";
@@ -13,7 +14,7 @@ export function dayLabel(date: DateKey, today: DateKey = todayKey()): string {
   return formatDateLong(date);
 }
 
-/** 依日期分組的時間軸：心得卡片＋行動紀錄卡片（新的在上） */
+/** 依日期分組的 Threads 式動態：每天一張卡，裡面是心得與行動紀錄貼文（新的在上） */
 export function JournalList({
   state,
   roomId,
@@ -35,12 +36,14 @@ export function JournalList({
       {days.map(({ date, items }) => (
         <section key={date} aria-label={formatDateLong(date)}>
           <h3 className="mb-2 px-1 text-[13px] font-semibold text-ink-500">{dayLabel(date, today)}</h3>
-          <div className="space-y-3">
+          <Card className="divide-y divide-line py-0.5">
             {items.map((it) =>
               it.kind === "journal" ? (
                 <JournalEntryItem
                   key={`j-${it.id}`}
+                  roomId={roomId}
                   entry={it.entry}
+                  taskTitle={it.entry.taskId ? getTask(state, it.entry.taskId)?.title : undefined}
                   author={getProfile(state, it.userId)}
                   mine={it.userId === me}
                   onEdit={() => onEdit(it.entry)}
@@ -57,7 +60,7 @@ export function JournalList({
                 />
               ),
             )}
-          </div>
+          </Card>
         </section>
       ))}
     </div>
