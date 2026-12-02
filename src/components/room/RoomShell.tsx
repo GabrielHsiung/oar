@@ -54,7 +54,7 @@ export function RoomShell({ roomId, children }: { roomId: string; children: Reac
     { href: `${base}/tasks`, label: "任務", Icon: ListChecks, match: (p: string) => p.startsWith(`${base}/tasks`) },
     { href: `${base}/chat`, label: "聊天", Icon: MessageCircle, match: (p: string) => p.startsWith(`${base}/chat`) },
     { href: `${base}/journal`, label: "日誌", Icon: BookHeart, match: (p: string) => p.startsWith(`${base}/journal`) },
-    { href: `${base}/progress`, label: "進度", Icon: ChartNoAxesColumn, match: (p: string) => p.startsWith(`${base}/progress`) },
+    { href: `${base}/progress`, label: "進度", Icon: ChartNoAxesColumn, match: (p: string) => p.startsWith(`${base}/progress`) || p.startsWith(`${base}/review`) || p.startsWith(`${base}/quiz`) },
   ];
 
   const chatUnread = unreadCount(state, roomId, ["chat"]);

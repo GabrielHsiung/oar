@@ -7,6 +7,7 @@ import { SharedResult } from "@/components/progress/SharedResult";
 import { StatsGrid } from "@/components/progress/StatsGrid";
 import { TodayCard } from "@/components/progress/TodayCard";
 import { TrendLine } from "@/components/progress/TrendLine";
+import { ReviewCard } from "@/components/review/ReviewCard";
 import { AppBar } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { todayKey } from "@/lib/dates";
@@ -34,6 +35,8 @@ export default function ProgressPage() {
 
       <div className="space-y-3">
         {main && <TodayCard p={taskDayProgress(state, main, me, today)} />}
+
+        <ReviewCard roomId={roomId} showQuizCount />
 
         <StatsGrid
           days={sTask ? achievedDays(points, restDates, today) : null}

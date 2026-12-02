@@ -1,21 +1,87 @@
 "use client";
 
-import { MoreHorizontal, Plus, Sailboat, Ticket, Trophy } from "lucide-react";
+import { ChevronRight, Clock, Compass, MoreHorizontal, Plus, Sailboat, Ticket, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Voyage } from "@/components/boat/Voyage";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { ResetDemoButton } from "@/components/entry/ResetDemoButton";
+import { usePublicRooms } from "@/components/explore/usePublicRooms";
 import { RoomRow } from "@/components/entry/RoomRow";
 import { BestStreakCard } from "@/components/streak/BestStreakCard";
 import { ProfileAvatar } from "@/components/ui/Avatar";
-import { ActionTile, AppBar, Card, CircleButton, Pill, SectionTitle } from "@/components/ui/App";
+import { ActionTile, AppBar, Card, CircleButton, IconTile, Pill, SectionTitle } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { Sheet } from "@/components/ui/Sheet";
-import { getMyRooms, getProfile } from "@/lib/selectors";
+import { useToast } from "@/components/ui/Toast";
+import { formatRelative } from "@/lib/dates";
+import { getMyRooms, getProfile, myJoinRequests } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+
+/** 探索公開房間的入口卡 */
+function ExploreEntry() {
+  return (
+    <Link
+      href="/explore"
+      className="press anim-in mt-6 flex min-h-16 items-center gap-3 rounded-3xl bg-white p-3 pr-2 shadow-[var(--shadow-card)] focus-visible:outline-2 focus-visible:outline-sea-500"
+    >
+      <IconTile icon={Compass} tone="leaf" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-bold text-ink-900">探索公開房間</span>
+        <span className="block truncate text-[13px] text-ink-500">找到一起前進的夥伴，申請加入</span>
+      </span>
+      <ChevronRight size={18} className="shrink-0 text-ink-300" aria-hidden />
+    </Link>
+  );
+}
+
+/** 我的申請（還在等房主核可的）；房名從公開房間清單拿（非成員的房間不在 state.rooms 裡） */
+function MyJoinRequests() {
+  const { state, actions } = usePrototype();
+  const toast = useToast();
+  const pending = myJoinRequests(state).filter((j) => j.status === "pending");
+  const { rooms } = usePublicRooms(pending.length > 0);
+  if (!pending.length) return null;
+
+  const nameOf = (roomId: string) =>
+    rooms?.find((r) => r.id === roomId)?.name ?? state.rooms.find((r) => r.id === roomId)?.name ?? (rooms ? "公開房間" : "載入中…");
+
+  const cancel = (id: string) => {
+    const r = actions.cancelJoinRequest(id);
+    if (!r.ok) return toast(r.error, "error");
+    toast("已取消申請");
+  };
+
+  return (
+    <>
+      <SectionTitle action={<Pill icon={Clock} tone="sun" className="tabular">{pending.length}</Pill>}>我的申請</SectionTitle>
+      <Card className="py-1.5">
+        <ul className="divide-y divide-line">
+          {pending.map((j) => (
+            <li key={j.id} className="flex min-h-14 items-center gap-3 py-2">
+              <Link href={`/explore?room=${encodeURIComponent(j.roomId)}`} className="press-row flex min-w-0 flex-1 items-center gap-3">
+                <IconTile icon={Clock} tone="sun" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold text-ink-900">{nameOf(j.roomId)}</span>
+                  <span className="block truncate text-[13px] text-ink-500">等房主核可・{formatRelative(j.createdAt)}送出</span>
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => cancel(j.id)}
+                className="press h-11 shrink-0 rounded-full bg-sand-100 px-4 text-[14px] font-semibold text-ink-700"
+              >
+                取消
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </>
+  );
+}
 
 /** B-3 我的旅程：進行中與已完成的房間 */
 export default function RoomsPage() {
@@ -75,9 +141,10 @@ export default function RoomsPage() {
               <p className="text-[15px] font-semibold text-ink-900">還沒有旅程，出發吧</p>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="mt-3 grid grid-cols-3 gap-2.5">
             <ActionTile icon={Plus} tone="sea" label="建立房間" href="/rooms/new" />
             <ActionTile icon={Ticket} tone="sun" label="加入房間" href="/join" />
+            <ActionTile icon={Compass} tone="leaf" label="探索公開房間" href="/explore" />
           </div>
         </>
       ) : (
@@ -93,9 +160,10 @@ export default function RoomsPage() {
               ))}
             </ul>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-2.5">
               <ActionTile icon={Plus} tone="sea" label="建立房間" href="/rooms/new" />
               <ActionTile icon={Ticket} tone="sun" label="加入房間" href="/join" />
+              <ActionTile icon={Compass} tone="leaf" label="探索公開房間" href="/explore" />
             </div>
           )}
 
@@ -109,8 +177,12 @@ export default function RoomsPage() {
               </ul>
             </>
           )}
+
+          {active.length > 0 && <ExploreEntry />}
         </>
       )}
+
+      <MyJoinRequests />
 
       <Sheet open={menu} onClose={() => setMenu(false)} title="更多">
         <Card className="py-1">{isSupabaseConfigured ? <SignOutButton /> : <ResetDemoButton onDone={() => setMenu(false)} />}</Card>

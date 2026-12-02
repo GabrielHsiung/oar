@@ -4,7 +4,7 @@ import { safeNextPath } from "@/components/auth/next-path";
 import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 
 /** 需要登入才能進入的路徑 */
-const PROTECTED = [/^\/rooms(\/|$)/, /^\/join(\/|$)/, /^\/welcome(\/|$)/, /^\/r\//];
+const PROTECTED = [/^\/rooms(\/|$)/, /^\/explore(\/|$)/, /^\/join(\/|$)/, /^\/welcome(\/|$)/, /^\/r\//];
 
 /**
  * 正式模式：刷新 Supabase session cookie，並保護需要登入的頁面。

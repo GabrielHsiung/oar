@@ -3,7 +3,9 @@
 import { ChevronRight, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { JoinRequestBanner } from "@/components/explore/JoinRequestBanner";
 import { ActivityFeed } from "@/components/home/ActivityFeed";
+import { ReviewCard } from "@/components/review/ReviewCard";
 import { MissionSummary } from "@/components/home/MissionSummary";
 import { QuickStart } from "@/components/home/QuickStart";
 import { RoomHeader } from "@/components/home/RoomHeader";
@@ -40,6 +42,7 @@ export default function RoomHomePage() {
       <RoomHeader room={room} badge={!ended ? <StreakButton roomId={roomId} /> : undefined} />
 
       <div className="space-y-3">
+        <JoinRequestBanner roomId={roomId} />
         {ended && (
           <div className="flex items-center gap-3 rounded-3xl bg-leaf-100 p-4 shadow-[var(--shadow-card)]">
             <IconTile icon={Trophy} tone="leaf" solid size="lg" />
@@ -87,6 +90,9 @@ export default function RoomHomePage() {
       )}
 
       <SectionTitle>旅程累積</SectionTitle>
+      <div className="mb-3">
+        <ReviewCard roomId={roomId} />
+      </div>
       {progress.enabled ? (
         <>
           <SharedProgress room={room} progress={progress} memberCount={memberCount} />

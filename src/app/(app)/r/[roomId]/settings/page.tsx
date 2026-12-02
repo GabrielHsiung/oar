@@ -6,6 +6,7 @@ import { useState } from "react";
 import { InviteSheet } from "@/components/home/InviteSheet";
 import { NotifyToaster } from "@/components/notify/NotifyToaster";
 import { GOAL_MODES } from "@/components/settings/GoalModePicker";
+import { JoinRequests } from "@/components/settings/JoinRequests";
 import { NotifySettings } from "@/components/settings/NotifySettings";
 import { PushSettings } from "@/components/settings/PushSettings";
 import { ReminderSettings } from "@/components/settings/ReminderSettings";
@@ -61,6 +62,13 @@ export default function RoomSettingsPage() {
           </span>
         }
       />
+
+      {admin && active && (
+        <>
+          <JoinRequests roomId={roomId} />
+          <SectionTitle>房間</SectionTitle>
+        </>
+      )}
 
       {admin && active ? (
         <RoomSettingsForm key={room.id} room={room} memberCount={memberCount} />

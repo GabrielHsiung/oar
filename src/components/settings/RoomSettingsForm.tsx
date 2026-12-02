@@ -4,6 +4,7 @@ import {
   CalendarDays,
   CalendarRange,
   Flag,
+  Globe,
   Infinity as InfinityIcon,
   Info,
   ListChecks,
@@ -91,7 +92,7 @@ function Note({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** 房主的房間設定：名稱、封面、期間、目標模式、人數上限 */
+/** 房主的房間設定：名稱、封面、期間、目標模式、公開到探索、人數上限 */
 export function RoomSettingsForm({ room, memberCount }: { room: Room; memberCount: number }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
@@ -117,6 +118,16 @@ export function RoomSettingsForm({ room, memberCount }: { room: Room; memberCoun
     (usesUnit && d.goalUnit.trim() !== room.goalUnit) ||
     d.memberLimit !== room.memberLimit;
   const days = endDate ? journeyLength(d.startDate, endDate) : null;
+
+  // 公開設定：切換就生效，不必按儲存
+  const setVisibility = (on: boolean) => {
+    const r = actions.updateRoomSettings(room.id, { visibility: on ? "public" : "private" });
+    if (!r.ok) {
+      toast(r.error, "error");
+      return;
+    }
+    toast(on ? "已公開到探索" : "已設為不公開，探索看不到了", "success");
+  };
 
   const save = () => {
     if (!d.name.trim()) return setError("房間名稱不能空白。");
@@ -274,6 +285,19 @@ export function RoomSettingsForm({ room, memberCount }: { room: Room; memberCoun
         )}
         {d.goalMode === "none" && <Note>不顯示船，每個人看自己的進度</Note>}
         {checklist && d.goalMode !== "none" && <Note>目標＝共同里程碑的數量，在「任務」的 Checklist 調整</Note>}
+      </Card>
+
+      <SectionTitle>公開到探索</SectionTitle>
+      <Card className="space-y-2 py-1.5 pb-3">
+        <ToggleRow
+          icon={Globe}
+          tone={room.visibility === "public" ? "leaf" : "sand"}
+          title="公開到探索"
+          subtitle={room.visibility === "public" ? "大家都找得到這個房間" : "只有拿到邀請碼的人能加入"}
+          on={room.visibility === "public"}
+          onChange={setVisibility}
+        />
+        <Note>公開後，所有人都能在探索看到這個房間並申請加入，要你核可才會加入；邀請碼照樣可以用</Note>
       </Card>
 
       <SectionTitle>人數上限</SectionTitle>
