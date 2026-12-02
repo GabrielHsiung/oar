@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChatComposer } from "@/components/chat/ChatComposer";
+import { ChatComposer, type ChatComposerHandle } from "@/components/chat/ChatComposer";
 import { ChatEmpty } from "@/components/chat/ChatEmpty";
 import { ChatHeader } from "@/components/chat/ChatHeader";
 import { buildRows, chatDayLabel } from "@/components/chat/format";
@@ -14,7 +14,7 @@ import { Page } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
 import { getProfile, getRoom, getRoomMembers, myNotifications, roomMessages } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
-import type { ChatMessage } from "@/lib/types";
+import type { ChatMessage, Profile } from "@/lib/types";
 
 /** 離底部多近算「在最底」 */
 const NEAR_BOTTOM_PX = 120;
@@ -30,17 +30,23 @@ export default function ChatPage() {
   const [showJump, setShowJump] = useState(false);
   const atBottom = useRef(true);
   const list = useRef<HTMLDivElement>(null);
+  const composer = useRef<ChatComposerHandle>(null);
 
   const room = getRoom(state, roomId);
   const messages = roomMessages(state, roomId);
   const rows = buildRows(messages);
   const members = getRoomMembers(state, roomId);
   const me = state.currentUserId;
+  const people = members.map((m) => m.profile);
+  const others = people.filter((p) => p.id !== me);
   const last = messages[messages.length - 1];
 
   const scrollToBottom = useCallback((smooth: boolean) => {
     const el = scrollRoot();
-    window.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    window.scrollTo({
+      top: el.scrollHeight,
+      behavior: smooth ? "smooth" : "auto",
+    });
     atBottom.current = true;
     setShowJump(false);
   }, []);
@@ -100,6 +106,8 @@ export default function ChatPage() {
     if (!r.ok) toast(r.error, "error");
   };
 
+  const mention = (p: Profile) => composer.current?.insertMention(p.displayName);
+
   const confirmRecall = (m: ChatMessage) => {
     const r = actions.deleteMessage(m.id);
     setRecall(null);
@@ -125,6 +133,9 @@ export default function ChatPage() {
                   first={first}
                   last={isLast}
                   onRecall={setRecall}
+                  people={people}
+                  meId={me}
+                  onMention={members.some((m) => m.userId === message.userId) ? mention : undefined}
                 />
               </MessageRow>
             ))}
@@ -136,7 +147,14 @@ export default function ChatPage() {
 
       {dock &&
         createPortal(
-          <ChatComposer roomId={roomId} showJump={showJump} onJump={() => scrollToBottom(true)} onSent={() => scrollToBottom(true)} />,
+          <ChatComposer
+            ref={composer}
+            roomId={roomId}
+            members={others}
+            showJump={showJump}
+            onJump={() => scrollToBottom(true)}
+            onSent={() => scrollToBottom(true)}
+          />,
           dock,
         )}
     </Page>

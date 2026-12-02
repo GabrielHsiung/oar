@@ -69,6 +69,8 @@ export function TaskCard({
   const ringRatio = free ? (done ? 1 : 0) : ratio;
 
   const canEdit = !readOnly && (personal ? task.ownerId === me : isAdmin(state, room.id, me));
+  /** 一次補登多天：時間型、數量型，每個成員都可以 */
+  const canBulk = !readOnly && (task.trackingType === "time" || task.trackingType === "quantity") && (!personal || task.ownerId === me);
   const goalEditable = !readOnly && !personal && (task.trackingType === "time" || task.trackingType === "quantity");
   const hasOwnGoal = state.personalGoals.some((g) => g.taskId === task.id && g.userId === me && g.active);
   const myGoal = !personal && hasOwnGoal && personalTarget(state, task, me) !== task.targetValue;
@@ -167,7 +169,7 @@ export function TaskCard({
             <span className={cn("text-[13px] font-bold", active ? "text-sea-100" : "text-ink-300")}>—</span>
           )}
         </ProgressRing>
-        {canEdit && <TaskMenu room={room} task={task} onDark={active} />}
+        {(canEdit || canBulk) && <TaskMenu room={room} task={task} onDark={active} canEdit={canEdit} canBulk={canBulk} />}
       </div>
       {children && <div className="mt-4">{children}</div>}
       {goalEditable && <GoalSheet open={goalOpen} onClose={() => setGoalOpen(false)} room={room} task={task} />}

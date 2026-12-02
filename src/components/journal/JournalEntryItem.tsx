@@ -1,12 +1,12 @@
 "use client";
 
-import { Lock, Pencil, Trash2, type LucideIcon } from "lucide-react";
+import { Lock, NotebookPen, Pencil, Trash2, type LucideIcon } from "lucide-react";
 import { Card, Pill } from "@/components/ui/App";
 import { Avatar } from "@/components/ui/Avatar";
 import { formatClock } from "@/lib/dates";
 import type { JournalEntry, Profile } from "@/lib/types";
 
-/** 一則日誌卡片：頭像、名字、時間、私人 Pill；自己的有編輯／刪除圓鈕 */
+/** 一則心得卡片：頭像、名字、時間、「心得」與私人 Pill；自己的有編輯／刪除圓鈕 */
 export function JournalEntryItem({
   entry,
   author,
@@ -25,7 +25,7 @@ export function JournalEntryItem({
   return (
     <Card as="article">
       <div className="flex items-center gap-3">
-        <Avatar name={name} tone={author?.avatarTone ?? "sand"} size="md" />
+        <Avatar name={name} tone={author?.avatarTone ?? "sand"} photo={author?.avatarPhoto} size="md" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold text-ink-900">{mine ? `${name}（我）` : name}</p>
           <p className="tabular text-[12px] text-ink-500">
@@ -33,15 +33,18 @@ export function JournalEntryItem({
             {edited && "・已編輯"}
           </p>
         </div>
+        <Pill icon={NotebookPen} tone="sea" className="shrink-0">
+          心得
+        </Pill>
         {entry.visibility === "private" && (
-          <Pill icon={Lock} tone="sand" className="shrink-0">
-            私人
+          <Pill icon={Lock} tone="sand" className="shrink-0 px-1.5">
+            <span className="sr-only">私人</span>
           </Pill>
         )}
         {mine && (
           <div className="flex shrink-0 gap-1.5">
-            <RoundIcon icon={Pencil} label="編輯這則紀錄" onClick={onEdit} />
-            <RoundIcon icon={Trash2} label="刪除這則紀錄" onClick={onDelete} />
+            <RoundIcon icon={Pencil} label="編輯這則心得" onClick={onEdit} />
+            <RoundIcon icon={Trash2} label="刪除這則心得" onClick={onDelete} />
           </div>
         )}
       </div>

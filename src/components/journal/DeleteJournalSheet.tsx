@@ -20,12 +20,12 @@ export function DeleteJournalSheet({ entry, onClose }: { entry: JournalEntry | n
       toast(res.error, "error");
       return;
     }
-    toast("已刪除這則紀錄", "success");
+    toast("已刪除這則心得", "success");
     onClose();
   };
 
   return (
-    <Sheet open={!!entry} onClose={onClose} title="刪除這則紀錄？">
+    <Sheet open={!!entry} onClose={onClose} title="刪除這則心得？">
       {entry && (
         <div className="space-y-4">
           <div className="flex items-start gap-3 rounded-3xl bg-white p-4 shadow-[var(--shadow-card)]">

@@ -26,17 +26,32 @@ const toneSolid: Record<Tone, string> = {
   ink: "bg-ink-900 text-white",
 };
 
-/** App 卡片：白底、大圓角、柔和陰影 */
+/** 進場動畫的共用 props：animate=false 關閉；i 指定錯開順序（不給就依兄弟順序自動錯開） */
+interface AnimProps {
+  animate?: boolean;
+  i?: number;
+}
+function animStyle(i?: number): React.CSSProperties | undefined {
+  return i === undefined ? undefined : ({ "--i": i } as React.CSSProperties);
+}
+
+/** App 卡片：白底、大圓角、柔和陰影；預設進場時淡入上移（animate={false} 關閉） */
 export function Card({
   children,
   className,
   as: As = "div",
+  animate = true,
+  i,
 }: {
   children: React.ReactNode;
   className?: string;
   as?: "div" | "section" | "article" | "li";
-}) {
-  return <As className={cn("rounded-3xl bg-white p-4 shadow-[var(--shadow-card)]", className)}>{children}</As>;
+} & AnimProps) {
+  return (
+    <As className={cn("rounded-3xl bg-white p-4 shadow-[var(--shadow-card)]", animate && "anim-in", className)} style={animStyle(i)}>
+      {children}
+    </As>
+  );
 }
 
 /** 圓角方塊圖示（squircle）：所有項目都用它當視覺錨點 */
@@ -104,8 +119,8 @@ export function ProgressRing({
             stroke={color}
             strokeWidth={stroke}
             strokeLinecap="round"
-            strokeDasharray={`${c * p} ${c}`}
-            className="transition-[stroke-dasharray] duration-500"
+            style={{ strokeDasharray: `${c * p} ${c}` }}
+            className="ring-grow"
           />
         )}
       </svg>
@@ -124,7 +139,9 @@ export function ActionTile({
   onClick,
   disabled,
   className,
-}: {
+  animate = true,
+  i,
+}: AnimProps & {
   icon: LucideIcon;
   label: string;
   sublabel?: string;
@@ -142,12 +159,18 @@ export function ActionTile({
     </>
   );
   const cls = cn(
-    "flex flex-col items-center rounded-3xl bg-white px-2 py-4 text-center shadow-[var(--shadow-card)] transition-transform active:scale-[0.97] disabled:opacity-50",
+    "press flex flex-col items-center rounded-3xl bg-white px-2 py-4 text-center shadow-[var(--shadow-card)] disabled:opacity-50",
+    animate && "anim-in",
     className,
   );
-  if (href) return <Link href={href} className={cls}>{inner}</Link>;
+  if (href)
+    return (
+      <Link href={href} className={cls} style={animStyle(i)}>
+        {inner}
+      </Link>
+    );
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={cls}>
+    <button type="button" onClick={onClick} disabled={disabled} className={cls} style={animStyle(i)}>
       {inner}
     </button>
   );
@@ -160,7 +183,9 @@ export function StatTile({
   value,
   label,
   className,
-}: {
+  animate = true,
+  i,
+}: AnimProps & {
   icon: LucideIcon;
   tone?: Tone;
   value: React.ReactNode;
@@ -168,7 +193,7 @@ export function StatTile({
   className?: string;
 }) {
   return (
-    <div className={cn("rounded-3xl bg-white p-4 shadow-[var(--shadow-card)]", className)}>
+    <div className={cn("rounded-3xl bg-white p-4 shadow-[var(--shadow-card)]", animate && "anim-in", className)} style={animStyle(i)}>
       <IconTile icon={icon} tone={tone} size="sm" />
       <div className="tabular mt-3 text-2xl font-bold leading-none text-ink-900">{value}</div>
       <div className="mt-1 text-[12px] text-ink-500">{label}</div>
@@ -188,7 +213,9 @@ export function ListRow({
   onClick,
   chevron,
   className,
-}: {
+  animate = false,
+  i,
+}: AnimProps & {
   icon?: LucideIcon;
   tone?: Tone;
   leading?: React.ReactNode;
@@ -211,10 +238,25 @@ export function ListRow({
       {(chevron ?? Boolean(href)) && <ChevronRight size={18} className="shrink-0 text-ink-300" aria-hidden />}
     </>
   );
-  const cls = cn("flex w-full items-center gap-3 py-2.5", (href || onClick) && "active:opacity-70", className);
-  if (href) return <Link href={href} className={cls}>{inner}</Link>;
-  if (onClick) return <button type="button" onClick={onClick} className={cls}>{inner}</button>;
-  return <div className={cls}>{inner}</div>;
+  const cls = cn("flex w-full items-center gap-3 py-2.5", (href || onClick) && "press-row", animate && "anim-in", className);
+  const style = animStyle(i);
+  if (href)
+    return (
+      <Link href={href} className={cls} style={style}>
+        {inner}
+      </Link>
+    );
+  if (onClick)
+    return (
+      <button type="button" onClick={onClick} className={cls} style={style}>
+        {inner}
+      </button>
+    );
+  return (
+    <div className={cls} style={style}>
+      {inner}
+    </div>
+  );
 }
 
 /** App 頂部列：大標題、左返回、右側圓形圖示按鈕 */
@@ -239,7 +281,7 @@ export function AppBar({
         <Link
           href={backHref}
           aria-label="返回"
-          className="-ml-1 inline-flex h-12 w-12 items-center justify-center rounded-full bg-white text-ink-700 shadow-[var(--shadow-card)]"
+          className="press -ml-1 inline-flex h-12 w-12 items-center justify-center rounded-full bg-white text-ink-700 shadow-[var(--shadow-card)]"
         >
           <ChevronLeft size={22} />
         </Link>
@@ -271,7 +313,7 @@ export function CircleButton({
   className?: string;
 }) {
   const cls = cn(
-    "inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-transform active:scale-95",
+    "press inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full",
     tone === "white" && "bg-white text-ink-700 shadow-[var(--shadow-card)]",
     tone === "sea" && "bg-sea-500 text-white shadow-[var(--shadow-card)]",
     tone === "leaf" && "bg-leaf-500 text-white shadow-[var(--shadow-card)]",

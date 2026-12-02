@@ -35,7 +35,7 @@ export function BigButton({
   href?: string;
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const cls = cn(
-    "inline-flex h-14 items-center justify-center gap-2 rounded-2xl text-base font-semibold transition-transform select-none active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sea-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
+    "press inline-flex h-14 items-center justify-center gap-2 rounded-2xl text-base font-semibold select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sea-500 disabled:cursor-not-allowed disabled:opacity-50",
     square ? "w-14 shrink-0" : "px-5",
     bigVariants[variant],
     className,
@@ -222,7 +222,7 @@ export function IconOption({
       aria-checked={selected}
       onClick={onSelect}
       className={cn(
-        "relative flex flex-col items-center justify-center gap-1.5 px-1 text-center transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-sea-500",
+        "press relative flex flex-col items-center justify-center gap-1.5 px-1 text-center focus-visible:outline-2 focus-visible:outline-sea-500",
         compact ? "rounded-2xl bg-sand-50 py-2.5" : "min-h-[5.5rem] rounded-3xl bg-white py-3 shadow-[var(--shadow-card)]",
         selected ? "ring-2 ring-sea-500" : "ring-0",
         className,
@@ -231,7 +231,7 @@ export function IconOption({
       <IconTile icon={icon} tone={selected ? "sea" : tone} solid={selected} size={compact ? "sm" : "md"} />
       <span className={cn(compact ? "text-[12px] font-semibold" : "text-[13px] font-semibold", selected ? "text-sea-700" : "text-ink-700")}>{label}</span>
       {selected && (
-        <span className="absolute top-2 right-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-sea-500 text-white" aria-hidden>
+        <span className="check-pop absolute top-2 right-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-sea-500 text-white" aria-hidden>
           <Check size={12} strokeWidth={3} />
         </span>
       )}
@@ -266,7 +266,7 @@ export function BigPills<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "tabular inline-flex h-12 items-center gap-1.5 rounded-full px-5 text-[15px] font-semibold transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-sea-500",
+              "press tabular inline-flex h-12 items-center gap-1.5 rounded-full px-5 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-sea-500",
               active ? "bg-sea-500 text-white shadow-[var(--shadow-card)]" : "bg-sand-100 text-ink-700",
             )}
           >
@@ -304,7 +304,7 @@ export function ChoiceCard({
       aria-checked={selected}
       onClick={onSelect}
       className={cn(
-        "relative flex min-h-[7.5rem] flex-col items-center justify-center gap-2 rounded-3xl bg-white px-2 py-4 text-center shadow-[var(--shadow-card)] transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-sea-500",
+        "relative flex min-h-[7.5rem] flex-col items-center justify-center gap-2 rounded-3xl bg-white px-2 py-4 text-center shadow-[var(--shadow-card)] press focus-visible:outline-2 focus-visible:outline-sea-500",
         selected ? "ring-[3px] ring-sea-500" : "ring-0",
         className,
       )}
@@ -313,7 +313,7 @@ export function ChoiceCard({
       <span className={cn("text-[14px] leading-tight font-bold", selected ? "text-sea-700" : "text-ink-900")}>{label}</span>
       {hint && <span className="text-[12px] leading-snug text-ink-500">{hint}</span>}
       {selected && (
-        <span className="absolute top-2.5 right-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-sea-500 text-white" aria-hidden>
+        <span className="check-pop absolute top-2.5 right-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-sea-500 text-white" aria-hidden>
           <Check size={14} strokeWidth={3} />
         </span>
       )}

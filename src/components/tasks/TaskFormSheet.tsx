@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Plus, Sailboat, Target, X } from "lucide-react";
+import { BookmarkCheck, Check, Plus, PlusCircle, Sailboat, Target, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
@@ -8,7 +8,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { usePrototype, type NewTaskInput } from "@/lib/store/prototype-store";
-import type { Room, Task, TrackingType } from "@/lib/types";
+import type { InputMode, Room, Task, TrackingType } from "@/lib/types";
 import { TYPE_ICON } from "./meta";
 
 const TYPES: TrackingType[] = ["time", "quantity", "checklist", "free"];
@@ -57,6 +57,7 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
   const [target, setTarget] = useState(task && task.targetValue > 0 ? String(task.targetValue) : "");
   const [unit, setUnit] = useState(task?.trackingType === "quantity" ? task.unit : "");
   const [counts, setCounts] = useState(task?.countsTowardRoom ?? false);
+  const [inputMode, setInputMode] = useState<InputMode>(task?.inputMode ?? "amount");
   const [items, setItems] = useState<string[]>([]);
   const [itemDraft, setItemDraft] = useState("");
 
@@ -86,7 +87,7 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
         title,
         description: description.trim(),
         ...(hasTarget ? { targetValue: targetNum } : {}),
-        ...(type === "quantity" ? { unit: finalUnit } : {}),
+        ...(type === "quantity" ? { unit: finalUnit, inputMode } : {}),
         ...(countable ? { countsTowardRoom: countsOn } : {}),
       });
       if (!r.ok) {
@@ -106,6 +107,7 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
       targetPeriod: "daily",
       unit: finalUnit,
       countsTowardRoom: countsOn,
+      inputMode: type === "quantity" ? inputMode : "amount",
       checklist: type === "checklist" ? (pending ? [...items, pending] : items) : undefined,
     };
     const r = actions.addTask(room.id, input, personal);
@@ -199,6 +201,39 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
                 className="h-12 min-w-0 flex-1"
               />
             )}
+          </div>
+        </Field>
+      )}
+
+      {type === "quantity" && (
+        <Field label="記錄方式">
+          <div role="radiogroup" aria-label="記錄方式" className="grid grid-cols-2 gap-2">
+            {(
+              [
+                { value: "amount", icon: PlusCircle, label: "這次做了多少", example: "例：+14 頁" },
+                { value: "cumulative", icon: BookmarkCheck, label: "做到第幾", example: "例：讀到第 56 頁" },
+              ] as const
+            ).map((o) => {
+              const active = inputMode === o.value;
+              const Icon = o.icon;
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setInputMode(o.value)}
+                  className={cn(
+                    "flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-2 text-center transition-transform active:scale-95",
+                    active ? "bg-sea-500 text-white shadow-[var(--shadow-card)]" : "bg-white text-ink-700 shadow-[var(--shadow-card)]",
+                  )}
+                >
+                  <Icon size={20} aria-hidden />
+                  <span className="text-[14px] font-semibold">{o.label}</span>
+                  <span className={cn("text-[11px]", active ? "text-sea-100" : "text-ink-500")}>{o.example}</span>
+                </button>
+              );
+            })}
           </div>
         </Field>
       )}

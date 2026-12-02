@@ -1,6 +1,6 @@
 import { MessageCircle } from "lucide-react";
 import { IconTile } from "@/components/ui/App";
-import { Avatar } from "@/components/ui/Avatar";
+import { ProfileAvatar } from "@/components/ui/Avatar";
 import type { MemberWithProfile } from "@/lib/selectors";
 
 /** 聊天頁精簡頂部列：房名＋成員頭像疊圖（最多 4 個＋「+N」） */
@@ -13,10 +13,9 @@ export function ChatHeader({ roomName, members }: { roomName: string; members: M
       <h1 className="min-w-0 flex-1 truncate text-lg font-bold text-ink-900">{roomName}</h1>
       <div className="flex items-center" aria-label={`${members.length} 位成員`} role="img">
         {shown.map((m, i) => (
-          <Avatar
+          <ProfileAvatar
             key={m.userId}
-            name={m.profile.displayName}
-            tone={m.profile.avatarTone}
+            profile={m.profile}
             size="sm"
             className={i > 0 ? "-ml-2 rounded-full ring-2 ring-mist" : "rounded-full ring-2 ring-mist"}
           />

@@ -52,6 +52,12 @@
   --radius-card: 1rem;
   --shadow-card: 0 1px 2px rgb(43 48 55 / 0.04), 0 4px 16px rgb(43 48 55 / 0.06);
   --shadow-float: 0 8px 28px rgb(43 48 55 / 0.14);
+  /* 按下時的陰影（比 card 更貼近） */
+  --shadow-press: 0 1px 2px rgb(43 48 55 / 0.05), 0 2px 6px rgb(43 48 55 / 0.05);
+
+  /* 動態：時間與曲線（見「動畫系統」） */
+  --ease-out-soft: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --ease-in-soft: cubic-bezier(0.5, 0, 0.75, 0.4);
 }
 
 :root {
@@ -80,11 +86,210 @@ body {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
+/* ───────────────── 動畫系統（v4） ─────────────────
+ * 全部尊重 prefers-reduced-motion（最下方統一關閉）。
+ * - .anim-in：進場淡入＋上移；依兄弟順序自動錯開 35ms（或用 style={{"--i": n}} 指定）
+ * - .stagger：容器，直接子元素依序浮現
+ * - .press / .press-row：按壓縮放回饋（卡片類會順便把陰影收小）
+ * - .float：輕微上下漂浮（4px，5 秒），用 --float-delay 錯開
+ */
+@keyframes oar-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes oar-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes oar-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes oar-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes oar-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes oar-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes oar-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+@keyframes oar-pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+@keyframes oar-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.94);
+  }
+}
+@keyframes oar-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+}
+@keyframes oar-ring-grow {
+  from {
+    stroke-dasharray: 0 10000;
+  }
+}
+@keyframes oar-check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@layer components {
+  .anim-in,
+  .stagger > * {
+    --i: 0;
+    animation: oar-rise 300ms var(--ease-out-soft) backwards;
+    animation-delay: calc(min(var(--i, 0), 10) * 35ms);
+  }
+  .anim-in:nth-child(2),
+  .stagger > :nth-child(2) {
+    --i: 1;
+  }
+  .anim-in:nth-child(3),
+  .stagger > :nth-child(3) {
+    --i: 2;
+  }
+  .anim-in:nth-child(4),
+  .stagger > :nth-child(4) {
+    --i: 3;
+  }
+  .anim-in:nth-child(5),
+  .stagger > :nth-child(5) {
+    --i: 4;
+  }
+  .anim-in:nth-child(6),
+  .stagger > :nth-child(6) {
+    --i: 5;
+  }
+  .anim-in:nth-child(7),
+  .stagger > :nth-child(7) {
+    --i: 6;
+  }
+  .anim-in:nth-child(8),
+  .stagger > :nth-child(8) {
+    --i: 7;
+  }
+  .anim-in:nth-child(n + 9),
+  .stagger > :nth-child(n + 9) {
+    --i: 8;
+  }
+
+  .float {
+    animation: oar-float 5s ease-in-out infinite;
+    animation-delay: var(--float-delay, 0s);
+  }
+
+  /* 底部面板（ui/Sheet.tsx）：手機從底部滑上，桌面淡入放大 */
+  .oar-sheet[open] {
+    animation: oar-sheet-in 300ms var(--ease-out-soft);
+  }
+  .oar-sheet[open]::backdrop {
+    animation: oar-fade-in 260ms ease-out;
+  }
+  .oar-sheet[data-closing] {
+    animation: oar-sheet-out 220ms var(--ease-in-soft) forwards;
+  }
+  .oar-sheet[data-closing]::backdrop {
+    animation: oar-fade-out 220ms ease-in forwards;
+  }
+  @media (min-width: 640px) {
+    .oar-sheet[open] {
+      animation-name: oar-pop-in;
+      animation-duration: 240ms;
+    }
+    .oar-sheet[data-closing] {
+      animation-name: oar-pop-out;
+      animation-duration: 180ms;
+    }
+  }
+
+  .toast-in {
+    animation: oar-toast-in 260ms var(--ease-out-soft);
+  }
+  .toast-out {
+    animation: oar-toast-out 200ms ease-in forwards;
+  }
+
+  /* ProgressRing：第一次出現時從 0 長到目標 */
+  .ring-grow {
+    animation: oar-ring-grow 800ms var(--ease-out-soft);
+    transition: stroke-dasharray 600ms var(--ease-out-soft);
+  }
+
+  .check-pop {
+    animation: oar-check-pop 360ms var(--ease-out-soft) backwards;
+  }
+}
+
+/* 按壓回饋：放在 layer 之外，才能蓋過各元件的 shadow utility */
+.press,
+.press-row {
+  transition-property: scale, box-shadow, opacity, background-color, color;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-out-soft);
+}
+.press:active:not(:disabled, [aria-disabled="true"]) {
+  scale: 0.96;
+  --tw-shadow: var(--shadow-press);
+}
+.press-row:active {
+  scale: 0.985;
+  opacity: 0.7;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+  .anim-in,
+  .stagger > *,
+  .float,
+  .ring-grow,
+  .check-pop {
+    animation: none !important;
+  }
+  .press:active:not(:disabled, [aria-disabled="true"]),
+  .press-row:active {
+    scale: none;
   }
 }

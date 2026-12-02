@@ -79,7 +79,7 @@ export function FocusOverlay({
           <span className="flex flex-col items-center">
             <span className="flex items-center gap-1.5 text-[13px] font-medium text-sea-100">
               {running ? <span className="h-2 w-2 rounded-full bg-white" aria-hidden /> : <Pause size={13} aria-hidden />}
-              {running ? "計時中" : "已暫停"}
+              {running ? "前進中" : "暫停"}
             </span>
             <span className="tabular mt-2 text-[56px] leading-none font-bold tracking-tight" role="timer" aria-live="off">
               {formatStopwatch(elapsed)}
@@ -90,6 +90,7 @@ export function FocusOverlay({
           </span>
         </ProgressRing>
       </div>
+      <p className="px-5 text-center text-[13px] text-sea-200">一步一步，往目標前進</p>
 
       <div
         className="mx-auto flex w-full max-w-lg items-center justify-center gap-8 px-5 pt-4"

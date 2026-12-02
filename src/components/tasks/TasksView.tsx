@@ -1,31 +1,33 @@
 "use client";
 
-import { CircleCheck, Hourglass, ListChecks, Lock, Moon, Plus, UserRound, Users } from "lucide-react";
+import { CalendarCheck, CircleCheck, Hourglass, ListChecks, Lock, Moon, Plus, UserRound, Users } from "lucide-react";
 import { useState } from "react";
 import { AppBar, Card, IconTile, Pill, ProgressRing } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
-import { formatDateLong, todayKey } from "@/lib/dates";
+import { diffDays, formatDateLong, fromDateKey, todayKey } from "@/lib/dates";
 import { formatMinutes } from "@/lib/format";
 import { getMyTasks, getRoom, isAdmin, taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
-import type { Room, Task } from "@/lib/types";
+import type { DateKey, Room, Task } from "@/lib/types";
+import { CelebrationScope } from "./celebration";
 import { ChecklistTask } from "./ChecklistTask";
+import { DayStrip, journeyDays } from "./DayStrip";
 import { FreeTask } from "./FreeTask";
 import { QuantityTask } from "./QuantityTask";
 import { RestDayToggle, useResting } from "./RestDayToggle";
 import { TaskFormSheet } from "./TaskFormSheet";
 import { TimeTask } from "./TimeTask";
 
-function TaskItem({ room, task, readOnly }: { room: Room; task: Task; readOnly: boolean }) {
+function TaskItem({ room, task, readOnly, date }: { room: Room; task: Task; readOnly: boolean; date: DateKey }) {
   switch (task.trackingType) {
     case "time":
-      return <TimeTask room={room} task={task} readOnly={readOnly} />;
+      return <TimeTask room={room} task={task} readOnly={readOnly} date={date} />;
     case "quantity":
-      return <QuantityTask room={room} task={task} readOnly={readOnly} />;
+      return <QuantityTask room={room} task={task} readOnly={readOnly} date={date} />;
     case "checklist":
       return <ChecklistTask room={room} task={task} readOnly={readOnly} />;
     case "free":
-      return <FreeTask room={room} task={task} readOnly={readOnly} />;
+      return <FreeTask room={room} task={task} readOnly={readOnly} date={date} />;
   }
 }
 
@@ -48,163 +50,187 @@ export function TasksView({ roomId }: { roomId: string }) {
   const { state } = usePrototype();
   const resting = useResting(roomId);
   const [adding, setAdding] = useState<null | "shared" | "personal">(null);
+  const today = todayKey();
+  /** 選的日期；null＝今天（跨午夜時自動跟著換） */
+  const [picked, setPicked] = useState<DateKey | null>(null);
   const room = getRoom(state, roomId);
   if (!room) return null;
 
-  const today = todayKey();
+  const days = journeyDays(room, today);
+  const date = picked && days.includes(picked) ? picked : today;
+  const isToday = date === today;
+  const pick = (d: DateKey) => setPicked(d === today ? null : d);
   const me = state.currentUserId;
   const tasks = getMyTasks(state, roomId, me);
   const shared = tasks.filter((t) => t.ownerId === null);
   const mine = tasks.filter((t) => t.ownerId === me);
-  const progress = tasks.map((t) => taskDayProgress(state, t, me, today));
+  const progress = tasks.map((t) => taskDayProgress(state, t, me, date));
+  const restedThatDay = state.members.find((m) => m.roomId === roomId && m.userId === me)?.restDates.includes(date) ?? false;
+  const dayLabel = isToday ? "今日" : "當天";
+  const pickedDate = fromDateKey(date);
   const doneCount = progress.filter((p) => p.done).length;
   const minutes = progress.filter((p) => p.task.trackingType === "time").reduce((acc, p) => acc + p.value, 0);
   const allDone = tasks.length > 0 && doneCount === tasks.length;
   const readOnly = room.status === "ended";
   const admin = isAdmin(state, roomId, me);
 
-  return (
-    <Page>
-      <AppBar
-        title="今天"
-        subtitle={
-          <span className="inline-flex items-center gap-1.5">
-            {formatDateLong(today)}
-            <PrototypeBadge />
-          </span>
-        }
-        actions={
-          !readOnly && (
-            <>
-              {admin && (
-                <button
-                  type="button"
-                  onClick={() => setAdding("shared")}
-                  aria-label="新增共同任務"
-                  className="inline-flex h-12 shrink-0 items-center gap-1 rounded-full bg-sea-500 pr-4 pl-3 text-[14px] font-semibold text-white shadow-[var(--shadow-card)] transition-transform active:scale-95"
-                >
-                  <Plus size={18} strokeWidth={2.6} aria-hidden />
-                  共同任務
-                </button>
-              )}
-              <RestDayToggle roomId={roomId} />
-            </>
-          )
-        }
-      />
-
-      {(readOnly || resting) && (
-        <div className="mb-3 flex flex-wrap gap-2">
-          {readOnly && (
-            <Pill icon={Lock} tone="sand">
-              旅程已結束
-            </Pill>
-          )}
-          {resting && !readOnly && (
-            <Pill icon={Moon} tone="sun">
-              休息日
-            </Pill>
-          )}
-        </div>
-      )}
-
-      {tasks.length > 0 && (
-        /* 摘要卡：今日整體完成 */
-        <Card className="flex items-center gap-5">
-          <ProgressRing
-            ratio={doneCount / tasks.length}
-            size={96}
-            stroke={9}
-            tone="leaf"
-            label={`今日完成 ${doneCount} / ${tasks.length} 個任務`}
+  const barActions = !isToday ? (
+    <button
+      type="button"
+      onClick={() => setPicked(null)}
+      className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full bg-sea-500 pr-4 pl-3 text-[14px] font-semibold text-white shadow-[var(--shadow-card)] transition-transform active:scale-95"
+    >
+      <CalendarCheck size={18} aria-hidden />
+      回到今天
+    </button>
+  ) : (
+    !readOnly && (
+      <>
+        {admin && (
+          <button
+            type="button"
+            onClick={() => setAdding("shared")}
+            aria-label="新增共同任務"
+            className="inline-flex h-12 shrink-0 items-center gap-1 rounded-full bg-sea-500 pr-4 pl-3 text-[14px] font-semibold text-white shadow-[var(--shadow-card)] transition-transform active:scale-95"
           >
-            <span className="tabular text-[22px] font-bold text-ink-900">
-              {doneCount}
-              <span className="text-[15px] font-semibold text-ink-500">/{tasks.length}</span>
+            <Plus size={18} strokeWidth={2.6} aria-hidden />
+            共同任務
+          </button>
+        )}
+        <RestDayToggle roomId={roomId} />
+      </>
+    )
+  );
+
+  return (
+    <CelebrationScope roomId={roomId} date={date}>
+      <Page>
+        <AppBar
+          title={isToday ? "今天" : `${pickedDate.getMonth() + 1} 月 ${pickedDate.getDate()} 日`}
+          subtitle={
+            <span className="inline-flex items-center gap-1.5">
+              {isToday ? formatDateLong(today) : `第 ${diffDays(room.startDate, date) + 1} 天・補做`}
+              <PrototypeBadge />
             </span>
-          </ProgressRing>
-          <div className="min-w-0 flex-1 space-y-3">
-            <div className="flex items-center gap-2.5">
-              <IconTile icon={CircleCheck} tone="leaf" size="sm" />
-              <div className="min-w-0">
-                <p className="tabular text-[17px] leading-tight font-bold text-ink-900">{allDone ? "全部完成" : `${doneCount} 完成`}</p>
-                <p className="text-[11px] text-ink-500">今日任務</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <IconTile icon={Hourglass} tone="sea" size="sm" />
-              <div className="min-w-0">
-                <p className="tabular text-[17px] leading-tight font-bold text-ink-900">{formatMinutes(minutes)}</p>
-                <p className="text-[11px] text-ink-500">今日時間</p>
-              </div>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      {/* 共同任務 */}
-      <GroupTitle icon={Users} count={shared.length}>
-        共同任務
-      </GroupTitle>
-      {shared.length === 0 ? (
-        <Card className="flex flex-col items-center py-8 text-center">
-          <IconTile icon={ListChecks} tone="sand" size="xl" />
-          <p className="mt-3 text-[15px] font-semibold text-ink-900">還沒有共同任務</p>
-          {admin && !readOnly ? (
-            <button
-              type="button"
-              onClick={() => setAdding("shared")}
-              className="mt-3 inline-flex h-12 items-center gap-1.5 rounded-full bg-sea-50 px-5 text-[15px] font-semibold text-sea-600 transition-transform active:scale-95"
-            >
-              <Plus size={18} aria-hidden />
-              新增共同任務
-            </button>
-          ) : (
-            <p className="mt-0.5 text-[13px] text-ink-500">等房主設定</p>
-          )}
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {shared.map((task) => (
-            <TaskItem key={task.id} room={room} task={task} readOnly={readOnly} />
-          ))}
-        </div>
-      )}
-
-      {/* 我的小任務 */}
-      {(mine.length > 0 || !readOnly) && (
-        <GroupTitle icon={UserRound} count={mine.length}>
-          我的小任務
-        </GroupTitle>
-      )}
-      {mine.length > 0 && (
-        <div className="space-y-3">
-          {mine.map((task) => (
-            <TaskItem key={task.id} room={room} task={task} readOnly={readOnly} />
-          ))}
-        </div>
-      )}
-      {!readOnly && (
-        <button
-          type="button"
-          onClick={() => setAdding("personal")}
-          className="mt-3 flex h-16 w-full items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-sand-300 bg-white/60 text-[16px] font-semibold text-ink-700 transition-transform active:scale-[0.98]"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-coral-100 text-coral-700" aria-hidden>
-            <Plus size={20} strokeWidth={2.6} />
-          </span>
-          加我的小任務
-        </button>
-      )}
-
-      {!readOnly && (
-        <TaskFormSheet
-          open={adding !== null}
-          onClose={() => setAdding(null)}
-          room={room}
-          personal={adding !== "shared"}
+          }
+          actions={barActions}
         />
-      )}
-    </Page>
+
+        <DayStrip room={room} today={today} value={date} onChange={pick} />
+
+        {(readOnly || (isToday ? resting : restedThatDay)) && (
+          <div className="mb-3 flex flex-wrap gap-2">
+            {readOnly && (
+              <Pill icon={Lock} tone="sand">
+                旅程已結束
+              </Pill>
+            )}
+            {(isToday ? resting : restedThatDay) && !readOnly && (
+              <Pill icon={Moon} tone="sun">
+                休息日
+              </Pill>
+            )}
+          </div>
+        )}
+
+        {tasks.length > 0 && (
+          /* 摘要卡：今日整體完成 */
+          <Card className="flex items-center gap-5">
+            <ProgressRing
+              ratio={doneCount / tasks.length}
+              size={96}
+              stroke={9}
+              tone="leaf"
+              label={`${dayLabel}完成 ${doneCount} / ${tasks.length} 個任務`}
+            >
+              <span className="tabular text-[22px] font-bold text-ink-900">
+                {doneCount}
+                <span className="text-[15px] font-semibold text-ink-500">/{tasks.length}</span>
+              </span>
+            </ProgressRing>
+            <div className="min-w-0 flex-1 space-y-3">
+              <div className="flex items-center gap-2.5">
+                <IconTile icon={CircleCheck} tone="leaf" size="sm" />
+                <div className="min-w-0">
+                  <p className="tabular text-[17px] leading-tight font-bold text-ink-900">{allDone ? "全部完成" : `${doneCount} 完成`}</p>
+                  <p className="text-[11px] text-ink-500">{dayLabel}任務</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <IconTile icon={Hourglass} tone="sea" size="sm" />
+                <div className="min-w-0">
+                  <p className="tabular text-[17px] leading-tight font-bold text-ink-900">{formatMinutes(minutes)}</p>
+                  <p className="text-[11px] text-ink-500">{dayLabel}時間</p>
+                </div>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {/* 共同任務 */}
+        <GroupTitle icon={Users} count={shared.length}>
+          共同任務
+        </GroupTitle>
+        {shared.length === 0 ? (
+          <Card className="flex flex-col items-center py-8 text-center">
+            <IconTile icon={ListChecks} tone="sand" size="xl" />
+            <p className="mt-3 text-[15px] font-semibold text-ink-900">還沒有共同任務</p>
+            {admin && !readOnly ? (
+              <button
+                type="button"
+                onClick={() => setAdding("shared")}
+                className="mt-3 inline-flex h-12 items-center gap-1.5 rounded-full bg-sea-50 px-5 text-[15px] font-semibold text-sea-600 transition-transform active:scale-95"
+              >
+                <Plus size={18} aria-hidden />
+                新增共同任務
+              </button>
+            ) : (
+              <p className="mt-0.5 text-[13px] text-ink-500">等房主設定</p>
+            )}
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {shared.map((task) => (
+              <TaskItem key={`${task.id}-${date}`} room={room} task={task} readOnly={readOnly} date={date} />
+            ))}
+          </div>
+        )}
+
+        {/* 我的小任務 */}
+        {(mine.length > 0 || (!readOnly && isToday)) && (
+          <GroupTitle icon={UserRound} count={mine.length}>
+            我的小任務
+          </GroupTitle>
+        )}
+        {mine.length > 0 && (
+          <div className="space-y-3">
+            {mine.map((task) => (
+              <TaskItem key={`${task.id}-${date}`} room={room} task={task} readOnly={readOnly} date={date} />
+            ))}
+          </div>
+        )}
+        {!readOnly && isToday && (
+          <button
+            type="button"
+            onClick={() => setAdding("personal")}
+            className="mt-3 flex h-16 w-full items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-sand-300 bg-white/60 text-[16px] font-semibold text-ink-700 transition-transform active:scale-[0.98]"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-coral-100 text-coral-700" aria-hidden>
+              <Plus size={20} strokeWidth={2.6} />
+            </span>
+            加我的小任務
+          </button>
+        )}
+
+        {!readOnly && (
+          <TaskFormSheet
+            open={adding !== null}
+            onClose={() => setAdding(null)}
+            room={room}
+            personal={adding !== "shared"}
+          />
+        )}
+      </Page>
+    </CelebrationScope>
   );
 }

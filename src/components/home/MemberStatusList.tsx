@@ -49,7 +49,7 @@ export function RingAvatar({ v, size = 68 }: { v: Pick<View, "m" | "ratio" | "pa
   return (
     <span className="relative inline-flex">
       <ProgressRing ratio={v.ratio} size={size} stroke={4} tone={status === "active" ? "sea" : "leaf"}>
-        <Avatar name={member.profile.displayName} tone={member.profile.avatarTone} size="lg" />
+        <Avatar name={member.profile.displayName} tone={member.profile.avatarTone} photo={member.profile.avatarPhoto} size="lg" />
       </ProgressRing>
       {badge && (
         <span

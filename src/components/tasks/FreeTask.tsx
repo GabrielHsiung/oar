@@ -4,20 +4,23 @@ import { Pencil, SendHorizontal } from "lucide-react";
 import { useState } from "react";
 import { Photo } from "@/components/ui/Photo";
 import { useToast } from "@/components/ui/Toast";
-import { formatClock } from "@/lib/dates";
+import { formatClock, formatDateShort, todayKey } from "@/lib/dates";
 import { taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
-import type { Room, Task } from "@/lib/types";
+import type { DateKey, Room, Task } from "@/lib/types";
+import { useCelebrateArm } from "./celebration";
 import { NotePhotoRow } from "./PhotoField";
 import { RecordEditSheet } from "./RecordEditSheet";
 import { RoundButton, TaskCard } from "./TaskCard";
 
 /** D-5 自由紀錄：寫一句或拍張照記下今天完成的事；自己的紀錄可改可刪；不推動船隻 */
-export function FreeTask({ room, task, readOnly }: { room: Room; task: Task; readOnly: boolean }) {
+export function FreeTask({ room, task, readOnly, date = todayKey() }: { room: Room; task: Task; readOnly: boolean; date?: DateKey }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
+  const arm = useCelebrateArm();
   const me = state.currentUserId;
-  const p = taskDayProgress(state, task, me);
+  const isToday = date === todayKey();
+  const p = taskDayProgress(state, task, me, date);
   const records = [...p.records].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const [note, setNote] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
@@ -29,12 +32,13 @@ export function FreeTask({ room, task, readOnly }: { room: Room; task: Task; rea
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSend) return;
-    const r = actions.addRecord({ roomId: room.id, taskId: task.id, value: 0, note, photo, source: "input" });
+    arm();
+    const r = actions.addRecord({ roomId: room.id, taskId: task.id, value: 0, date, note, photo, source: isToday ? "input" : "manual" });
     if (!r.ok) {
       toast(r.error, "error");
       return;
     }
-    toast("已記下，大家看得到你的努力", "success");
+    toast(isToday ? "已記下，大家看得到你的努力" : `已補記 ${formatDateShort(date)}`, "success");
     setNote("");
     setPhoto(null);
   };
@@ -68,7 +72,7 @@ export function FreeTask({ room, task, readOnly }: { room: Room; task: Task; rea
             onBusyChange={setUploading}
             roomId={room.id}
             userId={me}
-            placeholder="今天完成了什麼？"
+            placeholder={isToday ? "今天完成了什麼？" : `${formatDateShort(date)} 完成了什麼？`}
             trailing={
               <RoundButton
                 icon={SendHorizontal}
@@ -81,7 +85,7 @@ export function FreeTask({ room, task, readOnly }: { room: Room; task: Task; rea
           />
         </form>
       )}
-      {readOnly && records.length === 0 && <p className="text-[13px] text-ink-500">今天沒有紀錄</p>}
+      {readOnly && records.length === 0 && <p className="text-[13px] text-ink-500">{isToday ? "今天" : "這天"}沒有紀錄</p>}
 
       {!readOnly && <RecordEditSheet open={editing !== undefined} onClose={() => setEditingId(null)} record={editing} task={task} />}
     </TaskCard>

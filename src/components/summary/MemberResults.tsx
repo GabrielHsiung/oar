@@ -32,7 +32,7 @@ export function MemberResults({
               stroke={4}
               label={`有紀錄 ${activeDays} / ${elapsedDays} 天`}
             >
-              <Avatar name={member.profile.displayName} tone={member.profile.avatarTone} />
+              <Avatar name={member.profile.displayName} tone={member.profile.avatarTone} photo={member.profile.avatarPhoto} />
             </ProgressRing>
             <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink-900">
               {member.userId === currentUserId ? "我" : member.profile.displayName}

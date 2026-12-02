@@ -4,11 +4,13 @@ import { CircleCheck, ClockPlus, History, Maximize2, Pause, Play, Square, Timer,
 import { useState } from "react";
 import { Pill } from "@/components/ui/App";
 import { useToast } from "@/components/ui/Toast";
+import { todayKey } from "@/lib/dates";
 import { formatMinutes, formatStopwatch } from "@/lib/format";
 import { useNow } from "@/lib/hooks/useNow";
 import { getActiveSession, getTask, sessionElapsedSeconds, taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
-import type { Room, Task, TaskRecord, TaskSession } from "@/lib/types";
+import type { DateKey, Room, Task, TaskRecord, TaskSession } from "@/lib/types";
+import { useCelebrateArm } from "./celebration";
 import { ConfirmSheet } from "./ConfirmSheet";
 import { FocusOverlay } from "./FocusOverlay";
 import { ManualTimeSheet } from "./ManualTimeSheet";
@@ -16,10 +18,15 @@ import { RecordEditSheet } from "./RecordEditSheet";
 import { RecordRow, RecordsToggle } from "./RecordRow";
 import { RoundButton, TaskCard } from "./TaskCard";
 
-/** D-1 時間型任務：一鍵開始、暫停／繼續、結束、取消、分段紀錄、專注模式；D-2 手動補登 */
-export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; readOnly: boolean }) {
+/**
+ * D-1 時間型任務：一鍵開始、暫停／繼續、結束、取消、分段紀錄、專注模式；D-2 手動補登。
+ * v4：date 是選到的那一天；計時器只能在今天用，過去的日期改成「補登時間」。
+ */
+export function TimeTask({ room, task, readOnly, date = todayKey() }: { room: Room; task: Task; readOnly: boolean; date?: DateKey }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
+  const arm = useCelebrateArm();
+  const isToday = date === todayKey();
   const [manualOpen, setManualOpen] = useState(false);
   const [listOpen, setListOpen] = useState(readOnly);
   const [focus, setFocus] = useState(false);
@@ -28,9 +35,9 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
   const [afterOpen, setAfterOpen] = useState(false);
 
   const me = state.currentUserId;
-  const p = taskDayProgress(state, task, me);
+  const p = taskDayProgress(state, task, me, date);
   const session = getActiveSession(state);
-  const mine = !readOnly && session?.taskId === task.id ? session : undefined;
+  const mine = !readOnly && isToday && session?.taskId === task.id ? session : undefined;
   const other = session && session.taskId !== task.id ? getTask(state, session.taskId) : undefined;
   const records = [...p.records].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const listId = `records-${task.id}`;
@@ -42,10 +49,9 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
         .reduce<TaskRecord | undefined>((a, r) => (!a || r.createdAt > a.createdAt ? r : a), undefined)
     : undefined;
 
-  /** 存下 minutes 後，若剛好跨過目標給明確的完成回饋 */
+  /** 存下 minutes 後的回饋（剛好達標的煙火由 CelebrationScope 負責） */
   const announce = (minutes: number, verb: string) => {
-    const reached = p.target > 0 && p.value < p.target && p.value + minutes >= p.target;
-    toast(reached ? `${verb} ${formatMinutes(minutes)}，今天的目標完成了` : `${verb} ${formatMinutes(minutes)}`, "success");
+    toast(`${verb} ${formatMinutes(minutes)}`, "success");
   };
 
   const start = () => {
@@ -95,8 +101,8 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
       ) : null}
 
       <div className={mine ? "mt-4 flex items-center gap-2" : "flex items-center gap-2"}>
-        <div className="min-w-0 flex-1">{records.length > 0 ? toggle : other && !readOnly ? <BusyPill title={other.title} id={task.id} /> : null}</div>
-        {!readOnly && (
+        <div className="min-w-0 flex-1">{records.length > 0 ? toggle : other && !readOnly && isToday ? <BusyPill title={other.title} id={task.id} /> : null}</div>
+        {!readOnly && isToday && (
           <RoundButton
             icon={ClockPlus}
             label="補登時間"
@@ -104,7 +110,17 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
             onClick={() => setManualOpen(true)}
           />
         )}
-        {!readOnly && !mine && (
+        {!readOnly && !isToday && (
+          <button
+            type="button"
+            onClick={() => setManualOpen(true)}
+            className="inline-flex h-14 shrink-0 items-center gap-2 rounded-full bg-sea-500 pr-5 pl-4 text-[15px] font-semibold text-white shadow-[var(--shadow-card)] transition-transform active:scale-95"
+          >
+            <ClockPlus size={20} aria-hidden />
+            補登時間
+          </button>
+        )}
+        {!readOnly && isToday && !mine && (
           <RoundButton
             icon={Play}
             label={`開始計時：${task.title}`}
@@ -116,7 +132,7 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
           />
         )}
       </div>
-      {records.length > 0 && other && !readOnly && !mine && (
+      {records.length > 0 && other && !readOnly && isToday && !mine && (
         <div className="mt-2">
           <BusyPill title={other.title} id={task.id} />
         </div>
@@ -132,12 +148,14 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
       {readOnly && records.length === 0 && (
         <p className="text-[13px] text-ink-500">
           <Timer size={14} className="mr-1 inline" aria-hidden />
-          今天沒有紀錄
+          {isToday ? "今天" : "這天"}沒有紀錄
         </p>
       )}
 
       {!readOnly && (
         <ManualTimeSheet
+          date={date}
+          onBeforeSave={arm}
           open={manualOpen}
           onClose={() => setManualOpen(false)}
           room={room}
@@ -162,7 +180,7 @@ function BusyPill({ title, id }: { title: string; id: string }) {
   return (
     <Pill icon={Timer} tone="sun" className="max-w-full">
       <span id={`busy-${id}`} className="truncate">
-        {title} 計時中
+        {title} 前進中
       </span>
     </Pill>
   );
@@ -205,6 +223,7 @@ function ActiveTimer({
 }) {
   const { actions } = usePrototype();
   const toast = useToast();
+  const arm = useCelebrateArm();
   const now = useNow(1000);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const running = session.status === "running";
@@ -218,6 +237,7 @@ function ActiveTimer({
   };
 
   const finish = () => {
+    arm();
     const r = actions.finishTimer();
     if (r.ok) {
       onCloseFocus();
@@ -230,12 +250,12 @@ function ActiveTimer({
       <button
         type="button"
         onClick={onOpenFocus}
-        aria-label={`專注模式，已計時 ${formatStopwatch(elapsed)}`}
+        aria-label={`專注模式，已前進 ${formatStopwatch(elapsed)}`}
         className="group mx-auto flex flex-col items-center rounded-3xl px-4 py-1 transition-transform active:scale-[0.98]"
       >
         <span className="flex items-center gap-1.5 text-[12px] font-medium text-sea-100">
           {running ? <span className="h-2 w-2 rounded-full bg-white" aria-hidden /> : <Pause size={12} aria-hidden />}
-          {running ? "計時中" : "已暫停"}
+          {running ? "前進中" : "暫停"}
           <Maximize2 size={12} aria-hidden className="opacity-70" />
         </span>
         <span className="tabular mt-1 text-[52px] leading-none font-bold tracking-tight text-white" aria-hidden>

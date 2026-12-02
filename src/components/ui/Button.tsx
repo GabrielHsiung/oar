@@ -5,7 +5,7 @@ type Variant = "primary" | "secondary" | "ghost" | "success" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sea-500 disabled:cursor-not-allowed disabled:opacity-50 select-none";
+  "press inline-flex items-center justify-center gap-2 rounded-xl font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sea-500 disabled:cursor-not-allowed disabled:opacity-50 select-none";
 
 const variants: Record<Variant, string> = {
   primary: "bg-sea-500 text-white hover:bg-sea-600 active:bg-sea-700",
@@ -65,7 +65,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-700 transition-colors hover:bg-sand-100 active:bg-sand-200 focus-visible:outline-2 focus-visible:outline-sea-500",
+        "press inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-700 hover:bg-sand-100 active:bg-sand-200 focus-visible:outline-2 focus-visible:outline-sea-500",
         className,
       )}
       {...rest}

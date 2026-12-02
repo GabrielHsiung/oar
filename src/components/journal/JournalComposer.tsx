@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, ListChecks, Lock, Plus, Users, type LucideIcon } from "lucide-react";
+import { Check, Images, ListChecks, Lock, MessageSquareText, Plus, Users, type LucideIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { IconTile } from "@/components/ui/App";
 import { Button } from "@/components/ui/Button";
+import { Photo } from "@/components/ui/Photo";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
@@ -12,7 +13,8 @@ import { usePrototype } from "@/lib/store/prototype-store";
 import type { ID, JournalEntry, JournalVisibility } from "@/lib/types";
 import { JOURNAL_PROMPTS, type JournalPrompt } from "./prompts";
 import { PromptChip } from "./TodayPrompt";
-import { todayTaskSummary } from "./todaySummary";
+import { dayPhotos } from "./timeline";
+import { todayTaskSummary, type SummaryItem } from "./todaySummary";
 
 const VISIBILITY_HINT: Record<JournalVisibility, string> = {
   private: "其他成員看不到這則文字",
@@ -34,7 +36,7 @@ export function JournalComposer({
   prompt?: JournalPrompt | null;
 }) {
   return (
-    <Sheet open={open} onClose={onClose} title={editing ? "編輯紀錄" : "今天的紀錄"}>
+    <Sheet open={open} onClose={onClose} title={editing ? "編輯心得" : "今天的心得"}>
       {/* Sheet 關閉時不渲染內容，所以每次打開都是新的表單狀態 */}
       <ComposerForm roomId={roomId} editing={editing ?? null} prompt={prompt ?? null} onDone={onClose} />
     </Sheet>
@@ -59,6 +61,7 @@ function ComposerForm({
   const [added, setAdded] = useState<Set<string>>(() => new Set());
   const fieldId = useId();
   const summary = editing ? [] : todayTaskSummary(state, roomId, state.currentUserId);
+  const photos = dayPhotos(state, roomId, state.currentUserId, editing?.entryDate ?? todayKey());
 
   const append = (text: string) => {
     const next = content.trim() ? `${content.trimEnd()}\n\n${text}` : text;
@@ -71,10 +74,10 @@ function ComposerForm({
     });
   };
 
-  const addSummary = (item: string) => {
-    if (added.has(item)) return;
-    append(`今天：${item}。`);
-    setAdded(new Set(added).add(item));
+  const addSummary = (item: SummaryItem) => {
+    if (added.has(item.key)) return;
+    append(item.text);
+    setAdded(new Set(added).add(item.key));
   };
 
   const save = () => {
@@ -89,7 +92,7 @@ function ComposerForm({
       toast(res.error, "error");
       return;
     }
-    toast(editing ? "已更新這則紀錄" : visibility === "room" ? "已分享到房間" : "已留下今天的紀錄（只有你看得到）", "success");
+    toast(editing ? "已更新這則心得" : visibility === "room" ? "已分享到房間" : "已留下今天的心得（只有你看得到）", "success");
     onDone();
   };
 
@@ -109,23 +112,42 @@ function ComposerForm({
         <div className="flex flex-wrap items-center gap-1.5" aria-label="今天的行動，點一下加到內容">
           <IconTile icon={ListChecks} tone="leaf" size="sm" />
           {summary.map((item) => {
-            const done = added.has(item);
+            const done = added.has(item.key);
             return (
               <button
-                key={item}
+                key={item.key}
                 type="button"
                 onClick={() => addSummary(item)}
                 aria-pressed={done}
                 className={cn(
-                  "inline-flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-medium transition-transform active:scale-95",
+                  "inline-flex max-w-full min-h-8 flex-col items-start justify-center rounded-2xl px-3 py-1 text-left text-[12px] font-medium transition-transform active:scale-95",
                   done ? "bg-leaf-100 text-leaf-600" : "bg-white text-ink-700 ring-1 ring-line",
                 )}
               >
-                {done ? <Check size={13} strokeWidth={2.6} aria-hidden /> : <Plus size={13} strokeWidth={2.6} aria-hidden />}
-                {item}
+                <span className="inline-flex max-w-full items-center gap-1">
+                  {done ? <Check size={13} strokeWidth={2.6} aria-hidden className="shrink-0" /> : <Plus size={13} strokeWidth={2.6} aria-hidden className="shrink-0" />}
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {item.notes.length > 0 && (
+                  <span className={cn("inline-flex max-w-[16rem] items-center gap-1 font-normal", done ? "text-leaf-600" : "text-ink-500")}>
+                    <MessageSquareText size={12} aria-hidden className="shrink-0" />
+                    <span className="truncate">{item.notes.join("；")}</span>
+                  </span>
+                )}
               </button>
             );
           })}
+        </div>
+      )}
+
+      {photos.length > 0 && (
+        <div className="-mx-5 overflow-x-auto px-5 [scrollbar-width:none]" aria-label="今天的行動照片">
+          <div className="flex w-max items-center gap-1.5">
+            <IconTile icon={Images} tone="sun" size="sm" />
+            {photos.map(({ record, task }) => (
+              <Photo key={record.id} refValue={record.photo} zoomable={false} alt={record.note || `${task.title}的照片`} className="h-14 w-14 shrink-0 rounded-xl" />
+            ))}
+          </div>
         </div>
       )}
 
@@ -135,7 +157,7 @@ function ComposerForm({
         value={content}
         onChange={(e) => setContent(e.target.value)}
         placeholder="一句也很好"
-        aria-label="日誌內容"
+        aria-label="心得內容"
         className="w-full rounded-2xl bg-white px-4 py-3 text-[15px] leading-relaxed text-ink-900 shadow-[var(--shadow-card)] placeholder:text-ink-300 focus:ring-2 focus:ring-sea-400 focus:outline-none"
       />
 
@@ -149,7 +171,7 @@ function ComposerForm({
 
       <Button block size="lg" onClick={save} disabled={!content.trim()} className="h-13 rounded-2xl">
         <Check size={20} />
-        {editing ? "儲存修改" : "留下紀錄"}
+        {editing ? "儲存修改" : "留下心得"}
       </Button>
     </div>
   );

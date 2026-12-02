@@ -23,6 +23,8 @@ export function ManualTimeSheet({
   room,
   task,
   onSaved,
+  date: initialDate,
+  onBeforeSave,
 }: {
   open: boolean;
   onClose: () => void;
@@ -30,6 +32,10 @@ export function ManualTimeSheet({
   task: Task;
   /** 補登今天的紀錄後，讓外層判斷是否剛好達標 */
   onSaved?: (minutes: number, date: string) => void;
+  /** 預設日期（任務頁選到的那一天） */
+  date?: string;
+  /** 送出前呼叫（完成回饋用） */
+  onBeforeSave?: () => void;
 }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
@@ -38,7 +44,8 @@ export function ManualTimeSheet({
   const maxDate = room.endDate !== null && room.endDate < today ? room.endDate : today;
   const [hours, setHours] = useState("");
   const [minutes, setMinutes] = useState("");
-  const [date, setDate] = useState(maxDate);
+  const defaultDate = initialDate && initialDate >= room.startDate && initialDate <= maxDate ? initialDate : maxDate;
+  const [date, setDate] = useState(defaultDate);
   const [note, setNote] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -48,7 +55,7 @@ export function ManualTimeSheet({
   const reset = () => {
     setHours("");
     setMinutes("");
-    setDate(maxDate);
+    setDate(defaultDate);
     setNote("");
     setPhoto(null);
   };
@@ -67,6 +74,7 @@ export function ManualTimeSheet({
       toast("日期要在旅程期間內，而且不能是未來。", "error");
       return;
     }
+    onBeforeSave?.();
     const r = actions.addRecord({ roomId: room.id, taskId: task.id, value: total, date, note, photo, source: "manual" });
     if (!r.ok) {
       toast(r.error, "error");

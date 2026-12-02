@@ -1,11 +1,13 @@
 "use client";
 
 import { MoreHorizontal, Plus, Sailboat, Ticket, Trophy } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Voyage } from "@/components/boat/Voyage";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { ResetDemoButton } from "@/components/entry/ResetDemoButton";
 import { RoomRow } from "@/components/entry/RoomRow";
+import { ProfileAvatar } from "@/components/ui/Avatar";
 import { ActionTile, AppBar, Card, CircleButton, Pill, SectionTitle } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { Sheet } from "@/components/ui/Sheet";
@@ -26,6 +28,16 @@ export default function RoomsPage() {
     <Page className="pb-12">
       <AppBar
         title="我的旅程"
+        leading={
+          <Link
+            href="/me"
+            aria-label="我的資料"
+            title="我的資料"
+            className="-ml-1 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white shadow-[var(--shadow-card)] transition-transform active:scale-95"
+          >
+            <ProfileAvatar profile={me} size="md" />
+          </Link>
+        }
         subtitle={
           <span className="inline-flex items-center gap-1.5">
             {me ? `嗨，${me.displayName}` : "同航 OAR"}

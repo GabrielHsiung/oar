@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { ChecklistItem, Room, Task } from "@/lib/types";
+import { useCelebrateArm } from "./celebration";
 import { ConfirmSheet } from "./ConfirmSheet";
 import { RoundButton, TaskCard } from "./TaskCard";
 
@@ -18,6 +19,7 @@ import { RoundButton, TaskCard } from "./TaskCard";
 export function ChecklistTask({ room, task, readOnly }: { room: Room; task: Task; readOnly: boolean }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
+  const arm = useCelebrateArm();
   const p = taskDayProgress(state, task, state.currentUserId);
   const items = p.checklist?.items ?? [];
   const shared = task.countsTowardRoom;
@@ -29,6 +31,7 @@ export function ChecklistTask({ room, task, readOnly }: { room: Room; task: Task
   const [draft, setDraft] = useState("");
 
   const toggle = (item: ChecklistItem) => {
+    if (!item.isCompleted) arm();
     const r = actions.toggleChecklistItem(item.id);
     if (!r.ok) {
       toast(r.error, "error");

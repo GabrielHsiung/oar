@@ -38,7 +38,7 @@ export function ActiveTimerBar({ roomId }: { roomId: string }) {
       <div className="flex items-center gap-3 rounded-2xl bg-sea-600 px-4 py-2.5 text-white shadow-lg">
         <Link href={`/r/${session.roomId}/tasks`} className="min-w-0 flex-1">
           <div className="truncate text-xs text-sea-100">
-            {running ? "計時中" : "已暫停"} · {task?.title}
+            {running ? "前進中" : "暫停"} · {task?.title}
             {otherRoom && room ? `（${room.name}）` : ""}
           </div>
           <div className="tabular text-lg font-semibold leading-tight">{formatStopwatch(elapsed)}</div>
@@ -47,7 +47,7 @@ export function ActiveTimerBar({ roomId }: { roomId: string }) {
           type="button"
           onClick={() => (running ? actions.pauseTimer() : actions.resumeTimer())}
           aria-label={running ? "暫停" : "繼續"}
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/15 transition-transform hover:bg-white/25 active:scale-95"
         >
           {running ? <Pause size={18} /> : <Play size={18} />}
         </button>
@@ -55,7 +55,7 @@ export function ActiveTimerBar({ roomId }: { roomId: string }) {
           type="button"
           onClick={finish}
           aria-label="結束並儲存"
-          className="flex h-10 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-medium text-sea-700 hover:bg-sea-50"
+          className="flex h-12 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-sea-700 transition-transform hover:bg-sea-50 active:scale-95"
         >
           <Square size={14} fill="currentColor" />
           結束

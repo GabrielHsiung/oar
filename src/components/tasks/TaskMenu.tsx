@@ -1,22 +1,36 @@
 "use client";
 
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { CalendarPlus, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { removePhoto } from "@/lib/photos";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { Room, Task } from "@/lib/types";
+import { BulkRecordSheet } from "./BulkRecordSheet";
 import { ConfirmSheet } from "./ConfirmSheet";
 import { TaskFormSheet } from "./TaskFormSheet";
 
-/** 任務卡右上 ⋯：編輯、刪除（共同任務＝房主；個人任務＝本人） */
-export function TaskMenu({ room, task, onDark = false }: { room: Room; task: Task; onDark?: boolean }) {
+/** 任務卡右上 ⋯：一次補登多天（每個成員）；編輯、刪除（共同任務＝房主；個人任務＝本人） */
+export function TaskMenu({
+  room,
+  task,
+  onDark = false,
+  canEdit = true,
+  canBulk = false,
+}: {
+  room: Room;
+  task: Task;
+  onDark?: boolean;
+  canEdit?: boolean;
+  canBulk?: boolean;
+}) {
   const { state, actions } = usePrototype();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [bulk, setBulk] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const menuId = `task-menu-${task.id}`;
 
@@ -77,44 +91,67 @@ export function TaskMenu({ room, task, onDark = false }: { room: Room; task: Tas
         <div
           id={menuId}
           role="menu"
-          className="absolute top-12 right-1 z-20 w-40 overflow-hidden rounded-2xl bg-white py-1 text-ink-900 shadow-[var(--shadow-float)] ring-1 ring-line"
+          className="absolute top-12 right-1 z-20 w-48 overflow-hidden rounded-2xl bg-white py-1 text-ink-900 shadow-[var(--shadow-float)] ring-1 ring-line"
         >
-          <button
-            type="button"
-            role="menuitem"
-            className={item}
-            onClick={() => {
-              setOpen(false);
-              setEditing(true);
-            }}
-          >
-            <Pencil size={18} className="text-ink-500" aria-hidden />
-            編輯
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={cn(item, "text-coral-700")}
-            onClick={() => {
-              setOpen(false);
-              setDeleting(true);
-            }}
-          >
-            <Trash2 size={18} aria-hidden />
-            刪除
-          </button>
+          {canBulk && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                setBulk(true);
+              }}
+            >
+              <CalendarPlus size={18} className="text-sea-600" aria-hidden />
+              一次補登多天
+            </button>
+          )}
+          {canEdit && (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                className={item}
+                onClick={() => {
+                  setOpen(false);
+                  setEditing(true);
+                }}
+              >
+                <Pencil size={18} className="text-ink-500" aria-hidden />
+                編輯
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={cn(item, "text-coral-700")}
+                onClick={() => {
+                  setOpen(false);
+                  setDeleting(true);
+                }}
+              >
+                <Trash2 size={18} aria-hidden />
+                刪除
+              </button>
+            </>
+          )}
         </div>
       )}
 
-      <TaskFormSheet open={editing} onClose={() => setEditing(false)} room={room} task={task} personal={personal} />
-      <ConfirmSheet
-        open={deleting}
-        onClose={() => setDeleting(false)}
-        title="刪除這個任務？"
-        body={body}
-        confirmLabel="刪除任務"
-        onConfirm={remove}
-      />
+      {canBulk && <BulkRecordSheet open={bulk} onClose={() => setBulk(false)} room={room} task={task} />}
+      {canEdit && (
+        <>
+          <TaskFormSheet open={editing} onClose={() => setEditing(false)} room={room} task={task} personal={personal} />
+          <ConfirmSheet
+            open={deleting}
+            onClose={() => setDeleting(false)}
+            title="刪除這個任務？"
+            body={body}
+            confirmLabel="刪除任務"
+            onConfirm={remove}
+          />
+        </>
+      )}
     </div>
   );
 }

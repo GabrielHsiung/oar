@@ -39,7 +39,7 @@ export function SharedJournalList({ entries, profiles, me }: { entries: JournalE
               <Quote size={20} className="text-coral-400" aria-hidden />
               <p className="mt-2 line-clamp-5 flex-1 text-[15px] leading-relaxed text-ink-900">{j.content}</p>
               <div className="mt-3 flex items-center gap-2">
-                {p && <Avatar name={p.displayName} tone={p.avatarTone} size="sm" />}
+                {p && <Avatar name={p.displayName} tone={p.avatarTone} photo={p.avatarPhoto} size="sm" />}
                 <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink-700">{nameOf(profiles, j.userId, me)}</span>
                 <span className="tabular text-[12px] text-ink-500">{formatDateShort(j.entryDate)}</span>
               </div>

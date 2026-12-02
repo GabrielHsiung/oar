@@ -130,7 +130,7 @@ export default function MissionPage() {
         {members.map((m) => (
           <li key={m.id} className="flex w-16 shrink-0 flex-col items-center">
             <span className="relative">
-              <Avatar name={m.profile.displayName} tone={m.profile.avatarTone} size="lg" />
+              <Avatar name={m.profile.displayName} tone={m.profile.avatarTone} photo={m.profile.avatarPhoto} size="lg" />
               {m.role === "admin" && (
                 <span
                   className="absolute -right-0.5 -bottom-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-sea-500 text-white ring-[3px] ring-white"

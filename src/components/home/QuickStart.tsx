@@ -80,7 +80,7 @@ export function QuickStart({ roomId }: { roomId: string }) {
             icon={icon}
             tone={tone}
             label={task.title}
-            sublabel={running ? "計時中" : sub}
+            sublabel={running ? "前進中" : sub}
             href={`/r/${roomId}/tasks`}
             className="min-w-0 [&>span]:max-w-full [&>span]:truncate"
           />

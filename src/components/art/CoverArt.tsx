@@ -37,10 +37,10 @@ function BoatScene() {
     <>
       <rect width="360" height="160" fill={c.sea50} />
       <Sun x={64} y={46} r={11} />
-      <Cloud x={150} y={44} s={0.9} />
+      <Cloud x={118} y={44} s={0.9} />
       <Cloud x={250} y={32} s={0.65} />
-      <Gull x={196} y={56} />
-      <Gull x={214} y={48} s={0.75} />
+      <Gull x={226} y={62} />
+      <Gull x={242} y={54} s={0.75} />
 
       {/* 遠方小島＋燈塔 */}
       <path d="M248 108 Q262 86 290 84 Q318 84 336 108 Z" fill={c.leaf300} />
@@ -59,7 +59,7 @@ function BoatScene() {
       <path d="M0 142 Q30 136 60 142 T120 142 T180 142 T240 142 T300 142 T360 142 V160 H0 Z" fill={c.sea400} opacity="0.7" />
 
       {/* 帆船 */}
-      <g transform="translate(150 118)">
+      <g transform="translate(174 118)">
         <path d="M-34 4 Q0 12 34 4" stroke={c.white} strokeWidth="2" fill="none" strokeLinecap="round" opacity="0.8" />
         <line x1="0" y1="-6" x2="0" y2="-70" stroke={c.ink700} strokeWidth="2.2" strokeLinecap="round" />
         <path d="M2.5 -66 Q34 -40 30 -12 H2.5 Z" fill={c.white} />
@@ -172,20 +172,20 @@ function RunScene() {
       <path d="M0 154 Q180 138 360 154" stroke={c.white} strokeWidth="1.6" fill="none" opacity="0.8" />
       <path d="M0 160 V154 Q180 138 360 154 V160 Z" fill={c.leaf500} />
 
-      {/* 奔跑的人（簡潔剪影） */}
-      <g transform="translate(178 116)" strokeLinecap="round" strokeLinejoin="round" fill="none">
-        {/* 後手、後腿 */}
-        <path d="M2 -46 L-10 -38 L-18 -44" stroke={c.sea600} strokeWidth="6" />
-        <path d="M-2 -26 L-14 -16 L-26 -18" stroke={c.sea600} strokeWidth="7" />
-        {/* 身體 */}
-        <path d="M4 -52 L-2 -26" stroke={c.sea700} strokeWidth="9" />
-        {/* 前腿、前手 */}
-        <path d="M-2 -26 L12 -16 L8 -2" stroke={c.sea700} strokeWidth="7" />
-        <path d="M4 -48 L16 -40 L24 -48" stroke={c.sea700} strokeWidth="6" />
-        <circle cx="8" cy="-64" r="7.5" fill={c.sea700} stroke="none" />
-        {/* 跑鞋 */}
-        <path d="M5 -1 H15" stroke={c.sun400} strokeWidth="5" />
-        <path d="M-29 -19 L-27 -12" stroke={c.sun400} strokeWidth="5" />
+      {/* 奔跑的人：扁平剪影，頭身比約 1:6；手腳前後交錯，遠側手腳顏色較淺 */}
+      <g transform="translate(176 116)" strokeLinecap="round" strokeLinejoin="round" fill="none">
+        {/* 遠側：右手往後擺、右腿往後蹬 */}
+        <path d="M2 -49 L-7 -41 L-15 -45" stroke={c.sea500} strokeWidth="4.6" />
+        <path d="M-3 -31 L-9 -17 L-21 -11" stroke={c.sea500} strokeWidth="5.4" />
+        <path d="M-22.5 -11.5 L-16.5 -5" stroke={c.sun400} strokeWidth="5" />
+        {/* 軀幹（微微前傾） */}
+        <path d="M3 -49 L-3 -31" stroke={c.sea700} strokeWidth="9" />
+        {/* 近側：左腿抬膝往前、左手往前 */}
+        <path d="M-3 -31 L10 -23 L7 -9" stroke={c.sea700} strokeWidth="5.6" />
+        <path d="M5 -8.5 L13.5 -7.5" stroke={c.sun400} strokeWidth="5" />
+        <path d="M3 -48 L11 -40 L18 -47" stroke={c.sea700} strokeWidth="4.8" />
+        {/* 頭 */}
+        <circle cx="7" cy="-58.5" r="5.8" fill={c.sea700} />
       </g>
       {/* 速度線 */}
       <g stroke={c.white} strokeWidth="2" strokeLinecap="round" opacity="0.9">
