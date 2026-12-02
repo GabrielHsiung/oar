@@ -1,12 +1,39 @@
 "use client";
 
-import { CalendarDays, Compass, Gift, Hash, ListTodo, PenLine, Pencil, Sailboat, Sprout, Target, Timer, Users, type LucideIcon } from "lucide-react";
-import { RoomCover } from "@/components/room/RoomCover";
+import {
+  CalendarDays,
+  Compass,
+  Flag,
+  Gift,
+  Hash,
+  Infinity as InfinityIcon,
+  ListTodo,
+  PenLine,
+  Pencil,
+  Sailboat,
+  Sprout,
+  Target,
+  Timer,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { CoverArt } from "@/components/art";
 import { Card, CircleButton, IconTile, ListRow, Pill, SectionTitle, StatTile, type Tone } from "@/components/ui/App";
 import { formatDateLong } from "@/lib/dates";
 import { formatAmount } from "@/lib/format";
 import type { TrackingType } from "@/lib/types";
-import { EXTRA_TYPES, draftDays, draftEndDate, goalTargetValue, goalUnitOf, cleanMilestones, type RoomDraft } from "./room-draft";
+import {
+  EXTRA_TYPES,
+  GOAL_MODES,
+  draftDays,
+  draftEndDate,
+  goalTargetValue,
+  goalUnitOf,
+  cleanMilestones,
+  needsGoalTarget,
+  type RoomDraft,
+} from "./room-draft";
+import { GOAL_MODE_ICONS } from "./goal-mode-icons";
 
 const EXTRA_ICONS: Record<TrackingType, LucideIcon> = { time: Timer, quantity: Hash, checklist: ListTodo, free: PenLine };
 
@@ -36,11 +63,18 @@ export function StepConfirm({ draft, onEdit }: { draft: RoomDraft; onEdit: (step
     .filter(Boolean);
   const milestones = cleanMilestones(draft);
   const checklist = draft.goalType === "checklist";
+  const days = draftDays(draft);
+  const mode = GOAL_MODES.find((m) => m.value === draft.goalMode)!;
+  const modeIcon = GOAL_MODE_ICONS[draft.goalMode];
+  const goalOnEnd = draft.endMode === "goal" && draft.goalMode !== "none";
+  const showTarget = checklist || needsGoalTarget(draft);
 
   return (
     <>
       <Card className="flex items-center gap-3.5">
-        <RoomCover cover={draft.cover} size="lg" />
+        <span className="h-16 w-20 shrink-0 overflow-hidden rounded-2xl">
+          <CoverArt cover={draft.cover} className="h-full w-full rounded-none" />
+        </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-bold text-ink-900">{draft.name}</p>
           {draft.description && <p className="line-clamp-2 text-[13px] text-ink-500">{draft.description}</p>}
@@ -73,22 +107,47 @@ export function StepConfirm({ draft, onEdit }: { draft: RoomDraft; onEdit: (step
       </Card>
 
       <SectionTitle action={<EditButton label="期間與目標" onClick={() => onEdit(2)} />}>期間與目標</SectionTitle>
-      <div className="grid grid-cols-3 gap-3">
-        <StatTile icon={CalendarDays} tone="sea" value={draftDays(draft)} label="天" />
-        <StatTile
-          icon={checklist ? ListTodo : Target}
-          tone="leaf"
-          value={checklist ? milestones.length : goalTargetValue(draft).toLocaleString("zh-TW")}
-          label={checklist ? "里程碑" : unit}
-        />
+      <Card className="flex items-center gap-3">
+        <IconTile icon={modeIcon.icon} tone={modeIcon.tone} size="lg" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[16px] font-bold text-ink-900">{mode.label}</p>
+          <p className="text-[13px] text-ink-500">{mode.hint}</p>
+        </div>
+      </Card>
+      <div className="mt-3 grid grid-cols-3 gap-3">
+        {days !== null ? (
+          <StatTile icon={CalendarDays} tone="sea" value={days} label="天" />
+        ) : (
+          <StatTile icon={draft.endMode === "goal" ? Flag : InfinityIcon} tone="sea" value="∞" label={draft.endMode === "goal" ? "達標結束" : "不設期限"} />
+        )}
+        {showTarget ? (
+          <StatTile
+            icon={checklist ? ListTodo : Target}
+            tone="leaf"
+            value={checklist ? milestones.length : goalTargetValue(draft).toLocaleString("zh-TW")}
+            label={checklist ? "里程碑" : draft.goalMode === "per_member" ? `${unit}／人` : unit}
+          />
+        ) : (
+          <StatTile icon={Target} tone="leaf" value={Number(draft.mainTarget).toLocaleString("zh-TW")} label={`${unit}／天`} />
+        )}
         <StatTile icon={Users} tone="sun" value={draft.memberLimit} label="人上限" />
       </div>
-      {end && (
-        <p className="tabular mt-2.5 flex items-center gap-1.5 px-1 text-[13px] text-ink-500">
-          <CalendarDays size={15} aria-hidden />
-          {formatDateLong(draft.startDate)} – {formatDateLong(end)}
-        </p>
-      )}
+      <div className="mt-2.5 flex flex-wrap items-center gap-2 px-1">
+        <Pill icon={CalendarDays} tone="sea" className="tabular">
+          {formatDateLong(draft.startDate)}
+          {end ? ` – ${formatDateLong(end)}` : " 出發"}
+        </Pill>
+        {draft.endMode === "open" && (
+          <Pill icon={InfinityIcon} tone="sun">
+            不設期限
+          </Pill>
+        )}
+        {goalOnEnd && (
+          <Pill icon={Flag} tone="leaf">
+            達成目標就結束
+          </Pill>
+        )}
+      </div>
 
       <SectionTitle action={<EditButton label="每日任務" onClick={() => onEdit(3)} />}>每日任務</SectionTitle>
       <Card className="divide-y divide-line py-1">
@@ -97,7 +156,7 @@ export function StepConfirm({ draft, onEdit }: { draft: RoomDraft; onEdit: (step
           tone="leaf"
           title={draft.mainTitle}
           subtitle={checklist ? `${milestones.length} 個里程碑` : `每日 ${formatAmount(Number(draft.mainTarget), unit)}`}
-          trailing={<Pill tone="leaf">推船</Pill>}
+          trailing={draft.goalMode !== "none" ? <Pill tone="leaf">推船</Pill> : undefined}
         />
         {draft.extras.map((x) => (
           <ListRow

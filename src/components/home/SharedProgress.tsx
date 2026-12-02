@@ -1,4 +1,4 @@
-import { Flag, PartyPopper, Sparkles, Trophy } from "lucide-react";
+import { Flag, PartyPopper, Sparkles, Trophy, User, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { Voyage } from "@/components/boat/Voyage";
 import { Card, CircleButton, Pill } from "@/components/ui/App";
 import { formatNumber, formatPercent } from "@/lib/format";
@@ -12,8 +12,24 @@ export function progressAmount(room: Room, p: RoomProgress): string {
   return `${formatNumber(p.completed)} / ${formatNumber(p.target)} ${p.unit}`;
 }
 
+/** 目標模式的一句說明（船下方） */
+export function goalModeNote(room: Room, memberCount: number): { Icon: LucideIcon; text: string } | null {
+  if (room.goalType === "checklist") return null;
+  switch (room.goalMode) {
+    case "per_member":
+      return { Icon: UserPlus, text: `每人 ${shortAmount(room.goalTarget, room.goalUnit)} × ${memberCount} 人` };
+    case "individual":
+      return { Icon: User, text: "大家完成率平均" };
+    case "total":
+      return { Icon: Users, text: "大家一起累積" };
+    default:
+      return null;
+  }
+}
+
 /** 主視覺卡片：船在上、大字百分比、還差多少（C-1、PRD §8.1） */
-export function SharedProgress({ room, progress }: { room: Room; progress: RoomProgress }) {
+export function SharedProgress({ room, progress, memberCount }: { room: Room; progress: RoomProgress; memberCount: number }) {
+  const note = goalModeNote(room, memberCount);
   const over = room.goalType !== "checklist" && progress.ratio > 1;
   const pct = formatPercent(progress.ratio);
 
@@ -44,6 +60,12 @@ export function SharedProgress({ room, progress }: { room: Room; progress: RoomP
         <div className="min-w-0 flex-1">
           <p className="tabular text-[40px] font-bold leading-none text-leaf-600">{pct}</p>
           <p className="tabular mt-1.5 truncate text-[13px] text-ink-500">{progressAmount(room, progress)}</p>
+          {note && (
+            <p className="mt-1 inline-flex max-w-full items-center gap-1 text-[12px] font-medium text-sea-600">
+              <note.Icon size={13} strokeWidth={2.4} aria-hidden />
+              <span className="truncate">{note.text}</span>
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {pill}

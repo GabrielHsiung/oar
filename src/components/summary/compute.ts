@@ -1,7 +1,7 @@
 /**
  * 旅程成果頁的計算（C-5、PRD §11）。只組合 selectors，不改 selectors。
  */
-import { journeyDay, journeyLength, toDateKey } from "@/lib/dates";
+import { formatDateFull, journeyDay, journeyLength, toDateKey } from "@/lib/dates";
 import {
   dailySeries,
   getRoom,
@@ -25,6 +25,8 @@ export interface MemberResult {
 
 export interface JourneySummary {
   room: Room;
+  /** 實際的結束日：有期限用 endDate；不設期限且已結束用結束那天；進行中且不設期限為 null */
+  endKey: string | null;
   progress: RoomProgress;
   totalDays: number;
   /** 進行中：目前第幾天；已結束：總天數 */
@@ -57,7 +59,7 @@ export function journeySummary(s: PrototypeState, roomId: string): JourneySummar
     for (const c of s.checklistItems) {
       if (ids.has(c.taskId) && c.completedBy === member.userId && c.completedAt) {
         const d = toDateKey(new Date(c.completedAt));
-        if (d >= room.startDate && d <= room.endDate) days.add(d);
+        if (d >= room.startDate && (room.endDate === null || d <= room.endDate)) days.add(d);
       }
     }
     return { member, contributed: memberContribution(s, roomId, member.userId), activeDays: days.size };
@@ -79,18 +81,33 @@ export function journeySummary(s: PrototypeState, roomId: string): JourneySummar
     .filter((a) => a.roomId === roomId && (a.activityType === "milestone" || a.activityType === "journey_ended"))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
-  const totalDays = journeyLength(room.startDate, room.endDate);
+  const endedAt = [...highlights].reverse().find((a) => a.activityType === "journey_ended");
+  const endKey = room.endDate ?? (room.status === "ended" && endedAt ? toDateKey(new Date(endedAt.createdAt)) : null);
+  const totalDays = journeyLength(room.startDate, endKey);
   return {
     room,
+    endKey,
     progress: roomProgress(s, roomId),
     totalDays,
-    elapsedDays: room.status === "ended" ? totalDays : journeyDay(room.startDate, room.endDate),
+    elapsedDays: room.status === "ended" ? totalDays : journeyDay(room.startDate, endKey),
     members,
     completedMilestones,
     journalCount: journal.length,
     sharedJournal,
     highlights,
   };
+}
+
+/** 「2026/12/01 – 2026/12/30」；不設期限：「2026/12/01 – 進行中」或「2026/12/01 出發 · 不設期限」 */
+export function dateRangeText({ room, endKey }: Pick<JourneySummary, "room" | "endKey">): string {
+  const start = formatDateFull(room.startDate);
+  if (endKey) return `${start} – ${formatDateFull(endKey)}`;
+  return room.status === "ended" ? `${start} 出發 · 不設期限` : `${start} – 進行中`;
+}
+
+/** 有紀錄的人天總數（不設共同目標時代替完成率） */
+export function totalActiveDays(summary: JourneySummary): number {
+  return summary.members.reduce((a, m) => a + m.activeDays, 0);
 }
 
 /** 挑幾則共享心得：第一則、最後一則，中間平均取 */

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Circle, Hourglass, Moon, Pause, Play, Target, type LucideIcon } from "lucide-react";
+import { Check, Circle, Hand, Hourglass, Moon, Pause, Percent, Play, Target, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Pill, ProgressRing, StatTile, type Tone } from "@/components/ui/App";
 import { Avatar } from "@/components/ui/Avatar";
@@ -8,7 +8,9 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { useNow } from "@/lib/hooks/useNow";
-import { getTask, sessionElapsedSeconds, type MemberToday } from "@/lib/selectors";
+import { formatPercent } from "@/lib/format";
+import { getTask, memberGoalRatio, sessionElapsedSeconds, type MemberToday } from "@/lib/selectors";
+import { NUDGE_PRESETS } from "@/lib/store/nudge-text";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { ReactionType, Room } from "@/lib/types";
 import { REACTIONS, shortAmount, shortRatio } from "./labels";
@@ -21,6 +23,8 @@ const BADGE: Partial<Record<MemberToday["status"], { Icon: LucideIcon; cls: stri
 
 interface View {
   m: MemberToday;
+  /** individual 模式：個人目標完成率；其他模式 null */
+  goalRatio: number | null;
   isMe: boolean;
   name: string;
   ratio: number;
@@ -29,7 +33,7 @@ interface View {
 }
 
 /** 今日完成率：進行中的計時也算進去（同一個任務才算） */
-function dayRatio({ main, session }: MemberToday, now: Date): number {
+export function dayRatio({ main, session }: MemberToday, now: Date): number {
   let ratio = main?.ratio ?? 0;
   if (main && session && session.taskId === main.task.id && main.target > 0) {
     ratio = (main.value + sessionElapsedSeconds(session, now) / 60) / main.target;
@@ -39,7 +43,7 @@ function dayRatio({ main, session }: MemberToday, now: Date): number {
 }
 
 /** 頭像＋外圈今日進度＋右下狀態徽章 */
-function RingAvatar({ v, size = 68 }: { v: View; size?: number }) {
+export function RingAvatar({ v, size = 68 }: { v: Pick<View, "m" | "ratio" | "paused">; size?: number }) {
   const { status, member } = v.m;
   const badge = BADGE[status] ?? (v.paused ? { Icon: Pause, cls: "bg-sun-400 text-white", label: "暫停中" } : undefined);
   return (
@@ -79,7 +83,63 @@ function statusPill(v: View, taskTitle?: string): { icon: LucideIcon; tone: Tone
   }
 }
 
-/** 點頭像打開：今日狀態、累積貢獻、送鼓勵 */
+/** 「敲一下」：快選一句話＋大按鈕（同一人 10 分鐘內只能敲一次） */
+function NudgePanel({ roomId, userId, name }: { roomId: string; userId: string; name: string }) {
+  const { actions } = usePrototype();
+  const toast = useToast();
+  const [body, setBody] = useState<string>(NUDGE_PRESETS[0]);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  const knock = () => {
+    const r = actions.nudge(roomId, userId, body);
+    if (!r.ok) {
+      setError(r.error);
+      toast(r.error, "error");
+      return;
+    }
+    setError(null);
+    setSent(true);
+    toast(`已敲${name}`, "success");
+  };
+
+  return (
+    <div className="mt-5">
+      <div role="radiogroup" aria-label="想說的話" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+        {NUDGE_PRESETS.map((p) => {
+          const on = p === body;
+          return (
+            <button
+              key={p}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setBody(p)}
+              className={cn(
+                "h-10 shrink-0 rounded-full px-3.5 text-[13px] font-medium transition-transform active:scale-95",
+                on ? "bg-sun-100 text-sun-700 ring-2 ring-sun-400" : "bg-white text-ink-700 shadow-[var(--shadow-card)]",
+              )}
+            >
+              {p}
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        onClick={knock}
+        disabled={sent}
+        className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-3xl bg-sun-400 text-[17px] font-bold text-white shadow-[var(--shadow-card)] transition-transform active:scale-[0.98] disabled:opacity-60"
+      >
+        <Hand size={24} strokeWidth={2.2} aria-hidden />
+        {sent ? "已敲過了" : `敲一下${name}`}
+      </button>
+      {error && <p className="mt-2 text-center text-[13px] text-coral-700">{error}</p>}
+    </div>
+  );
+}
+
+/** 點頭像打開：今日狀態、累積貢獻、敲一下、送鼓勵 */
 function MemberSheet({ room, v, onClose }: { room: Room; v: View | null; onClose: () => void }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
@@ -127,8 +187,14 @@ function MemberSheet({ room, v, onClose }: { room: Room; v: View | null; onClose
 
           <div className="mt-5 grid grid-cols-2 gap-3">
             <StatTile icon={Target} tone="leaf" value={today} label={main ? `今日・${main.task.title}` : "今日"} />
-            <StatTile icon={Hourglass} tone="sea" value={shortAmount(m.contributed, room.goalUnit)} label="累積貢獻" />
+            {v.goalRatio !== null ? (
+              <StatTile icon={Percent} tone="sea" value={formatPercent(v.goalRatio)} label="個人目標完成率" />
+            ) : (
+              <StatTile icon={Hourglass} tone="sea" value={shortAmount(m.contributed, room.goalUnit)} label="累積貢獻" />
+            )}
           </div>
+
+          {canCheer && <NudgePanel key={m.member.userId} roomId={room.id} userId={m.member.userId} name={v.name} />}
 
           {canCheer && (
             <div role="group" aria-label="送鼓勵" className="mt-5 grid grid-cols-4 gap-2">
@@ -162,6 +228,7 @@ function MemberSheet({ room, v, onClose }: { room: Room; v: View | null; onClose
 /** 「夥伴」：可橫向捲動的大頭像列（C-1、PRD §9.1）。照加入順序，不排名 */
 export function MemberStatusList({ room, members }: { room: Room; members: MemberToday[] }) {
   const { state } = usePrototype();
+  const individual = room.goalMode === "individual";
   const now = useNow(15_000);
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -169,6 +236,7 @@ export function MemberStatusList({ room, members }: { room: Room; members: Membe
     const isMe = m.member.userId === state.currentUserId;
     return {
       m,
+      goalRatio: individual ? memberGoalRatio(state, room.id, m.member.userId) : null,
       isMe,
       name: isMe ? "我" : m.member.profile.displayName,
       ratio: dayRatio(m, now),
@@ -194,10 +262,10 @@ export function MemberStatusList({ room, members }: { room: Room; members: Membe
               <span
                 className={cn(
                   "tabular h-4 text-[12px] leading-4 font-medium",
-                  v.m.status === "active" ? "text-sea-600" : "text-transparent",
+                  v.m.status === "active" ? "text-sea-600" : v.goalRatio !== null ? "text-leaf-600" : "text-transparent",
                 )}
               >
-                {v.m.status === "active" ? `${v.sessionMin} 分` : "·"}
+                {v.m.status === "active" ? `${v.sessionMin} 分` : v.goalRatio !== null ? `目標 ${formatPercent(v.goalRatio)}` : "·"}
               </span>
             </button>
           </li>

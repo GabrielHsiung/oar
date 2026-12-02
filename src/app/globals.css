@@ -35,6 +35,8 @@
   --color-ink-500: #7b838d;
   --color-ink-300: #b8bec5;
   --color-line: #e8e4db;
+  /* App 背景（Design v2） */
+  --color-mist: #f4f5f2;
 
   /* 點綴：愛心、提醒（少量使用） */
   --color-coral-100: #fbe7e1;
@@ -61,7 +63,7 @@ html {
 }
 
 body {
-  background: #f4f5f2;
+  background: var(--color-mist);
   color: var(--color-ink-900);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;

@@ -70,7 +70,7 @@ export default function JournalPage() {
         <JournalTabs value={tab} onChange={setTab} />
 
         <Card className="overflow-hidden px-4 py-3">
-          <JournalDateStrip start={room.startDate} end={room.endDate} marked={marked} selected={selectedDay} onSelect={setDay} />
+          <JournalDateStrip start={room.startDate} end={room.endDate ?? todayKey()} marked={marked} selected={selectedDay} onSelect={setDay} />
         </Card>
 
         {(selectedDay || tab === "mine") && (

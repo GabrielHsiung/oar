@@ -1,5 +1,5 @@
-import { BookOpen, Code2, Compass, Dumbbell, Footprints, GraduationCap, Library, Sailboat, Ticket, Trophy } from "lucide-react";
-import { Voyage } from "@/components/boat/Voyage";
+import { BookOpen, Check, Code2, Compass, Dumbbell, Flame, Footprints, GraduationCap, Library, Sailboat, Ticket, Timer, Trophy } from "lucide-react";
+import { CoverArt } from "@/components/art";
 import { BigButton, BottomBar } from "@/components/entry/ui";
 import { IconTile, type Tone } from "@/components/ui/App";
 import { Page } from "@/components/ui/Layout";
@@ -21,13 +21,43 @@ const USES: { icon: typeof BookOpen; tone: Tone; label: string }[] = [
   { icon: Code2, tone: "sand", label: "專案" },
 ];
 
+/** 主視覺：三張場景插畫卡片輕微交疊，上面浮著小小的進度徽章 */
+function HeroCollage() {
+  return (
+    <figure className="relative mx-auto h-64 w-full max-w-sm" aria-label="示意：讀書、運動、挑戰，大家各自出發一起前進">
+      <div className="absolute top-8 left-0 w-[46%] -rotate-[7deg] overflow-hidden rounded-3xl bg-white p-1.5 shadow-[var(--shadow-card)]">
+        <CoverArt cover="book" className="aspect-[3/4] h-auto w-full rounded-[1.25rem]" />
+      </div>
+      <div className="absolute top-8 right-0 w-[46%] rotate-[7deg] overflow-hidden rounded-3xl bg-white p-1.5 shadow-[var(--shadow-card)]">
+        <CoverArt cover="mountain" className="aspect-[3/4] h-auto w-full rounded-[1.25rem]" />
+      </div>
+      <div className="absolute top-0 left-1/2 z-10 w-[52%] -translate-x-1/2 overflow-hidden rounded-3xl bg-white p-1.5 shadow-[var(--shadow-float)]">
+        <CoverArt cover="boat" className="aspect-[3/4] h-auto w-full rounded-[1.25rem]" />
+      </div>
+      <Badge className="top-3 left-1" icon={Timer} tone="sun" text="25 分" />
+      <Badge className="right-1 bottom-10" icon={Flame} tone="coral" text="7 天" />
+      <Badge className="bottom-0 left-1/2 z-20 -translate-x-1/2" icon={Check} tone="leaf" text="今天完成" solid />
+    </figure>
+  );
+}
+
+function Badge({ className, icon, tone, text, solid }: { className: string; icon: typeof Timer; tone: Tone; text: string; solid?: boolean }) {
+  return (
+    <span
+      className={`absolute z-20 inline-flex items-center gap-1.5 rounded-full bg-white py-1 pr-3 pl-1 text-[13px] font-bold text-ink-900 shadow-[var(--shadow-float)] ${className}`}
+      aria-hidden
+    >
+      <IconTile icon={icon} tone={tone} size="sm" solid={solid} className="h-7 w-7 rounded-full" />
+      {text}
+    </span>
+  );
+}
+
 export default function Landing() {
   return (
     <>
-      <Page className="flex min-h-dvh flex-col pt-5 pb-44">
-        <figure className="overflow-hidden rounded-[2rem] shadow-[var(--shadow-card)]">
-          <Voyage position={0.64} label="示意：大家的共同進度 64%" className="rounded-[2rem]" />
-        </figure>
+      <Page className="flex min-h-dvh flex-col pt-8 pb-44">
+        <HeroCollage />
 
         <section className="flex flex-col items-center pt-7 text-center">
           <span className="inline-flex items-center gap-2 rounded-full bg-white py-1.5 pr-3.5 pl-1.5 shadow-[var(--shadow-card)]">

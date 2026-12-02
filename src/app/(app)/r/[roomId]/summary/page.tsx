@@ -2,6 +2,8 @@
 
 import { HeartHandshake, Plus } from "lucide-react";
 import { useParams } from "next/navigation";
+import { RoomBanner } from "@/components/art";
+import { NotifyToaster } from "@/components/notify/NotifyToaster";
 import { journeySummary, pickJournal } from "@/components/summary/compute";
 import { CompletedChecklist, Highlights, SharedJournalList } from "@/components/summary/JourneyMoments";
 import { MemberResults } from "@/components/summary/MemberResults";
@@ -26,9 +28,15 @@ export default function SummaryPage() {
 
   return (
     <Page>
+      <NotifyToaster roomId={roomId} />
       <AppBar backHref={`/r/${roomId}`} title="旅程成果" large={false} actions={<PrototypeBadge />} />
 
-      <SummaryHero summary={summary} />
+      <div className="overflow-hidden rounded-3xl shadow-[var(--shadow-card)]">
+        <RoomBanner room={room} className="h-44 rounded-none" />
+      </div>
+      <div className="-mt-10">
+        <SummaryHero summary={summary} />
+      </div>
       <SummaryOverview summary={summary} />
 
       <SectionTitle>出發的時候</SectionTitle>

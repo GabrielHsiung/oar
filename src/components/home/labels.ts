@@ -1,5 +1,6 @@
 import {
   CircleCheck,
+  CircleCheckBig,
   Compass,
   Flag,
   Flame,
@@ -85,8 +86,10 @@ export function activityText(a: ActivityLog): string {
       return "更新了共同使命";
     case "rest_day":
       return "今天休息一天";
+    case "daily_done":
+      return `完成了今天的${title}`;
     case "journey_ended":
-      return "結束了這段旅程";
+      return m.reason === "goal" ? "達成目標，旅程完成" : "結束了這段旅程";
   }
 }
 
@@ -100,6 +103,7 @@ export const ACTIVITY_ICON: Record<ActivityType, { Icon: LucideIcon; tone: Tone 
   milestone: { Icon: Flag, tone: "leaf" },
   mission_updated: { Icon: Compass, tone: "sun" },
   rest_day: { Icon: Moon, tone: "sand" },
+  daily_done: { Icon: CircleCheckBig, tone: "leaf" },
   journey_ended: { Icon: Trophy, tone: "leaf" },
 };
 
@@ -126,8 +130,10 @@ export function activityShort(a: ActivityLog): string {
       return "更新共同使命";
     case "rest_day":
       return "休息一天";
+    case "daily_done":
+      return `完成了今天的${title}`;
     case "journey_ended":
-      return "旅程抵達終點";
+      return m.reason === "goal" ? "達成目標，旅程完成" : "旅程抵達終點";
   }
 }
 

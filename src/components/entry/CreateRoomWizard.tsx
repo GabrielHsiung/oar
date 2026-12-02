@@ -8,7 +8,7 @@ import { useToast } from "@/components/ui/Toast";
 import { getRoom } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import { InviteResult } from "./InviteCode";
-import { STEPS, TEMPLATES, emptyDraft, toCreateInput, validateStep, type DraftErrors, type RoomDraft } from "./room-draft";
+import { STEPS, TEMPLATES, applyTemplate as fromTemplate, emptyDraft, toCreateInput, validateStep, type DraftErrors, type RoomDraft } from "./room-draft";
 import { StepBasics } from "./StepBasics";
 import { StepConfirm } from "./StepConfirm";
 import { StepGoal } from "./StepGoal";
@@ -32,7 +32,12 @@ export function CreateRoomWizard() {
     setErrors((e) => {
       const next = { ...e };
       for (const k of Object.keys(patch)) delete next[k];
-      if ("dayPreset" in patch || "customDays" in patch) delete next.days;
+      if ("startDate" in patch || "endMode" in patch) delete next.endDate;
+      if ("goalMode" in patch) {
+        delete next.goalTarget;
+        delete next.goalType;
+      }
+      if ("goalType" in patch) delete next.milestones;
       if ("timeInput" in patch) delete next.goalTarget;
       if ("extras" in patch) for (const k of Object.keys(next)) if (k.startsWith("extra-")) delete next[k];
       return next;
@@ -48,7 +53,7 @@ export function CreateRoomWizard() {
   const applyTemplate = (id: string) => {
     const t = TEMPLATES.find((x) => x.id === id);
     if (!t) return;
-    setDraft((d) => ({ ...t.apply(), startDate: d.startDate }));
+    setDraft((d) => fromTemplate(t, d.startDate));
     setErrors({});
     toast(`已帶入「${t.label}」，後面的步驟都填好了`, "info");
   };
@@ -86,7 +91,7 @@ export function CreateRoomWizard() {
   if (created) {
     return (
       <Page className="pb-12">
-        <InviteResult roomName={created.name} code={created.inviteCode} roomId={created.id} />
+        <InviteResult room={created} />
       </Page>
     );
   }

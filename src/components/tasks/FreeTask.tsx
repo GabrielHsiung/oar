@@ -1,61 +1,89 @@
 "use client";
 
-import { PenLine, SendHorizontal } from "lucide-react";
+import { Pencil, SendHorizontal } from "lucide-react";
 import { useState } from "react";
+import { Photo } from "@/components/ui/Photo";
 import { useToast } from "@/components/ui/Toast";
 import { formatClock } from "@/lib/dates";
 import { taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { Room, Task } from "@/lib/types";
+import { NotePhotoRow } from "./PhotoField";
+import { RecordEditSheet } from "./RecordEditSheet";
 import { RoundButton, TaskCard } from "./TaskCard";
 
-/** D-5 自由紀錄：像聊天輸入框寫一句今天完成的事；不推動船隻 */
+/** D-5 自由紀錄：寫一句或拍張照記下今天完成的事；自己的紀錄可改可刪；不推動船隻 */
 export function FreeTask({ room, task, readOnly }: { room: Room; task: Task; readOnly: boolean }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
-  const p = taskDayProgress(state, task, state.currentUserId);
+  const me = state.currentUserId;
+  const p = taskDayProgress(state, task, me);
   const records = [...p.records].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const [note, setNote] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = editingId ? state.records.find((r) => r.id === editingId) : undefined;
+  const canSend = (note.trim() !== "" || photo !== null) && !uploading;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const r = actions.addRecord({ roomId: room.id, taskId: task.id, value: 0, note, source: "input" });
+    if (!canSend) return;
+    const r = actions.addRecord({ roomId: room.id, taskId: task.id, value: 0, note, photo, source: "input" });
     if (!r.ok) {
       toast(r.error, "error");
       return;
     }
     toast("已記下，大家看得到你的努力", "success");
     setNote("");
+    setPhoto(null);
   };
 
   return (
-    <TaskCard task={task} value={p.value} target={p.target} ratio={p.ratio} done={p.done}>
+    <TaskCard room={room} task={task} value={p.value} target={p.target} ratio={p.ratio} done={p.done} readOnly={readOnly}>
       {records.length > 0 && (
         <ul className="mb-3 space-y-2">
           {records.map((r) => (
-            <li key={r.id} className="rounded-2xl bg-coral-100/60 px-3.5 py-2.5">
-              <p className="text-[15px] leading-relaxed break-words text-ink-900">{r.note}</p>
-              <p className="tabular mt-0.5 text-right text-[11px] text-ink-500">{formatClock(r.createdAt)}</p>
+            <li key={r.id} className="flex items-start gap-2 rounded-2xl bg-coral-100/60 py-2.5 pr-1 pl-3.5">
+              <div className="min-w-0 flex-1">
+                {r.photo && <Photo refValue={r.photo} alt={r.note || "紀錄照片"} className="mb-2 aspect-[4/3] w-full max-w-60" />}
+                {r.note && <p className="text-[15px] leading-relaxed break-words text-ink-900">{r.note}</p>}
+                <p className="tabular mt-0.5 text-[11px] text-ink-500">{formatClock(r.createdAt)}</p>
+              </div>
+              {!readOnly && (
+                <RoundButton icon={Pencil} label="編輯這筆紀錄" variant="ghost" iconSize={18} onClick={() => setEditingId(r.id)} />
+              )}
             </li>
           ))}
         </ul>
       )}
 
       {!readOnly && (
-        <form onSubmit={submit} className="flex items-center gap-2 rounded-full bg-sand-100 py-1 pr-1 pl-4">
-          <PenLine size={18} className="shrink-0 text-ink-500" aria-hidden />
-          <input
-            aria-label="今天完成了什麼？"
+        <form onSubmit={submit}>
+          <NotePhotoRow
+            note={note}
+            onNote={setNote}
+            photo={photo}
+            onPhoto={setPhoto}
+            onBusyChange={setUploading}
+            roomId={room.id}
+            userId={me}
             placeholder="今天完成了什麼？"
-            maxLength={200}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-ink-900 placeholder:text-ink-300 focus:outline-none"
+            trailing={
+              <RoundButton
+                icon={SendHorizontal}
+                type="submit"
+                label={uploading ? "照片上傳中" : "記下"}
+                variant={canSend ? "sea" : "soft"}
+                disabled={!canSend}
+              />
+            }
           />
-          <RoundButton icon={SendHorizontal} type="submit" label="記下" variant={note.trim() ? "sea" : "soft"} disabled={!note.trim()} />
         </form>
       )}
       {readOnly && records.length === 0 && <p className="text-[13px] text-ink-500">今天沒有紀錄</p>}
+
+      {!readOnly && <RecordEditSheet open={editing !== undefined} onClose={() => setEditingId(null)} record={editing} task={task} />}
     </TaskCard>
   );
 }

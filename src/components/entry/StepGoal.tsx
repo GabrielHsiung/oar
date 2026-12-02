@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  CircleOff,
   Flag,
   Hash,
   Info,
@@ -17,25 +18,32 @@ import {
   Target,
   Timer,
   Trash2,
+  UserCog,
+  UserPlus,
+  Users,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { Card, Pill, SectionTitle } from "@/components/ui/App";
+import { Card, IconTile, Pill, SectionTitle } from "@/components/ui/App";
 import { cn } from "@/lib/cn";
-import { formatMinutes } from "@/lib/format";
-import type { GoalType } from "@/lib/types";
+import { formatAmount, formatMinutes } from "@/lib/format";
+import type { GoalMode, GoalType } from "@/lib/types";
 import {
   EXTRA_TYPES,
   GOAL_DEFAULTS,
+  GOAL_MODES,
   GOAL_TYPES,
   MAX_EXTRAS,
+  allowsChecklist,
   emptyExtra,
   goalTargetValue,
   type ExtraTaskDraft,
   type ExtraType,
 } from "./room-draft";
 import type { StepProps } from "./StepBasics";
-import { BigPills, CardHead, ErrorText, IconInput, IconOption } from "./ui";
+import { GOAL_MODE_ICONS } from "./goal-mode-icons";
+import { BigPills, CardHead, ChoiceCard, ErrorText, IconInput, IconOption } from "./ui";
+
 
 const GOAL_ICONS: Record<GoalType, LucideIcon> = {
   time: Timer,
@@ -56,15 +64,29 @@ const EXTRA_ICONS: Record<ExtraType, LucideIcon> = {
 const MAX_MILESTONES = 20;
 
 export function StepGoal({ draft, set, errors }: StepProps) {
+  const mode = draft.goalMode;
   const isChecklist = draft.goalType === "checklist";
   const isTime = draft.goalType === "time";
   const defaults = GOAL_DEFAULTS[draft.goalType];
   const unit = isTime ? "分鐘" : draft.goalUnit;
+  const hasTarget = mode === "total" || mode === "per_member";
+  const types = GOAL_TYPES.filter((g) => g.value !== "checklist" || allowsChecklist(mode));
+
+  const typePatch = (t: GoalType) => {
+    const d = GOAL_DEFAULTS[t];
+    return { goalType: t, goalUnit: d.unit, mainTitle: d.mainTitle, mainTarget: d.mainTarget, goalTarget: "" };
+  };
 
   const changeType = (t: GoalType) => {
     if (t === draft.goalType) return;
-    const d = GOAL_DEFAULTS[t];
-    set({ goalType: t, goalUnit: d.unit, mainTitle: d.mainTitle, mainTarget: d.mainTarget, goalTarget: "" });
+    set(typePatch(t));
+  };
+
+  const changeMode = (m: GoalMode) => {
+    if (m === mode) return;
+    // 里程碑只適合「大家一起累積」，其他模式改回時間型
+    if (isChecklist && !allowsChecklist(m)) set({ goalMode: m, ...typePatch("time") });
+    else set({ goalMode: m, goalTarget: "" });
   };
 
   const setMilestone = (i: number, v: string) => set({ milestones: draft.milestones.map((m, j) => (j === i ? v : m)) });
@@ -77,19 +99,43 @@ export function StepGoal({ draft, set, errors }: StepProps) {
     setExtra(x.key, { trackingType: t, target: fresh.target, unit: fresh.unit });
   };
 
-  const converted = isTime && draft.timeInput === "hour" && Number(draft.goalTarget) > 0 ? goalTargetValue(draft) : null;
+  const converted = hasTarget && isTime && draft.timeInput === "hour" && Number(draft.goalTarget) > 0 ? goalTargetValue(draft) : null;
+  const perMember = mode === "per_member" && Number(draft.goalTarget) > 0 ? goalTargetValue(draft) : 0;
+  const unitLabel = isTime ? "分鐘" : draft.goalUnit || "單位";
 
   return (
     <>
-      {/* 主要計量方式 */}
+      {/* 目標模式 */}
       <SectionTitle>
         <span className="inline-flex items-center gap-1.5">
           <Sailboat size={18} className="text-sea-500" aria-hidden />
-          船隻進度怎麼算？
+          目標怎麼算？
+        </span>
+      </SectionTitle>
+      <div role="radiogroup" aria-label="目標模式" className="grid grid-cols-2 gap-2.5">
+        {GOAL_MODES.map((m) => (
+          <ChoiceCard
+            key={m.value}
+            icon={GOAL_MODE_ICONS[m.value].icon}
+            tone={GOAL_MODE_ICONS[m.value].tone}
+            label={m.label}
+            hint={m.hint}
+            selected={mode === m.value}
+            onSelect={() => changeMode(m.value)}
+          />
+        ))}
+      </div>
+      <ErrorText>{errors.goalMode}</ErrorText>
+
+      {/* 主要計量方式 */}
+      <SectionTitle>
+        <span className="inline-flex items-center gap-1.5">
+          <Ruler size={18} className="text-sea-500" aria-hidden />
+          用什麼計量？
         </span>
       </SectionTitle>
       <div role="radiogroup" aria-label="主要計量方式" className="grid grid-cols-3 gap-2.5">
-        {GOAL_TYPES.map((g) => (
+        {types.map((g) => (
           <IconOption
             key={g.value}
             icon={GOAL_ICONS[g.value]}
@@ -104,6 +150,7 @@ export function StepGoal({ draft, set, errors }: StepProps) {
         <Info size={15} className="shrink-0" aria-hidden />
         {GOAL_TYPES.find((g) => g.value === draft.goalType)?.hint}
       </p>
+      <ErrorText>{errors.goalType}</ErrorText>
 
       {/* 共同目標 */}
       <div className="mt-3 space-y-3">
@@ -144,39 +191,61 @@ export function StepGoal({ draft, set, errors }: StepProps) {
           </Card>
         ) : (
           <Card>
-            <CardHead icon={Target} title="共同目標" hint="全體加起來的總量" htmlFor="goal-target" />
-            <div className="flex items-center gap-2">
-              <input
-                id="goal-target"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                placeholder={isTime ? "50" : "100"}
-                value={draft.goalTarget}
-                onChange={(e) => set({ goalTarget: e.target.value })}
-                aria-invalid={Boolean(errors.goalTarget) || undefined}
-                className={cn(numberInput, "w-32 text-lg", errors.goalTarget && "ring-2 ring-coral-400")}
-              />
-              {isTime ? (
-                <BigPills<"hour" | "minute">
-                  label="時間單位"
-                  value={draft.timeInput}
-                  onChange={(v) => set({ timeInput: v })}
-                  options={[
-                    { value: "hour", label: "小時" },
-                    { value: "minute", label: "分鐘" },
-                  ]}
+            {hasTarget ? (
+                <>
+                <CardHead
+                  icon={mode === "per_member" ? UserPlus : Target}
+                  tone={mode === "per_member" ? "leaf" : "sea"}
+                  title={mode === "per_member" ? "每人目標" : "共同目標"}
+                  hint={mode === "per_member" ? "每個人在旅程中要完成的總量" : "全體加起來的總量"}
+                  htmlFor="goal-target"
                 />
-              ) : (
-                <span className="text-[15px] font-semibold text-ink-700">{draft.goalUnit || "單位"}</span>
-              )}
-            </div>
-            {converted !== null && (
-              <p className="tabular mt-2 text-[13px] text-ink-500">
-                = {converted.toLocaleString("zh-TW")} 分鐘（{formatMinutes(converted)}）
-              </p>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="goal-target"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    placeholder={isTime ? "50" : "100"}
+                    value={draft.goalTarget}
+                    onChange={(e) => set({ goalTarget: e.target.value })}
+                    aria-invalid={Boolean(errors.goalTarget) || undefined}
+                    className={cn(numberInput, "w-32 text-lg", errors.goalTarget && "ring-2 ring-coral-400")}
+                  />
+                  {isTime ? (
+                    <BigPills<"hour" | "minute">
+                      label="時間單位"
+                      value={draft.timeInput}
+                      onChange={(v) => set({ timeInput: v })}
+                      options={[
+                        { value: "hour", label: "小時" },
+                        { value: "minute", label: "分鐘" },
+                      ]}
+                    />
+                  ) : (
+                    <span className="text-[15px] font-semibold text-ink-700">{draft.goalUnit || "單位"}</span>
+                  )}
+                </div>
+                {converted !== null && (
+                  <p className="tabular mt-2 text-[13px] text-ink-500">
+                    = {converted.toLocaleString("zh-TW")} 分鐘（{formatMinutes(converted)}）
+                  </p>
+                )}
+                <ErrorText>{errors.goalTarget}</ErrorText>
+                {mode === "per_member" && perMember > 0 && (
+                  <div className="mt-3 flex items-center gap-3 rounded-2xl bg-leaf-50 p-3">
+                    <IconTile icon={Users} tone="leaf" size="sm" />
+                    <p className="tabular text-[13px] leading-snug text-ink-700">
+                      目前 1 人 → 總共 <b className="text-ink-900">{formatAmount(perMember, unitLabel)}</b>
+                      <br />
+                      有人加入會自動增加
+                    </p>
+                  </div>
+                )}
+                </>
+            ) : (
+              <ModeNote mode={mode} />
             )}
-            <ErrorText>{errors.goalTarget}</ErrorText>
 
             {!isTime && (
               <div className="mt-4 border-t border-line pt-4">
@@ -229,7 +298,7 @@ export function StepGoal({ draft, set, errors }: StepProps) {
       </SectionTitle>
       <div className="space-y-3">
         <Card>
-          <CardHead icon={GOAL_ICONS[draft.goalType]} tone="leaf" title="主任務" trailing={<Pill icon={Sailboat} tone="leaf">推船</Pill>} />
+          <CardHead icon={GOAL_ICONS[draft.goalType]} tone="leaf" title="主任務" trailing={mode !== "none" ? <Pill icon={Sailboat} tone="leaf">推船</Pill> : undefined} />
           <IconInput
             aria-label="主任務名稱"
             value={draft.mainTitle}
@@ -242,7 +311,7 @@ export function StepGoal({ draft, set, errors }: StepProps) {
             <div className="mt-3 flex items-center gap-2">
               <Target size={18} className="shrink-0 text-ink-500" aria-hidden />
               <label htmlFor="main-target" className="text-[14px] font-semibold text-ink-700">
-                每人每日
+                {mode === "individual" ? "預設每日" : "每人每日"}
               </label>
               <input
                 id="main-target"
@@ -258,6 +327,12 @@ export function StepGoal({ draft, set, errors }: StepProps) {
             </div>
           )}
           <ErrorText>{errors.mainTarget}</ErrorText>
+          {mode === "individual" && !isChecklist && (
+            <p className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-500">
+              <UserCog size={15} aria-hidden />
+              每個人可以改成自己的量
+            </p>
+          )}
         </Card>
 
         {draft.extras.map((x, i) => (
@@ -343,6 +418,22 @@ export function StepGoal({ draft, set, errors }: StepProps) {
         )}
       </div>
     </>
+  );
+}
+
+/** individual／none 沒有共同總量：顯示一句說明 */
+function ModeNote({ mode }: { mode: GoalMode }) {
+  const individual = mode === "individual";
+  return (
+    <div className="flex items-center gap-3">
+      <IconTile icon={individual ? UserCog : CircleOff} tone={individual ? "sun" : "sand"} size="md" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-semibold text-ink-900">{individual ? "不用設總量" : "不需要總量"}</p>
+        <p className="text-[13px] leading-snug text-ink-500">
+          {individual ? "每個人進房後可以改成自己的每日目標" : "不顯示共同的船，只看每個人自己的進度"}
+        </p>
+      </div>
+    </div>
   );
 }
 

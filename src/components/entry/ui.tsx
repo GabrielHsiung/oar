@@ -278,3 +278,45 @@ export function BigPills<T extends string>({
     </div>
   );
 }
+
+/** 大圖示選擇卡：大圖示＋標籤＋（選填）一句說明。用在結束方式、目標模式 */
+export function ChoiceCard({
+  icon,
+  label,
+  hint,
+  selected,
+  onSelect,
+  tone = "sea",
+  className,
+}: {
+  icon: LucideIcon;
+  label: string;
+  hint?: string;
+  selected: boolean;
+  onSelect: () => void;
+  tone?: Tone;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className={cn(
+        "relative flex min-h-[7.5rem] flex-col items-center justify-center gap-2 rounded-3xl bg-white px-2 py-4 text-center shadow-[var(--shadow-card)] transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-sea-500",
+        selected ? "ring-[3px] ring-sea-500" : "ring-0",
+        className,
+      )}
+    >
+      <IconTile icon={icon} tone={selected ? "sea" : tone} solid={selected} size="lg" />
+      <span className={cn("text-[14px] leading-tight font-bold", selected ? "text-sea-700" : "text-ink-900")}>{label}</span>
+      {hint && <span className="text-[12px] leading-snug text-ink-500">{hint}</span>}
+      {selected && (
+        <span className="absolute top-2.5 right-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-sea-500 text-white" aria-hidden>
+          <Check size={14} strokeWidth={3} />
+        </span>
+      )}
+    </button>
+  );
+}

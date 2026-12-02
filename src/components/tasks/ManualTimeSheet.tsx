@@ -3,14 +3,16 @@
 import { ClockPlus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
+import { Field, Input, Textarea } from "@/components/ui/Field";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { formatDateShort, todayKey } from "@/lib/dates";
 import { formatMinutes } from "@/lib/format";
+import { removePhoto } from "@/lib/photos";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { Room, Task } from "@/lib/types";
+import { PhotoField } from "./PhotoField";
 
 const QUICK = [15, 30, 45, 60];
 
@@ -29,14 +31,17 @@ export function ManualTimeSheet({
   /** 補登今天的紀錄後，讓外層判斷是否剛好達標 */
   onSaved?: (minutes: number, date: string) => void;
 }) {
-  const { actions } = usePrototype();
+  const { state, actions } = usePrototype();
   const toast = useToast();
   const today = todayKey();
-  const maxDate = room.endDate < today ? room.endDate : today;
+  /** 不設期限（endDate = null）時最多選到今天 */
+  const maxDate = room.endDate !== null && room.endDate < today ? room.endDate : today;
   const [hours, setHours] = useState("");
   const [minutes, setMinutes] = useState("");
   const [date, setDate] = useState(maxDate);
   const [note, setNote] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const total = (Number(hours) || 0) * 60 + (Number(minutes) || 0);
 
@@ -45,20 +50,24 @@ export function ManualTimeSheet({
     setMinutes("");
     setDate(maxDate);
     setNote("");
+    setPhoto(null);
   };
 
-  const close = () => {
+  /** 沒存就關掉：把已上傳的照片清掉 */
+  const close = (saved = false) => {
+    if (!saved && photo) void removePhoto(photo);
     reset();
     onClose();
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploading) return;
     if (date < room.startDate || date > maxDate) {
       toast("日期要在旅程期間內，而且不能是未來。", "error");
       return;
     }
-    const r = actions.addRecord({ roomId: room.id, taskId: task.id, value: total, date, note, source: "manual" });
+    const r = actions.addRecord({ roomId: room.id, taskId: task.id, value: total, date, note, photo, source: "manual" });
     if (!r.ok) {
       toast(r.error, "error");
       return;
@@ -69,11 +78,11 @@ export function ManualTimeSheet({
     } else {
       toast(`已補登 ${formatDateShort(date)} 的 ${formatMinutes(total)}`, "success");
     }
-    close();
+    close(true);
   };
 
   return (
-    <Sheet open={open} onClose={close} title={`補登・${task.title}`}>
+    <Sheet open={open} onClose={() => close()} title={`補登・${task.title}`}>
       <form onSubmit={submit} className="space-y-5">
         <Field label="這次做了多久？">
           <div className="flex items-center gap-2">
@@ -136,13 +145,30 @@ export function ManualTimeSheet({
           />
         </Field>
 
-        <Field label="備註" htmlFor="manual-note">
-          <Input id="manual-note" placeholder="選填" value={note} onChange={(e) => setNote(e.target.value)} />
+        <Field label="小備忘" htmlFor="manual-note">
+          <div className="flex items-start gap-3">
+            <PhotoField
+              value={photo}
+              onChange={setPhoto}
+              onBusyChange={setUploading}
+              roomId={room.id}
+              userId={state.currentUserId}
+              size="md"
+            />
+            <Textarea
+              id="manual-note"
+              placeholder="做了什麼？（選填）"
+              maxLength={200}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="min-h-20 flex-1"
+            />
+          </div>
         </Field>
 
-        <Button type="submit" block size="lg" disabled={total <= 0}>
+        <Button type="submit" block size="lg" disabled={total <= 0 || uploading}>
           <ClockPlus size={20} />
-          {total > 0 ? `補登 ${formatMinutes(total)}` : "補登"}
+          {uploading ? "照片上傳中" : total > 0 ? `補登 ${formatMinutes(total)}` : "補登"}
         </Button>
       </form>
     </Sheet>

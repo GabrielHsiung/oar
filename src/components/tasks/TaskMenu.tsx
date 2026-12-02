@@ -1,0 +1,120 @@
+"use client";
+
+import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useToast } from "@/components/ui/Toast";
+import { cn } from "@/lib/cn";
+import { removePhoto } from "@/lib/photos";
+import { usePrototype } from "@/lib/store/prototype-store";
+import type { Room, Task } from "@/lib/types";
+import { ConfirmSheet } from "./ConfirmSheet";
+import { TaskFormSheet } from "./TaskFormSheet";
+
+/** 任務卡右上 ⋯：編輯、刪除（共同任務＝房主；個人任務＝本人） */
+export function TaskMenu({ room, task, onDark = false }: { room: Room; task: Task; onDark?: boolean }) {
+  const { state, actions } = usePrototype();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const menuId = `task-menu-${task.id}`;
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const personal = task.ownerId !== null;
+  const records = state.records.filter((r) => r.taskId === task.id);
+  const recordCount = records.length;
+  const body = personal
+    ? `「${task.title}」${recordCount ? `和你的 ${recordCount} 筆紀錄` : ""}會一起刪除，無法復原。`
+    : `「${task.title}」${recordCount ? `和所有人的 ${recordCount} 筆紀錄` : ""}會一起刪除，船的進度也會跟著變，無法復原。`;
+
+  const remove = () => {
+    const photos = records.map((r) => r.photo).filter(Boolean);
+    const r = actions.deleteTask(task.id);
+    if (!r.ok) {
+      toast(r.error, "error");
+      return;
+    }
+    photos.forEach((p) => void removePhoto(p));
+    toast(`已刪除「${task.title}」`, "info");
+  };
+
+  const item = "flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-medium active:bg-sand-100";
+
+  return (
+    <div ref={wrap} className="relative -mr-3 shrink-0">
+      <button
+        type="button"
+        aria-label={`${task.title} 的選項`}
+        title="選項"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          "inline-flex h-12 w-12 items-center justify-center rounded-full transition-transform active:scale-95",
+          onDark ? "text-white" : "text-ink-500",
+        )}
+      >
+        <MoreHorizontal size={20} />
+      </button>
+      {open && (
+        <div
+          id={menuId}
+          role="menu"
+          className="absolute top-12 right-1 z-20 w-40 overflow-hidden rounded-2xl bg-white py-1 text-ink-900 shadow-[var(--shadow-float)] ring-1 ring-line"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={() => {
+              setOpen(false);
+              setEditing(true);
+            }}
+          >
+            <Pencil size={18} className="text-ink-500" aria-hidden />
+            編輯
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={cn(item, "text-coral-700")}
+            onClick={() => {
+              setOpen(false);
+              setDeleting(true);
+            }}
+          >
+            <Trash2 size={18} aria-hidden />
+            刪除
+          </button>
+        </div>
+      )}
+
+      <TaskFormSheet open={editing} onClose={() => setEditing(false)} room={room} task={task} personal={personal} />
+      <ConfirmSheet
+        open={deleting}
+        onClose={() => setDeleting(false)}
+        title="刪除這個任務？"
+        body={body}
+        confirmLabel="刪除任務"
+        onConfirm={remove}
+      />
+    </div>
+  );
+}

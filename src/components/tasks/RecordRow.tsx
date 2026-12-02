@@ -1,5 +1,6 @@
-import { ChevronDown, Hand, type LucideIcon } from "lucide-react";
+import { ChevronDown, Hand, Pencil, type LucideIcon } from "lucide-react";
 import { Pill } from "@/components/ui/App";
+import { Photo } from "@/components/ui/Photo";
 import { cn } from "@/lib/cn";
 import { formatClock } from "@/lib/dates";
 import type { RecordSource } from "@/lib/types";
@@ -45,13 +46,15 @@ export function RecordsToggle({
   );
 }
 
-/** 一筆今日紀錄：圖示、時間、數值；手動補登有 Hand Pill；右側可放操作 */
+/** 一筆今日紀錄：圖示、時間、數值、備忘、照片縮圖；手動補登有 Hand Pill；onEdit 顯示編輯鈕 */
 export function RecordRow({
   icon: Icon,
   createdAt,
   source,
   amount,
   note,
+  photo,
+  onEdit,
   actions,
   onDark = false,
 }: {
@@ -60,11 +63,13 @@ export function RecordRow({
   source?: RecordSource;
   amount?: string;
   note?: string;
+  photo?: string | null;
+  onEdit?: () => void;
   actions?: React.ReactNode;
   onDark?: boolean;
 }) {
   return (
-    <li className="flex min-h-12 items-center gap-3 py-1">
+    <li className="flex min-h-12 items-center gap-3 py-1.5">
       <span
         className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-xl", onDark ? "bg-white/15 text-white" : "bg-sand-100 text-ink-500")}
         aria-hidden
@@ -81,9 +86,28 @@ export function RecordRow({
             </Pill>
           )}
         </div>
-        {note && <p className={cn("truncate text-[12px]", onDark ? "text-sea-100" : "text-ink-500")}>{note}</p>}
+        {note && <p className={cn("line-clamp-2 text-[13px] break-words", onDark ? "text-sea-100" : "text-ink-700")}>{note}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+      {photo && <Photo refValue={photo} className="h-12 w-12 shrink-0 rounded-xl" alt={note || "紀錄照片"} />}
+      {(actions || onEdit) && (
+        <div className="flex shrink-0 items-center gap-1">
+          {actions}
+          {onEdit && (
+            <button
+              type="button"
+              aria-label="編輯這筆紀錄"
+              title="編輯"
+              onClick={onEdit}
+              className={cn(
+                "inline-flex h-12 w-12 items-center justify-center rounded-full transition-transform active:scale-95",
+                onDark ? "text-white" : "text-ink-500",
+              )}
+            >
+              <Pencil size={18} />
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 }

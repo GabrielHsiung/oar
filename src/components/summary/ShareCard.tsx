@@ -5,9 +5,8 @@ import { LoaderCircle, Share2 } from "lucide-react";
 import { Voyage } from "@/components/boat/Voyage";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
-import { formatDateFull } from "@/lib/dates";
 import { formatAmount, formatPercent } from "@/lib/format";
-import type { JourneySummary } from "./compute";
+import { dateRangeText, totalActiveDays, type JourneySummary } from "./compute";
 import { shareCardImage, type ShareCardData } from "./share-image";
 
 function totalOf({ room, progress }: JourneySummary): string {
@@ -20,7 +19,7 @@ export function shareCardData(summary: JourneySummary): ShareCardData {
   const ended = room.status === "ended";
   return {
     roomName: room.name,
-    dateRange: `${formatDateFull(room.startDate)} – ${formatDateFull(room.endDate)}`,
+    dateRange: dateRangeText(summary),
     mission: room.mission,
     ongoing: !ended,
     boatPosition: progress.boatPosition,
@@ -28,7 +27,7 @@ export function shareCardData(summary: JourneySummary): ShareCardData {
     stats: [
       { value: `${members.length}`, label: "位夥伴" },
       { value: `${totalDays}`, label: "天" },
-      { value: formatPercent(progress.ratio), label: "完成率" },
+      progress.enabled ? { value: formatPercent(progress.ratio), label: "完成率" } : { value: `${totalActiveDays(summary)}`, label: "人天行動" },
       { value: `${journalCount}`, label: "篇心得" },
     ],
     totalText: `一起累積了 ${totalOf(summary)}`,
@@ -73,7 +72,7 @@ export function ShareCard({ summary }: { summary: JourneySummary }) {
         <p className="text-[12px] font-medium tracking-wider text-sea-600">同航 OAR・旅程成果</p>
         <p className="mt-1 text-lg font-semibold text-ink-900">{room.name}</p>
         <p className="tabular text-[12px] text-ink-500">
-          {formatDateFull(room.startDate)} – {formatDateFull(room.endDate)}
+          {dateRangeText(summary)}
         </p>
         <Voyage className="mt-3" position={progress.boatPosition} arrived={progress.finished} />
       </div>
@@ -83,7 +82,7 @@ export function ShareCard({ summary }: { summary: JourneySummary }) {
           {[
             [`${members.length}`, "位夥伴"],
             [`${totalDays}`, "天"],
-            [formatPercent(progress.ratio), "完成率"],
+            progress.enabled ? [formatPercent(progress.ratio), "完成率"] : [`${totalActiveDays(summary)}`, "人天行動"],
             [`${journalCount}`, "篇心得"],
           ].map(([v, l]) => (
             <li key={l}>

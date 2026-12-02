@@ -15,12 +15,13 @@ import { RoundButton, TaskCard } from "./TaskCard";
  * D-4 Checklist：勾選、新增、改名、刪除。
  * 計入共同船隻的任務新增的是共同里程碑（shared），其他是個人項目。
  */
-export function ChecklistTask({ task, readOnly }: { room: Room; task: Task; readOnly: boolean }) {
+export function ChecklistTask({ room, task, readOnly }: { room: Room; task: Task; readOnly: boolean }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
   const p = taskDayProgress(state, task, state.currentUserId);
   const items = p.checklist?.items ?? [];
   const shared = task.countsTowardRoom;
+  const personal = task.ownerId !== null;
 
   const [editMode, setEditMode] = useState(false);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
@@ -63,9 +64,11 @@ export function ChecklistTask({ task, readOnly }: { room: Room; task: Task; read
   };
 
   return (
-    <TaskCard task={task} value={p.value} target={p.target} ratio={p.ratio} done={p.done}>
-      <div className="-mt-1 mb-1 flex items-center justify-between">
-        {shared ? (
+    <TaskCard room={room} task={task} value={p.value} target={p.target} ratio={p.ratio} done={p.done} readOnly={readOnly}>
+      <div className="-mt-1 mb-1 flex min-h-12 items-center justify-between">
+        {personal ? (
+          <span />
+        ) : shared ? (
           <Pill icon={Users} tone="sea">
             共同
           </Pill>

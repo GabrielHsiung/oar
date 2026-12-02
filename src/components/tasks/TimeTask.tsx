@@ -6,12 +6,13 @@ import { Pill } from "@/components/ui/App";
 import { useToast } from "@/components/ui/Toast";
 import { formatMinutes, formatStopwatch } from "@/lib/format";
 import { useNow } from "@/lib/hooks/useNow";
-import { getActiveSession, getTask, personalTarget, sessionElapsedSeconds, taskDayProgress } from "@/lib/selectors";
+import { getActiveSession, getTask, sessionElapsedSeconds, taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { Room, Task, TaskRecord, TaskSession } from "@/lib/types";
 import { ConfirmSheet } from "./ConfirmSheet";
 import { FocusOverlay } from "./FocusOverlay";
 import { ManualTimeSheet } from "./ManualTimeSheet";
+import { RecordEditSheet } from "./RecordEditSheet";
 import { RecordRow, RecordsToggle } from "./RecordRow";
 import { RoundButton, TaskCard } from "./TaskCard";
 
@@ -22,6 +23,9 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
   const [manualOpen, setManualOpen] = useState(false);
   const [listOpen, setListOpen] = useState(readOnly);
   const [focus, setFocus] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  /** 計時剛結束：問「記一下這次做了什麼？」 */
+  const [afterOpen, setAfterOpen] = useState(false);
 
   const me = state.currentUserId;
   const p = taskDayProgress(state, task, me);
@@ -30,6 +34,13 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
   const other = session && session.taskId !== task.id ? getTask(state, session.taskId) : undefined;
   const records = [...p.records].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const listId = `records-${task.id}`;
+  const editing = editingId ? state.records.find((r) => r.id === editingId) : undefined;
+  /** 我在這個任務最新的一筆計時紀錄（跨午夜的計時日期可能是昨天，所以不限今天） */
+  const lastTimer = afterOpen
+    ? state.records
+        .filter((r) => r.taskId === task.id && r.userId === me && r.recordSource === "timer")
+        .reduce<TaskRecord | undefined>((a, r) => (!a || r.createdAt > a.createdAt ? r : a), undefined)
+    : undefined;
 
   /** 存下 minutes 後，若剛好跨過目標給明確的完成回饋 */
   const announce = (minutes: number, verb: string) => {
@@ -57,12 +68,13 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
 
   return (
     <TaskCard
+      room={room}
       task={task}
       value={p.value}
       target={p.target}
       ratio={p.ratio}
       done={p.done}
-      personalGoal={personalTarget(state, task, me) !== task.targetValue}
+      readOnly={readOnly}
       active={Boolean(mine)}
     >
       {mine ? (
@@ -71,7 +83,11 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
           task={task}
           recorded={p.value}
           target={p.target}
-          onFinished={(m) => announce(m, "已記錄")}
+          onFinished={(m) => {
+            announce(m, "已記錄");
+            setListOpen(true);
+            setAfterOpen(true);
+          }}
           onOpenFocus={() => setFocus(true)}
           focus={focus}
           onCloseFocus={() => setFocus(false)}
@@ -109,7 +125,7 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
       {listOpen && records.length > 0 && (
         <ul id={listId} className={mine ? "mt-2 divide-y divide-white/15" : "mt-2 divide-y divide-line"}>
           {records.map((r) => (
-            <TimeRecord key={r.id} r={r} onDark={Boolean(mine)} />
+            <TimeRecord key={r.id} r={r} onDark={Boolean(mine)} onEdit={readOnly ? undefined : () => setEditingId(r.id)} />
           ))}
         </ul>
       )}
@@ -126,8 +142,17 @@ export function TimeTask({ room, task, readOnly }: { room: Room; task: Task; rea
           onClose={() => setManualOpen(false)}
           room={room}
           task={task}
-          onSaved={(m) => announce(m, "已補登")}
+          onSaved={(m) => {
+            announce(m, "已補登");
+            setListOpen(true);
+          }}
         />
+      )}
+      {!readOnly && (
+        <>
+          <RecordEditSheet open={editing !== undefined} onClose={() => setEditingId(null)} record={editing} task={task} />
+          <RecordEditSheet open={afterOpen} onClose={() => setAfterOpen(false)} record={lastTimer} task={task} mode="after" />
+        </>
       )}
     </TaskCard>
   );
@@ -143,9 +168,18 @@ function BusyPill({ title, id }: { title: string; id: string }) {
   );
 }
 
-function TimeRecord({ r, onDark }: { r: TaskRecord; onDark: boolean }) {
+function TimeRecord({ r, onDark, onEdit }: { r: TaskRecord; onDark: boolean; onEdit?: () => void }) {
   return (
-    <RecordRow icon={Timer} createdAt={r.createdAt} source={r.recordSource} amount={formatMinutes(r.value)} note={r.note} onDark={onDark} />
+    <RecordRow
+      icon={Timer}
+      createdAt={r.createdAt}
+      source={r.recordSource}
+      amount={formatMinutes(r.value)}
+      note={r.note}
+      photo={r.photo}
+      onEdit={onEdit}
+      onDark={onDark}
+    />
   );
 }
 

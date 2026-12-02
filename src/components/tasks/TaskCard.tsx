@@ -1,15 +1,18 @@
-import { Check, Hash, ListTodo, PenLine, Sailboat, Timer, UserRound, type LucideIcon } from "lucide-react";
-import { IconTile, Pill, ProgressRing, type Tone } from "@/components/ui/App";
+"use client";
+
+import { Check, Pencil, Sailboat, Target, UserRound, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { IconTile, Pill, ProgressRing } from "@/components/ui/App";
 import { cn } from "@/lib/cn";
 import { formatAmount, formatMinutes, formatNumber, formatPercent } from "@/lib/format";
-import type { Task, TrackingType } from "@/lib/types";
+import { isAdmin, personalTarget } from "@/lib/selectors";
+import { usePrototype } from "@/lib/store/prototype-store";
+import type { Room, Task } from "@/lib/types";
+import { TYPE_ICON } from "./meta";
+import { GoalSheet } from "./GoalSheet";
+import { TaskMenu } from "./TaskMenu";
 
-export const TYPE_ICON: Record<TrackingType, { icon: LucideIcon; tone: Tone; label: string }> = {
-  time: { icon: Timer, tone: "sea", label: "時間" },
-  quantity: { icon: Hash, tone: "sun", label: "數量" },
-  checklist: { icon: ListTodo, tone: "leaf", label: "清單" },
-  free: { icon: PenLine, tone: "coral", label: "自由" },
-};
+export { TYPE_ICON } from "./meta";
 
 const PERIOD_SHORT = { daily: "", weekly: "每週・", total: "總計・" } as const;
 
@@ -27,37 +30,51 @@ export function progressText(task: Task, value: number, target: number): string 
 const WHITE_TRACK = "rgb(255 255 255 / 0.25)";
 
 /**
- * 每個任務一張卡片：左類型圖示、名稱＋目標小字、右進度圓環；
+ * 每個任務一張卡片：左類型圖示、名稱＋目標小字、右進度圓環、右上 ⋯ 選單（能改的人才有）；
+ * 目標小字可點 → 設定「我的每日目標」（共同的時間型／數量型任務）。
  * active 時（計時中）整張變 sea 底白字。
  */
 export function TaskCard({
+  room,
   task,
   value,
   target,
   ratio,
   done,
-  personalGoal,
+  readOnly = false,
   active = false,
   subtitle,
   children,
 }: {
+  room: Room;
   task: Task;
   value: number;
   target: number;
   ratio: number;
   done: boolean;
-  /** 我的目標與房間預設不同 */
-  personalGoal?: boolean;
+  readOnly?: boolean;
   /** 計時中：sea 底白字 */
   active?: boolean;
   /** 取代預設的目標小字 */
   subtitle?: React.ReactNode;
   children?: React.ReactNode;
 }) {
+  const { state } = usePrototype();
+  const [goalOpen, setGoalOpen] = useState(false);
+  const me = state.currentUserId;
   const meta = TYPE_ICON[task.trackingType];
   const free = task.trackingType === "free";
+  const personal = task.ownerId !== null;
   const hasTarget = !free && target > 0;
   const ringRatio = free ? (done ? 1 : 0) : ratio;
+
+  const canEdit = !readOnly && (personal ? task.ownerId === me : isAdmin(state, room.id, me));
+  const goalEditable = !readOnly && !personal && (task.trackingType === "time" || task.trackingType === "quantity");
+  const hasOwnGoal = state.personalGoals.some((g) => g.taskId === task.id && g.userId === me && g.active);
+  const myGoal = !personal && hasOwnGoal && personalTarget(state, task, me) !== task.targetValue;
+  /** 各自目標模式還沒設定自己的目標 → 提示 */
+  const needGoal = goalEditable && room.goalMode === "individual" && !hasOwnGoal;
+
   const line =
     subtitle ??
     (free ? (task.description || "寫下今天做了什麼") : hasTarget ? `${PERIOD_SHORT[task.targetPeriod]}${progressText(task, value, target)}` : "還沒有目標");
@@ -82,18 +99,47 @@ export function TaskCard({
                 <span className="sr-only">計入共同船隻</span>
               </Pill>
             )}
-            {free && (
+            {free && !personal && (
               <Pill tone="sand" className="shrink-0 px-2 py-0.5 text-[11px]">
                 不推動船
               </Pill>
             )}
-            {personalGoal && (
-              <Pill icon={UserRound} tone="sun" className={cn("shrink-0 px-1.5 py-0.5", active && "bg-white/20 text-white")}>
-                <span className="sr-only">個人目標</span>
+            {personal && (
+              <Pill icon={UserRound} tone="coral" className={cn("shrink-0 px-1.5 py-0.5 text-[11px]", active && "bg-white/20 text-white")}>
+                個人
+              </Pill>
+            )}
+            {myGoal && (
+              <Pill icon={Target} tone="sun" className={cn("shrink-0 px-1.5 py-0.5 text-[11px]", active && "bg-white/20 text-white")}>
+                我的目標
               </Pill>
             )}
           </div>
-          <p className={cn("tabular mt-0.5 truncate text-[13px]", active ? "text-sea-100" : "text-ink-500")}>{line}</p>
+          {goalEditable ? (
+            <button
+              type="button"
+              onClick={() => setGoalOpen(true)}
+              aria-label={`我的每日目標：${line}，點一下修改`}
+              className={cn(
+                "tabular relative mt-0.5 flex max-w-full items-center gap-1 text-left text-[13px] after:absolute after:-inset-y-3 after:-inset-x-1 after:content-[''] active:opacity-70",
+                active ? "text-sea-100" : needGoal ? "font-semibold text-sun-700" : "text-ink-500",
+              )}
+            >
+              {needGoal ? (
+                <>
+                  <Target size={13} aria-hidden className="shrink-0" />
+                  <span className="truncate">設定我的每日目標</span>
+                </>
+              ) : (
+                <>
+                  <span className="truncate">{line}</span>
+                  <Pencil size={12} aria-hidden className="shrink-0 opacity-70" />
+                </>
+              )}
+            </button>
+          ) : (
+            <p className={cn("tabular mt-0.5 truncate text-[13px]", active ? "text-sea-100" : "text-ink-500")}>{line}</p>
+          )}
         </div>
         <ProgressRing
           ratio={ringRatio}
@@ -121,8 +167,10 @@ export function TaskCard({
             <span className={cn("text-[13px] font-bold", active ? "text-sea-100" : "text-ink-300")}>—</span>
           )}
         </ProgressRing>
+        {canEdit && <TaskMenu room={room} task={task} onDark={active} />}
       </div>
       {children && <div className="mt-4">{children}</div>}
+      {goalEditable && <GoalSheet open={goalOpen} onClose={() => setGoalOpen(false)} room={room} task={task} />}
     </section>
   );
 }

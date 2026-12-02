@@ -1,11 +1,11 @@
 "use client";
 
-import { BookOpen, Code2, Dumbbell, GraduationCap, Image as ImageIcon, Minus, PenLine, Plus, Users, Wand2, type LucideIcon } from "lucide-react";
-import { COVERS } from "@/components/room/RoomCover";
+import { BookOpen, Camera, Check, Code2, Dumbbell, GraduationCap, Image as ImageIcon, Minus, PenLine, Plus, Users, Wand2, type LucideIcon } from "lucide-react";
+import { CoverArt } from "@/components/art";
 import { ActionTile, Card, SectionTitle, type Tone } from "@/components/ui/App";
 import { cn } from "@/lib/cn";
 import type { CoverKey } from "@/lib/types";
-import { TEMPLATES, type DraftErrors, type RoomDraft } from "./room-draft";
+import { COVER_LABELS, TEMPLATES, type DraftErrors, type RoomDraft } from "./room-draft";
 import { CardHead, ErrorText, IconInput, TextArea } from "./ui";
 
 export interface StepProps {
@@ -72,9 +72,8 @@ export function StepBasics({ draft, set, errors, onTemplate }: StepProps & { onT
 
         <Card>
           <CardHead icon={ImageIcon} title="封面" id="cover-label" />
-          <div role="radiogroup" aria-labelledby="cover-label" className="grid grid-cols-3 gap-2.5">
-            {(Object.keys(COVERS) as CoverKey[]).map((key) => {
-              const { Icon, tone, label } = COVERS[key];
+          <div role="radiogroup" aria-labelledby="cover-label" className="grid grid-cols-2 gap-3">
+            {(Object.keys(COVER_LABELS) as CoverKey[]).map((key) => {
               const active = draft.cover === key;
               return (
                 <button
@@ -84,17 +83,25 @@ export function StepBasics({ draft, set, errors, onTemplate }: StepProps & { onT
                   aria-checked={active}
                   onClick={() => set({ cover: key })}
                   className={cn(
-                    "flex aspect-square flex-col items-center justify-center gap-1.5 rounded-3xl transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-sea-500",
-                    tone,
-                    active ? "ring-[3px] ring-sea-500 ring-offset-2 ring-offset-white" : "opacity-75",
+                    "relative overflow-hidden rounded-3xl bg-sand-100 text-left transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-sea-500",
+                    active ? "ring-[3px] ring-sea-500 ring-offset-2 ring-offset-white" : "",
                   )}
                 >
-                  <Icon size={34} strokeWidth={1.8} aria-hidden />
-                  <span className="text-[13px] font-semibold">{label}</span>
+                  <CoverArt cover={key} className="aspect-[4/3] h-auto w-full rounded-none" />
+                  <span className="flex h-11 items-center gap-1.5 px-3 text-[14px] font-semibold text-ink-900">{COVER_LABELS[key]}</span>
+                  {active && (
+                    <span className="absolute top-2 right-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-sea-500 text-white shadow-[var(--shadow-card)]" aria-hidden>
+                      <Check size={16} strokeWidth={3} />
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
+          <p className="mt-3 flex items-center gap-1.5 text-[13px] text-ink-500">
+            <Camera size={15} aria-hidden />
+            建好後可以換成自己的照片
+          </p>
         </Card>
 
         <Card>

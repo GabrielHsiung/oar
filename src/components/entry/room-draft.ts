@@ -2,9 +2,9 @@
  * 建立房間流程（PRD §5.1）的草稿資料、範本、驗證與轉換。
  * 純資料與純函式，畫面元件只負責顯示與輸入。
  */
-import { addDays, todayKey } from "@/lib/dates";
+import { addDays, diffDays, todayKey } from "@/lib/dates";
 import type { CreateRoomInput, NewTaskInput } from "@/lib/store/prototype-store";
-import type { CoverKey, DateKey, GoalType, TrackingType } from "@/lib/types";
+import type { CoverKey, DateKey, GoalMode, GoalType, TrackingType } from "@/lib/types";
 
 export type ExtraType = TrackingType;
 
@@ -18,7 +18,8 @@ export interface ExtraTaskDraft {
   unit: string;
 }
 
-export type DayPreset = "7" | "21" | "30" | "90" | "custom";
+/** 結束方式：選結束日期／不設期限／達成目標就結束（可另外設最晚日期） */
+export type EndMode = "date" | "open" | "goal";
 
 export interface RoomDraft {
   /* 1 基本資料 */
@@ -33,9 +34,11 @@ export interface RoomDraft {
   expectedOutcome: string;
   /* 3 目標期間 */
   startDate: DateKey;
-  dayPreset: DayPreset;
-  customDays: string;
-  /* 4 共同進度 */
+  endMode: EndMode;
+  /** YYYY-MM-DD；"" = 沒選（endMode = goal 時可以不選） */
+  endDate: string;
+  /* 4 目標 */
+  goalMode: GoalMode;
   goalType: GoalType;
   goalUnit: string;
   goalTarget: string;
@@ -50,7 +53,7 @@ export interface RoomDraft {
 
 export type DraftErrors = Partial<Record<string, string>>;
 
-export const STEPS = ["基本資料", "共同使命", "目標期間", "共同進度", "確認與邀請"] as const;
+export const STEPS = ["基本資料", "共同使命", "期間", "目標", "確認與邀請"] as const;
 
 export const MAX_EXTRAS = 2;
 
@@ -82,13 +85,28 @@ export const EXTRA_TYPES: { value: ExtraType; label: string }[] = [
   { value: "free", label: "自由紀錄" },
 ];
 
-export const DAY_PRESETS: { value: DayPreset; label: string }[] = [
-  { value: "7", label: "7 天" },
-  { value: "21", label: "21 天" },
-  { value: "30", label: "30 天" },
-  { value: "90", label: "90 天" },
-  { value: "custom", label: "自訂" },
+/** 結束日期快選（天數，含開始日） */
+export const DAY_QUICK = [7, 21, 30, 90] as const;
+
+export const MAX_DAYS = 365;
+
+/* ───────── 目標模式 ───────── */
+
+export const GOAL_MODES: { value: GoalMode; label: string; hint: string }[] = [
+  { value: "total", label: "大家一起累積", hint: "全體加起來達到一個總量" },
+  { value: "per_member", label: "每人目標 × 人數", hint: "每人一份，有人加入總量自動變多" },
+  { value: "individual", label: "各自設定", hint: "每個人每天做自己的量" },
+  { value: "none", label: "不設共同目標", hint: "只看每個人自己的進度" },
 ];
+
+export const COVER_LABELS: Record<CoverKey, string> = {
+  boat: "航行",
+  book: "閱讀",
+  run: "運動",
+  code: "專案",
+  pen: "學習",
+  mountain: "挑戰",
+};
 
 let seq = 0;
 export const newKey = () => `x${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -108,8 +126,9 @@ export function emptyDraft(): RoomDraft {
     hopedChange: "",
     expectedOutcome: "",
     startDate: todayKey(),
-    dayPreset: "30",
-    customDays: "",
+    endMode: "date",
+    endDate: addDays(todayKey(), 29),
+    goalMode: "total",
     goalType: "time",
     goalUnit: "分鐘",
     goalTarget: "",
@@ -126,13 +145,21 @@ export function emptyDraft(): RoomDraft {
 export interface RoomTemplate {
   id: string;
   label: string;
-  apply: () => Omit<RoomDraft, "startDate">;
+  /** 旅程天數（含開始日），用來算結束日期 */
+  days: number;
+  apply: () => Omit<RoomDraft, "startDate" | "endDate" | "endMode">;
+}
+
+/** 帶入範本：保留使用者選的開始日，結束日期依範本天數算 */
+export function applyTemplate(t: RoomTemplate, startDate: DateKey): RoomDraft {
+  return { ...t.apply(), startDate, endMode: "date", endDate: addDays(startDate, t.days - 1) };
 }
 
 export const TEMPLATES: RoomTemplate[] = [
   {
     id: "bible",
     label: "30 天讀經同行",
+    days: 30,
     apply: () => ({
       name: "30 天讀經同行",
       description: "每天一起讀一點經文，彼此提醒、彼此代禱。",
@@ -142,8 +169,7 @@ export const TEMPLATES: RoomTemplate[] = [
       motivation: "希望透過一起讀經，更認識耶穌，也建立穩定親近神的習慣。",
       hopedChange: "每天早上先安靜讀經，而不是先滑手機。",
       expectedOutcome: "完成馬太福音 28 章\n每人留下閱讀心得\n建立持續讀經的習慣",
-      dayPreset: "30",
-      customDays: "",
+      goalMode: "total",
       goalType: "time",
       goalUnit: "分鐘",
       goalTarget: "50",
@@ -160,20 +186,20 @@ export const TEMPLATES: RoomTemplate[] = [
   {
     id: "run",
     label: "21 天運動習慣",
+    days: 21,
     apply: () => ({
       name: "21 天運動同行",
       description: "每天動一動，不求快，只求不斷。",
       cover: "run",
       memberLimit: "10",
-      mission: "21 天每個人每天至少運動一次，大家合計完成 100 次。",
+      mission: "21 天每個人每天至少運動一次，每人完成 21 次。",
       motivation: "工作久坐、體力變差，想找夥伴一起把運動變成習慣。",
       hopedChange: "不用靠意志力，也會自然地出門走走或跑步。",
       expectedOutcome: "每人完成 21 天運動紀錄\n找到一個自己喜歡的運動方式",
-      dayPreset: "21",
-      customDays: "",
+      goalMode: "per_member",
       goalType: "count",
       goalUnit: "次",
-      goalTarget: "100",
+      goalTarget: "21",
       timeInput: "hour",
       milestones: ["", "", ""],
       mainTitle: "今天運動",
@@ -184,20 +210,20 @@ export const TEMPLATES: RoomTemplate[] = [
   {
     id: "exam",
     label: "90 天備考",
+    days: 90,
     apply: () => ({
       name: "90 天備考同行",
       description: "一起準備考試，讓彼此知道「現在有人也在讀」。",
       cover: "pen",
       memberLimit: "6",
-      mission: "90 天大家合計累積 600 小時讀書，每人刷完兩輪考古題。",
+      mission: "90 天每個人每天穩穩讀書，各自刷完兩輪考古題。",
       motivation: "一個人在家讀書很容易分心，想要有夥伴互相陪伴。",
       hopedChange: "可以穩定專注三小時以上，考試那天心裡是踏實的。",
       expectedOutcome: "每人完成兩輪考古題\n留下每週的讀書紀錄與錯題心得",
-      dayPreset: "90",
-      customDays: "",
+      goalMode: "individual",
       goalType: "time",
       goalUnit: "分鐘",
-      goalTarget: "600",
+      goalTarget: "",
       timeInput: "hour",
       milestones: ["", "", ""],
       mainTitle: "每日讀書",
@@ -208,6 +234,7 @@ export const TEMPLATES: RoomTemplate[] = [
   {
     id: "web",
     label: "30 天網站專案",
+    days: 30,
     apply: () => ({
       name: "30 天完成網站",
       description: "各自做自己的網站，一起趕進度、一起上線。",
@@ -217,8 +244,7 @@ export const TEMPLATES: RoomTemplate[] = [
       motivation: "一直說要做，拖了好久。這次約好一起，月底一定上線。",
       hopedChange: "敢把自己的作品公開給別人看。",
       expectedOutcome: "一個可以公開分享的網站網址\n記錄每個階段卡住的地方",
-      dayPreset: "30",
-      customDays: "",
+      goalMode: "total",
       goalType: "checklist",
       goalUnit: "個里程碑",
       goalTarget: "",
@@ -233,21 +259,32 @@ export const TEMPLATES: RoomTemplate[] = [
 
 /* ───────── 計算 ───────── */
 
-export function draftDays(d: RoomDraft): number {
-  const raw = d.dayPreset === "custom" ? d.customDays : d.dayPreset;
-  const n = Number(raw);
-  return Number.isInteger(n) ? n : NaN;
-}
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const isDateKey = (v: string) => DATE_RE.test(v);
 
+/** 實際存進房間的結束日期；null = 不設期限 */
 export function draftEndDate(d: RoomDraft): DateKey | null {
-  const n = draftDays(d);
-  if (!(n >= 1) || !/^\d{4}-\d{2}-\d{2}$/.test(d.startDate)) return null;
-  return addDays(d.startDate, n - 1);
+  if (d.endMode === "open") return null;
+  return isDateKey(d.endDate) ? d.endDate : null;
 }
 
-/** 共同目標換算成實際存的數值（時間型一律分鐘） */
+/** 旅程天數（含首尾）；不設期限回傳 null */
+export function draftDays(d: RoomDraft): number | null {
+  const end = draftEndDate(d);
+  if (!end || !isDateKey(d.startDate)) return null;
+  return diffDays(d.startDate, end) + 1;
+}
+
+/** 有沒有共同總量要填（total／per_member；checklist 用里程碑） */
+export const needsGoalTarget = (d: RoomDraft) => (d.goalMode === "total" || d.goalMode === "per_member") && d.goalType !== "checklist";
+
+/** 里程碑只適合「大家一起累積」 */
+export const allowsChecklist = (mode: GoalMode) => mode === "total";
+
+/** 共同目標換算成實際存的數值（時間型一律分鐘）。individual／none 不使用，填 1 */
 export function goalTargetValue(d: RoomDraft): number {
   if (d.goalType === "checklist") return cleanMilestones(d).length;
+  if (d.goalMode === "individual" || d.goalMode === "none") return 1;
   const n = Number(d.goalTarget);
   if (d.goalType === "time" && d.timeInput === "hour") return Math.round(n * 60);
   return n;
@@ -283,18 +320,30 @@ export function validateStep(step: number, d: RoomDraft): DraftErrors {
     if (!d.motivation.trim()) e.motivation = "寫下出發的原因，累的時候會想回來看。";
   }
   if (step === 2) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.startDate)) e.startDate = "請選擇開始日期。";
-    const n = draftDays(d);
-    if (!(n >= 1 && n <= 365)) e.days = "天數請填 1–365 之間的整數。";
+    if (!isDateKey(d.startDate)) e.startDate = "請選擇開始日期。";
+    else if (d.endMode === "date" && !isDateKey(d.endDate)) e.endDate = "請選擇結束日期。";
+    else if (d.endMode !== "open" && isDateKey(d.endDate)) {
+      if (d.endDate < d.startDate) e.endDate = "結束日期不能早於開始日期。";
+      else if (diffDays(d.startDate, d.endDate) + 1 > MAX_DAYS) e.endDate = `旅程最長 ${MAX_DAYS} 天。`;
+    }
   }
   if (step === 3) {
     if (d.goalType === "checklist") {
-      if (cleanMilestones(d).length === 0) e.milestones = "至少寫下一個里程碑。";
+      if (!allowsChecklist(d.goalMode)) e.goalType = "里程碑只能用在「大家一起累積」。";
+      else if (cleanMilestones(d).length === 0) e.milestones = "至少寫下一個里程碑。";
     } else {
       if (d.goalType !== "time" && !d.goalUnit.trim()) e.goalUnit = "請填寫單位。";
-      if (!positive(d.goalTarget)) e.goalTarget = "共同目標要大於 0。";
-      else if (goalTargetValue(d) < 1) e.goalTarget = "共同目標至少 1 分鐘。";
+      if (needsGoalTarget(d)) {
+        const who = d.goalMode === "per_member" ? "每人目標" : "共同目標";
+        if (!positive(d.goalTarget)) e.goalTarget = `${who}要大於 0。`;
+        else if (goalTargetValue(d) < 1) e.goalTarget = `${who}至少 1 分鐘。`;
+      }
       if (!positive(d.mainTarget)) e.mainTarget = "每日目標要大於 0。";
+    }
+    if (d.endMode === "goal") {
+      if (d.goalMode === "none") e.goalMode = "「達成目標就結束」需要共同目標，請換個模式或回上一步改期間。";
+      else if (d.goalMode === "individual" && !isDateKey(d.endDate))
+        e.goalMode = "各自設定＋達成目標就結束，需要在上一步選一個結束日期。";
     }
     if (!d.mainTitle.trim()) e.mainTitle = "請填寫任務名稱。";
     d.extras.forEach((x) => {
@@ -353,8 +402,11 @@ export function toCreateInput(d: RoomDraft): CreateRoomInput {
       .map((l) => l.trim())
       .filter(Boolean)
       .join("\n"),
+    coverPhoto: null,
     startDate: d.startDate,
-    endDate: draftEndDate(d) ?? d.startDate,
+    endDate: draftEndDate(d),
+    endsOnGoal: d.endMode === "goal" && d.goalMode !== "none",
+    goalMode: d.goalMode,
     goalType: d.goalType,
     goalUnit: unit,
     goalTarget: goalTargetValue(d),

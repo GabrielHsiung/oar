@@ -1,14 +1,15 @@
 "use client";
 
-import { Check, Hash, History, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Hash, History, Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { formatAmount } from "@/lib/format";
-import { personalTarget, taskDayProgress } from "@/lib/selectors";
+import { taskDayProgress } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
-import type { Room, Task, TaskRecord } from "@/lib/types";
-import { ConfirmSheet } from "./ConfirmSheet";
+import type { Room, Task } from "@/lib/types";
+import { NotePhotoRow } from "./PhotoField";
+import { RecordEditSheet } from "./RecordEditSheet";
 import { RecordRow, RecordsToggle } from "./RecordRow";
 import { RoundButton, TaskCard } from "./TaskCard";
 
@@ -22,7 +23,7 @@ function quickSteps(target: number): number[] {
 
 const parse = (s: string) => Number(s.trim());
 
-/** D-3 數量型任務：步進器輸入本次數量、累積、修改或刪除錯誤紀錄 */
+/** D-3 數量型任務：步進器輸入本次數量（可附小備忘＋照片）、累積、修改或刪除自己的紀錄 */
 export function QuantityTask({ room, task, readOnly }: { room: Room; task: Task; readOnly: boolean }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
@@ -32,9 +33,12 @@ export function QuantityTask({ room, task, readOnly }: { room: Room; task: Task;
   const listId = `records-${task.id}`;
 
   const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [listOpen, setListOpen] = useState(readOnly);
-  const [editing, setEditing] = useState<{ id: string; value: string } | null>(null);
-  const [deleting, setDeleting] = useState<TaskRecord | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = editingId ? state.records.find((r) => r.id === editingId) : undefined;
 
   const value = parse(amount);
   const current = Number.isFinite(value) ? value : 0;
@@ -46,7 +50,8 @@ export function QuantityTask({ room, task, readOnly }: { room: Room; task: Task;
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
-    const r = actions.addRecord({ roomId: room.id, taskId: task.id, value, source: "input" });
+    if (uploading) return;
+    const r = actions.addRecord({ roomId: room.id, taskId: task.id, value, note, photo, source: "input" });
     if (!r.ok) {
       toast(r.error, "error");
       return;
@@ -54,28 +59,13 @@ export function QuantityTask({ room, task, readOnly }: { room: Room; task: Task;
     const reached = p.target > 0 && p.value < p.target && p.value + value >= p.target;
     toast(`已記錄 ${formatAmount(value, task.unit)}${reached ? "，今天的目標完成了" : ""}`, "success");
     setAmount("");
-  };
-
-  const saveEdit = () => {
-    if (!editing) return;
-    const r = actions.updateRecord(editing.id, { value: parse(editing.value) });
-    if (!r.ok) {
-      toast(r.error, "error");
-      return;
-    }
-    toast("已修改紀錄", "success");
-    setEditing(null);
+    setNote("");
+    setPhoto(null);
+    if (note.trim() || photo) setListOpen(true);
   };
 
   return (
-    <TaskCard
-      task={task}
-      value={p.value}
-      target={p.target}
-      ratio={p.ratio}
-      done={p.done}
-      personalGoal={personalTarget(state, task, me) !== task.targetValue}
-    >
+    <TaskCard room={room} task={task} value={p.value} target={p.target} ratio={p.ratio} done={p.done} readOnly={readOnly}>
       {!readOnly && (
         <form onSubmit={add}>
           {/* 步進器：− 大數字 ＋ */}
@@ -99,7 +89,7 @@ export function QuantityTask({ room, task, readOnly }: { room: Room; task: Task;
             <RoundButton icon={Plus} label="增加" size={56} variant="soft" onClick={() => step(1)} />
           </div>
 
-          {/* 快選 + 送出 */}
+          {/* 快選 */}
           <div className="mt-3 flex items-center gap-2">
             {quickSteps(p.target).map((n) => (
               <button
@@ -111,14 +101,29 @@ export function QuantityTask({ room, task, readOnly }: { room: Room; task: Task;
                 +{n}
               </button>
             ))}
-            <RoundButton
-              icon={Check}
-              type="submit"
-              label={valid ? `記錄 ${formatAmount(value, task.unit)}` : "記錄"}
-              size={56}
-              variant={valid ? "leaf" : "soft"}
-              iconSize={26}
-              disabled={!valid}
+          </div>
+
+          {/* 小備忘＋照片＋送出 */}
+          <div className="mt-3">
+            <NotePhotoRow
+              note={note}
+              onNote={setNote}
+              photo={photo}
+              onPhoto={setPhoto}
+              onBusyChange={setUploading}
+              roomId={room.id}
+              userId={me}
+              trailing={
+                <RoundButton
+                  icon={Check}
+                  type="submit"
+                  label={uploading ? "照片上傳中" : valid ? `記錄 ${formatAmount(value, task.unit)}` : "記錄"}
+                  size={56}
+                  variant={valid && !uploading ? "leaf" : "soft"}
+                  iconSize={26}
+                  disabled={!valid || uploading}
+                />
+              }
             />
           </div>
         </form>
@@ -136,64 +141,25 @@ export function QuantityTask({ room, task, readOnly }: { room: Room; task: Task;
           />
           {listOpen && (
             <ul id={listId} className="mt-2 divide-y divide-line">
-              {records.map((r) =>
-                editing?.id === r.id ? (
-                  <li key={r.id} className="flex min-h-12 items-center gap-2 py-1">
-                    <input
-                      aria-label="修改數量"
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      step="any"
-                      autoFocus
-                      value={editing.value}
-                      onChange={(e) => setEditing({ id: r.id, value: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") saveEdit();
-                        if (e.key === "Escape") setEditing(null);
-                      }}
-                      className="tabular h-11 min-w-0 flex-1 rounded-full bg-sand-100 px-4 text-[17px] font-semibold text-ink-900 focus:outline-none focus:ring-2 focus:ring-sea-400"
-                    />
-                    <span className="text-[13px] text-ink-500">{task.unit}</span>
-                    <RoundButton icon={Check} label="儲存" variant="leaf" onClick={saveEdit} />
-                    <RoundButton icon={X} label="取消修改" variant="soft" onClick={() => setEditing(null)} />
-                  </li>
-                ) : (
-                  <RecordRow
-                    key={r.id}
-                    icon={Hash}
-                    createdAt={r.createdAt}
-                    amount={formatAmount(r.value, task.unit)}
-                    note={r.note}
-                    actions={
-                      !readOnly && (
-                        <>
-                          <RoundButton icon={Pencil} label="修改這筆" variant="ghost" iconSize={18} onClick={() => setEditing({ id: r.id, value: String(r.value) })} />
-                          <RoundButton icon={Trash2} label="刪除這筆" variant="ghost" iconSize={18} onClick={() => setDeleting(r)} />
-                        </>
-                      )
-                    }
-                  />
-                ),
-              )}
+              {records.map((r) => (
+                <RecordRow
+                  key={r.id}
+                  icon={Hash}
+                  createdAt={r.createdAt}
+                  source={r.recordSource}
+                  amount={formatAmount(r.value, task.unit)}
+                  note={r.note}
+                  photo={r.photo}
+                  onEdit={readOnly ? undefined : () => setEditingId(r.id)}
+                />
+              ))}
             </ul>
           )}
         </div>
       )}
       {readOnly && records.length === 0 && <p className="text-[13px] text-ink-500">今天沒有紀錄</p>}
 
-      <ConfirmSheet
-        open={deleting !== null}
-        onClose={() => setDeleting(null)}
-        title="刪除這筆紀錄？"
-        body={deleting ? `${formatAmount(deleting.value, task.unit)}會從今日累積扣掉。` : undefined}
-        confirmLabel="刪除"
-        onConfirm={() => {
-          if (!deleting) return;
-          const r = actions.deleteRecord(deleting.id);
-          toast(r.ok ? "已刪除紀錄" : r.error, r.ok ? "info" : "error");
-        }}
-      />
+      {!readOnly && <RecordEditSheet open={editing !== undefined} onClose={() => setEditingId(null)} record={editing} task={task} />}
     </TaskCard>
   );
 }

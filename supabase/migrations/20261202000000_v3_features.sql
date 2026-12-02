@@ -174,6 +174,7 @@ alter table public.push_subscriptions enable row level security;
 create policy push_select on public.push_subscriptions for select to authenticated using (user_id = auth.uid());
 create policy push_insert on public.push_subscriptions for insert to authenticated with check (user_id = auth.uid());
 create policy push_delete on public.push_subscriptions for delete to authenticated using (user_id = auth.uid());
+create policy push_update on public.push_subscriptions for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- 伺服器設定（VAPID 金鑰、推播密語）：沒有任何登入角色可讀
 create table public.app_config (key text primary key, value text not null);

@@ -9,6 +9,8 @@ import { MissionSummary } from "@/components/home/MissionSummary";
 import { QuickStart } from "@/components/home/QuickStart";
 import { RoomHeader } from "@/components/home/RoomHeader";
 import { SharedProgress } from "@/components/home/SharedProgress";
+import { SoloProgress } from "@/components/home/SoloProgress";
+import { NotifyToaster } from "@/components/notify/NotifyToaster";
 import { IconTile, SectionTitle } from "@/components/ui/App";
 import { Page } from "@/components/ui/Layout";
 import { getRoom, membersToday, roomActivities, roomProgress } from "@/lib/selectors";
@@ -23,9 +25,11 @@ export default function RoomHomePage() {
 
   const ended = room.status === "ended";
   const progress = roomProgress(state, roomId);
+  const members = membersToday(state, roomId);
 
   return (
     <Page>
+      <NotifyToaster roomId={roomId} />
       <RoomHeader room={room} />
 
       <div className="space-y-3">
@@ -43,14 +47,18 @@ export default function RoomHomePage() {
           </div>
         )}
 
-        <SharedProgress room={room} progress={progress} />
+        {progress.enabled ? (
+          <SharedProgress room={room} progress={progress} memberCount={members.length} />
+        ) : (
+          <SoloProgress room={room} members={members} />
+        )}
         <MissionSummary room={room} />
       </div>
 
       {!ended && (
         <>
           <SectionTitle>夥伴</SectionTitle>
-          <MemberStatusList room={room} members={membersToday(state, roomId)} />
+          <MemberStatusList room={room} members={members} />
 
           <SectionTitle
             action={

@@ -39,7 +39,7 @@ export function ActivityFeed({ activities }: { activities: ActivityLog[] }) {
               <ListRow
                 leading={<IconTile icon={Icon} tone={tone} size="sm" />}
                 title={
-                  a.activityType === "milestone" ? (
+                  a.activityType === "milestone" || (a.activityType === "journey_ended" && a.metadata.reason === "goal") ? (
                     <span className="text-leaf-600">{activityShort(a)}</span>
                   ) : (
                     <>

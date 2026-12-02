@@ -9,6 +9,7 @@ import { Card, IconTile } from "@/components/ui/App";
 import { Page } from "@/components/ui/Layout";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { EMAIL_RE } from "./email";
+import { GOOGLE_OFF_MESSAGE, GoogleLoginButton } from "./GoogleLogin";
 import { needsWelcome, welcomeHref } from "./needs-welcome";
 import { safeNextPath } from "./next-path";
 
@@ -19,6 +20,8 @@ const URL_ERRORS: Record<string, string> = {
   link_expired: "登入連結已過期，請重新寄一次。",
   link_invalid: "登入連結無效或已經用過了，請重新寄一次。",
   other_browser: "登入連結要在送出 Email 的同一個瀏覽器開啟。也可以重新寄送，改輸入信中的驗證碼。",
+  google_off: GOOGLE_OFF_MESSAGE,
+  google_failed: "Google 登入沒有完成，請再試一次或改用 Email。",
 };
 
 function sendErrorMessage(err: { status?: number; message: string }): string {
@@ -27,7 +30,7 @@ function sendErrorMessage(err: { status?: number; message: string }): string {
   return "寄送失敗，請稍後再試。";
 }
 
-/** B-2 登入／註冊（正式模式）：Email 登入連結＋6 位數驗證碼備用 */
+/** B-2 登入／註冊（正式模式）：Google 帳號，或 Email 登入連結＋6 位數驗證碼備用 */
 export function MagicLinkLogin() {
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"));
@@ -39,6 +42,8 @@ export function MagicLinkLogin() {
   const [sending, setSending] = useState(false);
   const [sentAt, setSentAt] = useState<number>();
   const [now, setNow] = useState(() => Date.now());
+
+  const [googleError, setGoogleError] = useState<string>();
 
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string>();
@@ -114,9 +119,9 @@ export function MagicLinkLogin() {
     <Page className="flex min-h-dvh flex-col pt-14 pb-10">
       {!sentTo ? (
         <>
-          <Hero icon={Sailboat} title="登入同航" line="輸入 Email，免密碼" />
+          <Hero icon={Sailboat} title="登入同航" line="免密碼，一鍵出發" />
 
-          {urlError && (
+          {urlError && !googleError && (
             <Card className="mt-6 flex items-center gap-3">
               <IconTile icon={TriangleAlert} tone="coral" size="sm" />
               <p role="alert" className="text-[13px] leading-snug text-coral-700">
@@ -125,7 +130,28 @@ export function MagicLinkLogin() {
             </Card>
           )}
 
-          <form onSubmit={submitEmail} noValidate className="mt-8 space-y-4">
+          <div className="mt-8">
+            <GoogleLoginButton next={next} onError={setGoogleError} />
+            {googleError && (
+              <Card className="mt-3 flex items-center gap-3">
+                <IconTile icon={TriangleAlert} tone="sun" size="sm" />
+                <p role="alert" className="text-[13px] leading-snug text-ink-700">
+                  {googleError}
+                </p>
+              </Card>
+            )}
+          </div>
+
+          <div className="my-6 flex items-center gap-3" role="separator" aria-label="或用 Email">
+            <span className="h-px flex-1 bg-line" />
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-500">
+              <Mail size={15} aria-hidden />
+              或用 Email
+            </span>
+            <span className="h-px flex-1 bg-line" />
+          </div>
+
+          <form onSubmit={submitEmail} noValidate className="space-y-4">
             <div>
               <IconInput
                 icon={Mail}

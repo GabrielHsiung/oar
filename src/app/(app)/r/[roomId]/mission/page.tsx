@@ -1,16 +1,18 @@
 "use client";
 
-import { Anchor, CalendarDays, Check, Pencil, Ruler, Sailboat, ShieldCheck } from "lucide-react";
+import { Anchor, CalendarDays, Check, Flag, Pencil, Ruler, Sailboat, Settings, ShieldCheck } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { EndJourneySheet } from "@/components/home/EndJourneySheet";
 import { GOAL_TYPE_LABEL, MISSION_FIELDS, toLines } from "@/components/home/labels";
 import { MissionEditSheet } from "@/components/home/MissionEditSheet";
 import { MissionRevisions } from "@/components/home/MissionRevisions";
+import { NotifyToaster } from "@/components/notify/NotifyToaster";
+import { GOAL_MODES } from "@/components/settings/GoalModePicker";
 import { AppBar, Card, CircleButton, IconTile, ListRow, SectionTitle } from "@/components/ui/App";
 import { Avatar } from "@/components/ui/Avatar";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
-import { formatDateShort, journeyLength } from "@/lib/dates";
+import { formatDateShort, journeyDay, journeyLength } from "@/lib/dates";
 import { formatAmount } from "@/lib/format";
 import { getRoom, getRoomMembers, isAdmin } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
@@ -46,9 +48,17 @@ function FieldBody({ room, field }: { room: Room; field: MissionField }) {
   );
 }
 
-function goalText(room: Room): string {
+function goalText(room: Room, memberCount: number): string {
   if (room.goalType === "checklist") return `${room.goalTarget} ${room.goalUnit}`;
+  if (room.goalMode === "per_member") return `每人 ${formatAmount(room.goalTarget, room.goalUnit)} × ${memberCount} 人`;
   return formatAmount(room.goalTarget, room.goalUnit);
+}
+
+/** 期間右側：有期限顯示總天數；不設期限顯示「進行中 · 第 N 天」或實際天數 */
+function periodText(room: Room): string {
+  if (room.endDate) return `${journeyLength(room.startDate, room.endDate)} 天`;
+  if (room.status === "ended") return "不設期限";
+  return `進行中 · 第 ${journeyDay(room.startDate, null)} 天`;
 }
 
 /** 共同使命頁（C-3、Design v2）：四張卡片＋設定、夥伴、修改紀錄 */
@@ -64,9 +74,11 @@ export default function MissionPage() {
   const active = room.status === "active";
   const canManage = admin && active;
   const members = getRoomMembers(state, roomId);
+  const mode = GOAL_MODES.find((m) => m.mode === room.goalMode) ?? GOAL_MODES[0];
 
   return (
     <Page>
+      <NotifyToaster roomId={roomId} />
       <AppBar
         backHref={`/r/${roomId}`}
         title="共同使命"
@@ -76,7 +88,12 @@ export default function MissionPage() {
             <PrototypeBadge />
           </span>
         }
-        actions={canManage ? <CircleButton icon={Pencil} label="編輯共同使命" tone="sea" onClick={() => setEditing(true)} /> : undefined}
+        actions={
+          <>
+            <CircleButton icon={Settings} label="房間設定" href={`/r/${roomId}/settings`} />
+            {canManage && <CircleButton icon={Pencil} label="編輯共同使命" tone="sea" onClick={() => setEditing(true)} />}
+          </>
+        }
       />
 
       <div className="space-y-3">
@@ -96,11 +113,15 @@ export default function MissionPage() {
         <div className="divide-y divide-line">
           <ListRow
             icon={CalendarDays}
-            title={`${formatDateShort(room.startDate)} – ${formatDateShort(room.endDate)}`}
-            trailing={<span className="tabular text-[14px] text-ink-500">{journeyLength(room.startDate, room.endDate)} 天</span>}
+            title={`${formatDateShort(room.startDate)} – ${room.endDate ? formatDateShort(room.endDate) : "不設期限"}`}
+            trailing={<span className="tabular shrink-0 text-[14px] text-ink-500">{periodText(room)}</span>}
           />
+          <ListRow icon={mode.Icon} tone={mode.tone} title={mode.label} trailing={<span className="text-[14px] text-ink-500">目標模式</span>} />
           <ListRow icon={Ruler} tone="sand" title={GOAL_TYPE_LABEL[room.goalType]} trailing={<span className="text-[14px] text-ink-500">計量</span>} />
-          <ListRow icon={Sailboat} tone="leaf" title={goalText(room)} trailing={<span className="text-[14px] text-ink-500">共同目標</span>} />
+          {room.goalMode !== "none" && room.goalMode !== "individual" && (
+            <ListRow icon={Sailboat} tone="leaf" title={goalText(room, members.length)} trailing={<span className="text-[14px] text-ink-500">共同目標</span>} />
+          )}
+          {room.endsOnGoal && room.goalMode !== "none" && <ListRow icon={Flag} tone="leaf" title="達標就抵達" />}
         </div>
       </Card>
 
