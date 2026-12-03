@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Clock, Compass, MoreHorizontal, Plus, Sailboat, Ticket, Trophy } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronDown, ChevronRight, Clock, Compass, MoreHorizontal, Plus, Sailboat, Ticket, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -8,7 +8,7 @@ import { Voyage } from "@/components/boat/Voyage";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { ResetDemoButton } from "@/components/entry/ResetDemoButton";
 import { usePublicRooms } from "@/components/explore/usePublicRooms";
-import { RoomRow } from "@/components/entry/RoomRow";
+import { RoomRow, RoomRowAction } from "@/components/entry/RoomRow";
 import { BestStreakCard } from "@/components/streak/BestStreakCard";
 import { ProfileAvatar } from "@/components/ui/Avatar";
 import { ActionTile, AppBar, Card, CircleButton, IconTile, Pill, SectionTitle } from "@/components/ui/App";
@@ -16,9 +16,11 @@ import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { formatRelative } from "@/lib/dates";
-import { getMyRooms, getProfile, myJoinRequests } from "@/lib/selectors";
+import { cn } from "@/lib/cn";
+import { getArchivedRooms, getMyRooms, getProfile, myJoinRequests } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import type { Room } from "@/lib/types";
 
 /** 探索公開房間的入口卡 */
 function ExploreEntry() {
@@ -83,6 +85,68 @@ function MyJoinRequests() {
   );
 }
 
+/** 封存／取消封存（只影響我的列表）；成功給提示 */
+function useArchive() {
+  const { actions } = usePrototype();
+  const toast = useToast();
+  return (room: Room, archived: boolean) => {
+    const r = actions.archiveRoom(room.id, archived);
+    if (!r.ok) return toast(r.error, "error");
+    toast(archived ? `已封存「${room.name}」，可以在最下面找回` : `「${room.name}」回到我的旅程了`, "success");
+  };
+}
+
+/** 最下面收合的「已封存（n）」：淡一點的房間卡＋取消封存 */
+function ArchivedRooms() {
+  const { state } = usePrototype();
+  const archive = useArchive();
+  const [open, setOpen] = useState(false);
+  const rooms = getArchivedRooms(state);
+  if (!rooms.length) return null;
+
+  return (
+    <div className="mt-8">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls="archived-rooms"
+        className="press-row flex min-h-12 w-full items-center gap-2 px-1 text-left"
+      >
+        <Archive size={18} className="shrink-0 text-ink-300" aria-hidden />
+        <span className="flex-1 text-[15px] font-semibold text-ink-500">
+          已封存<span className="tabular">（{rooms.length}）</span>
+        </span>
+        <ChevronDown size={18} className={cn("shrink-0 text-ink-300 transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      {open && (
+        <div id="archived-rooms" className="anim-in">
+          <p className="mb-3 px-1 text-[13px] text-ink-500">只從你的列表收起來，紀錄都還在。</p>
+          <ul className="space-y-3">
+            {rooms.map((r) => (
+              <RoomRow
+                key={r.id}
+                state={state}
+                room={r}
+                dimmed
+                action={
+                  <RoomRowAction
+                    icon={ArchiveRestore}
+                    label="取消封存"
+                    ariaLabel={`取消封存「${r.name}」`}
+                    tone="sea"
+                    onClick={() => archive(r, false)}
+                  />
+                }
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** B-3 我的旅程：進行中與已完成的房間 */
 export default function RoomsPage() {
   const { state } = usePrototype();
@@ -92,6 +156,7 @@ export default function RoomsPage() {
   const ended = rooms.filter((r) => r.status === "ended");
   const me = getProfile(state, state.currentUserId);
   const router = useRouter();
+  const archive = useArchive();
 
   // 桌面捷徑：/rooms?quick=timer → 正在計時的房間（或第一個進行中房間）的任務頁；quick=chat → 聊天
   const firstActive = active[0]?.id;
@@ -172,7 +237,13 @@ export default function RoomsPage() {
               <SectionTitle action={<Pill icon={Trophy} tone="leaf" className="tabular">{ended.length}</Pill>}>已完成</SectionTitle>
               <ul className="space-y-3">
                 {ended.map((r) => (
-                  <RoomRow key={r.id} state={state} room={r} />
+                  <RoomRow
+                    key={r.id}
+                    state={state}
+                    room={r}
+                    actionAt="title"
+                    action={<RoomRowAction icon={Archive} label="封存" iconOnly ariaLabel={`封存「${r.name}」`} onClick={() => archive(r, true)} />}
+                  />
                 ))}
               </ul>
             </>
@@ -183,6 +254,8 @@ export default function RoomsPage() {
       )}
 
       <MyJoinRequests />
+
+      <ArchivedRooms />
 
       <Sheet open={menu} onClose={() => setMenu(false)} title="更多">
         <Card className="py-1">{isSupabaseConfigured ? <SignOutButton /> : <ResetDemoButton onDone={() => setMenu(false)} />}</Card>

@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkCheck, CalendarCheck, Check, CircleCheck, Plus, PlusCircle, Sailboat, Target, X, type LucideIcon } from "lucide-react";
+import { BookmarkCheck, CalendarCheck, CalendarRange, Check, ListChecks, CircleCheck, Plus, PlusCircle, Sailboat, Target, X, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
@@ -8,7 +8,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { formatAmount, formatMinutes } from "@/lib/format";
-import { checklistFor, isDailyChecklist } from "@/lib/selectors";
+import { checklistFor, isDailyChecklist, isPlanTask } from "@/lib/selectors";
 import { usePrototype, type NewTaskInput } from "@/lib/store/prototype-store";
 import type { InputMode, Room, Task, TrackingType } from "@/lib/types";
 import { TYPE_ICON } from "./meta";
@@ -16,7 +16,6 @@ import {
   DEFAULT_SCHEDULE,
   SchedulePicker,
   ScheduleSummaryLine,
-  SwitchRow,
   scheduleFromTask,
   scheduleSummary,
   scheduleToInput,
@@ -31,9 +30,17 @@ const KIND_META: Record<FormKind, { icon: LucideIcon; label: string; hint: strin
   time: { icon: TYPE_ICON.time.icon, label: "時間", hint: "計時或補登分鐘數，例如讀書、練琴" },
   quantity: { icon: TYPE_ICON.quantity.icon, label: "數量", hint: "記下做了多少，例如頁數、題數、公里" },
   check: { icon: CircleCheck, label: "打勾", hint: "做了就打勾，不用算數量，例如運動、早睡" },
-  checklist: { icon: TYPE_ICON.checklist.icon, label: "清單", hint: "幾個小項目，可以設成每天重新打勾" },
+  checklist: { icon: TYPE_ICON.checklist.icon, label: "清單", hint: "幾個小項目，可以每天重新打勾，或每天內容不同" },
   free: { icon: TYPE_ICON.free.icon, label: "自由", hint: "不算量，寫下今天做了什麼" },
 };
+
+/** 清單的三種模式：一般（里程碑）、每日清單（每天同樣的項目）、每日計畫（每天內容不同） */
+type ListMode = "list" | "daily" | "plan";
+const LIST_MODES: { value: ListMode; icon: LucideIcon; label: string; hint: string }[] = [
+  { value: "list", icon: ListChecks, label: "一般清單", hint: "一項一項完成，不分天" },
+  { value: "daily", icon: CalendarCheck, label: "每日清單", hint: "每天同樣幾項，重新打勾" },
+  { value: "plan", icon: CalendarRange, label: "每日計畫", hint: "每天內容不同，像讀經計畫" },
+];
 
 /** 這個類型能不能推動房間的船（單位要跟房間一致） */
 function canCount(room: Room, kind: FormKind, daily: boolean): boolean {
@@ -55,22 +62,37 @@ export function TaskFormSheet({
   room,
   task,
   personal,
+  onPlanCreated,
 }: {
   open: boolean;
   onClose: () => void;
   room: Room;
   task?: Task;
   personal: boolean;
+  /** 新建了「每日計畫」清單（給任務名稱），讓外面接著打開排計畫 */
+  onPlanCreated?: (title: string) => void;
 }) {
   const title = task ? "編輯任務" : personal ? "加我的小任務" : "新增共同任務";
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      {open && <TaskForm room={room} task={task} personal={personal} onDone={onClose} />}
+      {open && <TaskForm room={room} task={task} personal={personal} onDone={onClose} onPlanCreated={onPlanCreated} />}
     </Sheet>
   );
 }
 
-function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; personal: boolean; onDone: () => void }) {
+function TaskForm({
+  room,
+  task,
+  personal,
+  onDone,
+  onPlanCreated,
+}: {
+  room: Room;
+  task?: Task;
+  personal: boolean;
+  onDone: () => void;
+  onPlanCreated?: (title: string) => void;
+}) {
   const { state, actions } = usePrototype();
   const toast = useToast();
   const editing = Boolean(task);
@@ -83,7 +105,10 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
   const [inputMode, setInputMode] = useState<InputMode>(task?.inputMode ?? "amount");
   const [schedule, setSchedule] = useState<ScheduleValue>(() => (task ? scheduleFromTask(task) : { ...DEFAULT_SCHEDULE }));
   const wasDaily = task ? isDailyChecklist(state, task) : false;
-  const [daily, setDaily] = useState(task ? wasDaily : personal);
+  const wasPlan = task ? isPlanTask(state, task) : false;
+  const [listMode, setListMode] = useState<ListMode>(wasPlan ? "plan" : (task ? wasDaily : personal) ? "daily" : "list");
+  const daily = listMode !== "list";
+  const isPlan = listMode === "plan";
   const [items, setItems] = useState<string[]>([]);
   const [itemDraft, setItemDraft] = useState("");
 
@@ -91,8 +116,9 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
   const simple = kind === "check";
   const hasTarget = (type === "time" || type === "quantity") && !simple;
   const isDaily = type === "checklist" && daily;
-  /** 一般清單（里程碑）不分天，不用排程 */
-  const showSchedule = type !== "checklist" || isDaily;
+  const isPlanMode = type === "checklist" && isPlan;
+  /** 一般清單（里程碑）不分天，不用排程；每日計畫看排了哪幾天 */
+  const showSchedule = type !== "checklist" || (isDaily && !isPlan);
   const countable = !personal && canCount(room, kind, isDaily);
   const countsOn = countable && counts;
   /** 計入船的數量型：單位跟房間一樣 */
@@ -102,14 +128,16 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
   const targetOk = !hasTarget || (Number.isFinite(targetNum) && targetNum >= 0);
   const unitOk = type !== "quantity" || finalUnit !== "";
   /** 新的每日清單至少要一個小項目（每日的設定存在項目上） */
-  const itemsOk = editing || !isDaily || items.length > 0 || itemDraft.trim() !== "";
+  const itemsOk = editing || !isDaily || isPlan || items.length > 0 || itemDraft.trim() !== "";
   const valid = title.trim() !== "" && targetOk && unitOk && itemsOk && (!showSchedule || scheduleValid(schedule));
   const sched = showSchedule ? scheduleToInput(schedule) : { scheduleDays: [], timesPerWeek: null };
 
   /** 一行人話摘要 */
   const how = simple
     ? "做了就打勾"
-    : isDaily
+    : isPlanMode
+      ? "每天內容不同，勾完那天的項目＝完成"
+      : isDaily
       ? "勾完所有小項目＝完成"
       : type === "checklist"
         ? "一項一項完成，不分哪一天"
@@ -118,7 +146,7 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
           : targetNum > 0
             ? `每次 ${type === "time" ? formatMinutes(targetNum) : formatAmount(targetNum, finalUnit || "")}`
             : "記下做了多少";
-  const summary = type === "checklist" && !isDaily ? how : scheduleSummary(schedule, how);
+  const summary = type === "checklist" && (!isDaily || isPlan) ? how : scheduleSummary(schedule, how);
 
   const addItem = () => {
     const t = itemDraft.trim();
@@ -143,8 +171,8 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
         toast(r.error, "error");
         return;
       }
-      // 清單切換「每日清單」：TaskPatch 沒有這個欄位，把我看得到的項目重建成新的模式
-      if (type === "checklist" && isDaily !== wasDaily) {
+      // 清單切換「每日清單」：TaskPatch 沒有這個欄位，把我看得到的項目重建成新的模式（每日計畫不切換）
+      if (type === "checklist" && !wasPlan && isDaily !== wasDaily) {
         const mine = checklistFor(state, task, state.currentUserId);
         for (const it of mine) {
           actions.deleteChecklistItem(it.id);
@@ -177,6 +205,10 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
     }
     toast(personal ? `已加入「${title.trim()}」` : `已新增共同任務「${title.trim()}」`, "success");
     onDone();
+    if (isPlanMode) {
+      if (onPlanCreated) onPlanCreated(title.trim());
+      else toast("在任務卡上按「排每日計畫」貼上每天的內容", "info");
+    }
   };
 
   return (
@@ -298,18 +330,54 @@ function TaskForm({ room, task, personal, onDone }: { room: Room; task?: Task; p
         </Field>
       )}
 
-      {type === "checklist" && (
-        <SwitchRow
-          icon={CalendarCheck}
-          title="每天重新打勾（每日清單）"
-          hint="勾完所有小項目＝今天完成，不用另外計時"
-          checked={daily}
-          onChange={setDaily}
-        />
+      {type === "checklist" && wasPlan && (
+        <p className="flex items-center gap-2 rounded-2xl bg-leaf-50 px-3.5 py-3 text-[13px] text-leaf-600">
+          <CalendarRange size={18} aria-hidden className="shrink-0" />
+          每日計畫：要改每天的內容，在任務卡上按「排每日計畫」或項目旁的「⋯」。
+        </p>
+      )}
+
+      {type === "checklist" && !wasPlan && (
+        <Field label="清單怎麼用">
+          <div role="radiogroup" aria-label="清單怎麼用" className={cn("grid gap-1.5", editing ? "grid-cols-2" : "grid-cols-3")}>
+            {LIST_MODES.filter((m) => !editing || m.value !== "plan").map((m) => {
+              const active = listMode === m.value;
+              const Icon = m.icon;
+              return (
+                <button
+                  key={m.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setListMode(m.value)}
+                  className={cn(
+                    "flex min-h-[88px] flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-2 text-center transition-transform active:scale-95",
+                    active ? "bg-sea-500 text-white shadow-[var(--shadow-card)]" : "bg-white text-ink-700 shadow-[var(--shadow-card)]",
+                  )}
+                >
+                  <Icon size={20} aria-hidden />
+                  <span className="text-[14px] font-semibold">{m.label}</span>
+                  <span className={cn("text-[11px] leading-tight", active ? "text-sea-100" : "text-ink-500")}>{m.hint}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Field>
+      )}
+
+      {!editing && isPlanMode && (
+        <p className="flex items-start gap-2 rounded-2xl bg-sea-50 px-3.5 py-3 text-[13px] leading-relaxed text-sea-600">
+          <CalendarRange size={18} aria-hidden className="mt-0.5 shrink-0" />
+          建好後會打開「排每日計畫」，貼上每天的內容（例：一行一天「太 1」「太 2」…）。
+        </p>
       )}
 
       {!editing && type === "checklist" && (
-        <Field label={isDaily ? "每天要做的小項目" : "項目"} htmlFor="task-item">
+        <Field
+          label={isPlanMode ? "每天都有的項目（選填）" : isDaily ? "每天要做的小項目" : "項目"}
+          hint={isPlanMode ? "例：靈修禱告。每天不同的內容等一下再排" : undefined}
+          htmlFor="task-item"
+        >
           {items.length > 0 && (
             <ul className="space-y-1.5">
               {items.map((it, i) => (

@@ -735,7 +735,7 @@ export function journeyWeeks(s: PrototypeState, roomId: ID): DateKey[] {
   return out;
 }
 
-/** 旅程中到昨天為止「該做的沒做完」的天數（休息日不算），像讀經計畫的「錯過 n 天」 */
+/** 旅程中到昨天為止「該做的一項都沒完成」的天數（休息日不算），像讀經計畫的「錯過 n 天」；跟連續天數同一套標準 */
 export function missedDays(s: PrototypeState, roomId: ID, userId: ID = s.currentUserId, today: DateKey = todayKey()): DateKey[] {
   const room = getRoom(s, roomId);
   if (!room) return [];
@@ -743,7 +743,7 @@ export function missedDays(s: PrototypeState, roomId: ID, userId: ID = s.current
   const out: DateKey[] = [];
   for (let d = room.startDate, i = 0; d <= last && i < 400; d = addDays(d, 1), i++) {
     const st = dayStatus(s, roomId, userId, d);
-    if (st.total > 0 && !st.allDone && !st.resting) out.push(d);
+    if (st.total > 0 && st.doneCount === 0 && !st.resting) out.push(d);
   }
   return out;
 }

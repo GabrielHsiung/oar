@@ -1,10 +1,10 @@
 "use client";
 
-import { CalendarCheck, CalendarOff, ChevronDown, CircleCheck, Hourglass, ListChecks, Lock, Moon, Plus, UserRound, Users } from "lucide-react";
+import { CalendarCheck, CalendarOff, ChevronDown, CircleCheck, Eye, Hourglass, ListChecks, Lock, Moon, Plus, UserRound, Users } from "lucide-react";
 import { useState } from "react";
 import { AppBar, Card, IconTile, Pill, ProgressRing } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
-import { diffDays, formatDateLong, fromDateKey, todayKey } from "@/lib/dates";
+import { formatDateLong, fromDateKey, todayKey } from "@/lib/dates";
 import { formatMinutes } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { dayStatus, getMyTasks, getRoom, isAdmin, isScheduledOn, taskDayProgress } from "@/lib/selectors";
@@ -12,16 +12,20 @@ import { usePrototype } from "@/lib/store/prototype-store";
 import type { DateKey, Room, Task } from "@/lib/types";
 import { CelebrationScope } from "./celebration";
 import { ChecklistTask } from "./ChecklistTask";
-import { DayStrip, journeyDays } from "./DayStrip";
+import { DayHeading, DayStrip, dayNumber, defaultDay, journeyDays } from "./DayStrip";
 import { FreeTask } from "./FreeTask";
+import { PlanImportSheet } from "./PlanImportSheet";
 import { QuantityTask } from "./QuantityTask";
 import { RestDayToggle, useResting } from "./RestDayToggle";
 import { SimpleCheckTask } from "./SimpleCheckTask";
 import { TaskFormSheet } from "./TaskFormSheet";
 import { TimeTask } from "./TimeTask";
 
-function TaskItem({ room, task, readOnly, date }: { room: Room; task: Task; readOnly: boolean; date: DateKey }) {
-  if (task.simpleCheck && task.trackingType !== "checklist" && task.trackingType !== "free") {
+function TaskItem({ room, task, readOnly: ended, date, future }: { room: Room; task: Task; readOnly: boolean; date: DateKey; future: boolean }) {
+  if (task.trackingType === "checklist") return <ChecklistTask room={room} task={task} readOnly={ended} date={date} future={future} />;
+  // 未來的日子只能預覽：不能記錄、計時、打勾
+  const readOnly = ended || future;
+  if (task.simpleCheck && task.trackingType !== "free") {
     return <SimpleCheckTask room={room} task={task} readOnly={readOnly} date={date} />;
   }
   switch (task.trackingType) {
@@ -29,8 +33,6 @@ function TaskItem({ room, task, readOnly, date }: { room: Room; task: Task; read
       return <TimeTask room={room} task={task} readOnly={readOnly} date={date} />;
     case "quantity":
       return <QuantityTask room={room} task={task} readOnly={readOnly} date={date} />;
-    case "checklist":
-      return <ChecklistTask room={room} task={task} readOnly={readOnly} date={date} />;
     case "free":
       return <FreeTask room={room} task={task} readOnly={readOnly} date={date} />;
   }
@@ -59,12 +61,15 @@ export function TasksView({ roomId }: { roomId: string }) {
   /** 選的日期；null＝今天（跨午夜時自動跟著換） */
   const [picked, setPicked] = useState<DateKey | null>(null);
   const [offOpen, setOffOpen] = useState(false);
+  /** 剛建立的「每日計畫」任務：建好後直接打開排計畫 */
+  const [planFor, setPlanFor] = useState<{ title: string; since: string } | null>(null);
   const room = getRoom(state, roomId);
   if (!room) return null;
 
   const days = journeyDays(room, today);
-  const date = picked && days.includes(picked) ? picked : today;
+  const date = picked && days.includes(picked) ? picked : defaultDay(days, today);
   const isToday = date === today;
+  const future = date > today;
   const pick = (d: DateKey) => setPicked(d === today ? null : d);
   const me = state.currentUserId;
   const tasks = getMyTasks(state, roomId, me);
@@ -87,8 +92,13 @@ export function TasksView({ roomId }: { roomId: string }) {
   const offWord = isToday ? "今天" : "這天";
   const readOnly = room.status === "ended";
   const admin = isAdmin(state, roomId, me);
+  const planTask = planFor
+    ? state.tasks
+        .filter((t) => t.roomId === roomId && t.title === planFor.title.trim() && t.createdBy === me && t.createdAt >= planFor.since)
+        .at(-1) ?? null
+    : null;
 
-  const barActions = !isToday ? (
+  const barActions = !isToday && days.includes(today) ? (
     <button
       type="button"
       onClick={() => setPicked(null)}
@@ -123,7 +133,7 @@ export function TasksView({ roomId }: { roomId: string }) {
           title={isToday ? "今天" : `${pickedDate.getMonth() + 1} 月 ${pickedDate.getDate()} 日`}
           subtitle={
             <span className="inline-flex items-center gap-1.5">
-              {isToday ? formatDateLong(today) : `第 ${diffDays(room.startDate, date) + 1} 天・補做`}
+              {isToday ? formatDateLong(today) : `第 ${dayNumber(room, date)} 天・${future ? "預覽" : "補做"}`}
               <PrototypeBadge />
             </span>
           }
@@ -131,6 +141,14 @@ export function TasksView({ roomId }: { roomId: string }) {
         />
 
         <DayStrip room={room} today={today} value={date} onChange={pick} />
+        <DayHeading room={room} today={today} value={date} onJump={pick} />
+
+        {future && !readOnly && (
+          <p className="mb-3 flex items-center gap-2 rounded-2xl bg-sand-100 px-3.5 py-3 text-[14px] text-ink-700">
+            <Eye size={18} aria-hidden className="shrink-0 text-ink-500" />
+            還沒到這天，先看看要做什麼
+          </p>
+        )}
 
         {(readOnly || (isToday ? resting : restedThatDay)) && (
           <div className="mb-3 flex flex-wrap gap-2">
@@ -213,7 +231,7 @@ export function TasksView({ roomId }: { roomId: string }) {
         ) : (
           <div className="space-y-3">
             {shared.map((task) => (
-              <TaskItem key={`${task.id}-${date}`} room={room} task={task} readOnly={readOnly} date={date} />
+              <TaskItem key={`${task.id}-${date}`} room={room} task={task} readOnly={readOnly} date={date} future={future} />
             ))}
           </div>
         )}
@@ -227,7 +245,7 @@ export function TasksView({ roomId }: { roomId: string }) {
         {mine.length > 0 && (
           <div className="space-y-3">
             {mine.map((task) => (
-              <TaskItem key={`${task.id}-${date}`} room={room} task={task} readOnly={readOnly} date={date} />
+              <TaskItem key={`${task.id}-${date}`} room={room} task={task} readOnly={readOnly} date={date} future={future} />
             ))}
           </div>
         )}
@@ -265,7 +283,7 @@ export function TasksView({ roomId }: { roomId: string }) {
             {offOpen && (
               <div id="off-tasks" className="mt-3 space-y-3 opacity-90">
                 {off.map((task) => (
-                  <TaskItem key={`${task.id}-${date}`} room={room} task={task} readOnly={readOnly} date={date} />
+                  <TaskItem key={`${task.id}-${date}`} room={room} task={task} readOnly={readOnly} date={date} future={future} />
                 ))}
               </div>
             )}
@@ -278,7 +296,11 @@ export function TasksView({ roomId }: { roomId: string }) {
             onClose={() => setAdding(null)}
             room={room}
             personal={adding !== "shared"}
+            onPlanCreated={(title) => setPlanFor({ title, since: new Date(Date.now() - 1000).toISOString() })}
           />
+        )}
+        {!readOnly && (
+          <PlanImportSheet open={planTask !== null} onClose={() => setPlanFor(null)} room={room} task={planTask} />
         )}
       </Page>
     </CelebrationScope>

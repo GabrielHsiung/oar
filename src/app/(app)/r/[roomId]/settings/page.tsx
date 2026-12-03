@@ -10,6 +10,7 @@ import { JoinRequests } from "@/components/settings/JoinRequests";
 import { NotifySettings } from "@/components/settings/NotifySettings";
 import { PushSettings } from "@/components/settings/PushSettings";
 import { ReminderSettings } from "@/components/settings/ReminderSettings";
+import { RoomManage } from "@/components/settings/RoomManage";
 import { RoomSettingsForm } from "@/components/settings/RoomSettingsForm";
 import { AppBar, Card, ListRow, SectionTitle } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
@@ -104,6 +105,8 @@ export default function RoomSettingsPage() {
           <InviteSheet room={room} open={inviteOpen} onClose={() => setInviteOpen(false)} />
         </>
       )}
+
+      <RoomManage room={room} />
     </Page>
   );
 }

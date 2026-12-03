@@ -340,6 +340,15 @@ export function buildBaseActions(
   /** 共同任務：房主；個人任務：本人 */
   const canEditTask = (s: PrototypeState, t: Task) => (t.ownerId === null ? isAdminOf(s, t.roomId) : t.ownerId === me());
 
+  /** 清單項目：共同的只有房主能改；個人的只有自己 */
+  const canEditItem = (s: PrototypeState, itemId: ID) => {
+    const item = s.checklistItems.find((c) => c.id === itemId);
+    if (!item) return false;
+    const t = taskOf(s, item.taskId);
+    if (!t) return false;
+    return item.userId ? item.userId === me() : isAdminOf(s, t.roomId);
+  };
+
   /** 把一個房間的所有資料從快照拿掉（刪房） */
   const withoutRoom = (s: PrototypeState, roomId: ID): PrototypeState => {
     const taskIds = new Set(s.tasks.filter((t) => t.roomId === roomId).map((t) => t.id));
@@ -676,11 +685,13 @@ export function buildBaseActions(
     renameChecklistItem(itemId, title) {
       const s = get();
       if (!title.trim()) return fail("名稱不能空白。");
+      if (!canEditItem(s, itemId)) return fail("你不能改這個項目。");
       commit({ ...s, checklistItems: s.checklistItems.map((c) => (c.id === itemId ? { ...c, title: title.trim() } : c)) });
       return ok;
     },
     deleteChecklistItem(itemId) {
       const s = get();
+      if (!canEditItem(s, itemId)) return fail("你不能刪這個項目。");
       commit({ ...s, checklistItems: s.checklistItems.filter((c) => c.id !== itemId) });
       return ok;
     },
