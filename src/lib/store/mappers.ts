@@ -147,6 +147,7 @@ export const fromMember = (r: Row): RoomMember => ({
   notifyPrefs: prefsOf(r.notify_prefs),
   reminderTime: hhmm(r.reminder_time),
   reminderTz: str(r.reminder_tz) || "Asia/Taipei",
+  archivedAt: isoOrNull(r.archived_at),
 });
 
 export const fromTask = (r: Row): Task => ({
@@ -212,6 +213,7 @@ export const fromChecklistItem = (r: Row): ChecklistItem => ({
   completedBy: strOrNull(r.completed_by),
   sortOrder: num(r.sort_order),
   isDaily: bool(r.is_daily),
+  planDate: r.plan_date == null ? null : dateKey(r.plan_date),
 });
 
 export const fromChecklistCheck = (r: Row): ChecklistCheck => ({
@@ -364,6 +366,7 @@ export const toMember = (x: RoomMember): Row => ({
   notify_prefs: x.notifyPrefs,
   reminder_time: x.reminderTime,
   reminder_tz: x.reminderTz,
+  archived_at: x.archivedAt,
 });
 
 export const toTask = (x: Task): Row => ({
@@ -419,6 +422,7 @@ export const toChecklistItem = (x: ChecklistItem, roomId: string): Row => ({
   completed_by: x.completedBy,
   sort_order: x.sortOrder,
   is_daily: x.isDaily,
+  plan_date: x.planDate,
 });
 
 export const toJournal = (x: JournalEntry): Row => ({

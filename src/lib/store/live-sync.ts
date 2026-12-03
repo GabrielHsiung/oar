@@ -243,6 +243,25 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
     deleteComment: guard(base.deleteComment),
     setReminder: guard(base.setReminder),
     cancelJoinRequest: guard(base.cancelJoinRequest),
+    addPlanItems: guard(base.addPlanItems),
+    setChecklistItemDate: guard(base.setChecklistItemDate),
+    archiveRoom: guard(base.archiveRoom),
+    leaveRoom(roomId) {
+      if (!me()) return needLogin;
+      const r = base.leaveRoom(roomId);
+      if (r.ok) engine.write(async () => {}, true);
+      return r;
+    },
+    deleteRoom(roomId) {
+      if (!me()) return needLogin;
+      const r = localOnly(() => base.deleteRoom(roomId));
+      if (r.ok)
+        engine.write(async () => {
+          const { error } = await engine.client.from("rooms").delete().eq("id", roomId);
+          if (error) throw error;
+        }, true);
+      return r;
+    },
     deleteQuiz: guard(base.deleteQuiz),
 
     async fetchPublicRooms() {

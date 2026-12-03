@@ -133,7 +133,7 @@ export const TABLE_SPECS: TableSpec[] = [
     key: "members",
     table: "room_members",
     toRow: (x) => toMember(x as PrototypeState["members"][number]),
-    updatable: ["rest_dates", "notify_prefs", "reminder_time", "reminder_tz"],
+    updatable: ["rest_dates", "notify_prefs", "reminder_time", "reminder_tz", "archived_at"],
     canDelete: true,
   },
   {
@@ -158,7 +158,7 @@ export const TABLE_SPECS: TableSpec[] = [
       const roomId = checklistRoomId(item, prev, next);
       return roomId ? toChecklistItem(item, roomId) : null;
     },
-    updatable: ["title", "is_completed", "completed_at", "completed_by", "sort_order"],
+    updatable: ["title", "is_completed", "completed_at", "completed_by", "sort_order", "plan_date"],
     canDelete: true,
   },
   {

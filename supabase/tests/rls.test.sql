@@ -401,7 +401,7 @@ do $$ begin
 end $$;
 reset role;
 -- 提醒：C 設 00:00 UTC，現在時間落在 30 分鐘窗內才會寄；直接把提醒時間設成「現在」
-update public.room_members set reminder_time = (now() at time zone 'UTC')::time where reminder_time is not null;
+update public.room_members set reminder_time = (now() at time zone 'UTC')::time, reminder_tz = 'UTC' where reminder_time is not null;
 delete from public.task_records where user_id = 'cccccccc-0000-0000-0000-000000000003' and record_date = (now() at time zone 'UTC')::date;
 do $$ begin
   assert public.send_daily_reminders() = 1, '提醒時間到、今天沒紀錄 → 寄一則';
@@ -497,3 +497,28 @@ begin
   end;
 end $$;
 reset role;
+
+-- ── 17. v7：計畫日期、封存、房主刪房
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare r uuid;
+begin
+  select id into r from public.rooms where name = 'C 的房間';
+  update public.room_members set archived_at = now() where room_id = r and user_id = auth.uid();
+  assert (select archived_at is not null from public.room_members where room_id = r and user_id = auth.uid()), '可以封存自己的';
+  delete from public.rooms where id = r;
+  assert (select count(*) from public.rooms where id = r) = 1, '不是房主不能刪房';
+end $$;
+reset role;
+select pg_temp.login(:C);
+set role authenticated;
+do $$
+declare r uuid;
+begin
+  select id into r from public.rooms where name = 'C 的房間';
+  delete from public.rooms where id = r;
+  assert (select count(*) from public.rooms where id = r) = 0, '房主可以刪房';
+end $$;
+reset role;
+select 'all ok' as done;

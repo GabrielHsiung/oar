@@ -27,12 +27,12 @@ import type {
   TaskSession,
 } from "../types";
 
-export const SEED_VERSION = 7;
+export const SEED_VERSION = 8;
 
 /** 假資料寫起來省略 v5 新欄位，最後再補上預設值 */
 type SeedTask = Omit<Task, "scheduleDays" | "timesPerWeek" | "simpleCheck"> & Partial<Pick<Task, "scheduleDays" | "timesPerWeek" | "simpleCheck">>;
-type SeedMember = Omit<RoomMember, "reminderTime" | "reminderTz"> & Partial<Pick<RoomMember, "reminderTime" | "reminderTz">>;
-type SeedItem = Omit<ChecklistItem, "isDaily"> & Partial<Pick<ChecklistItem, "isDaily">>;
+type SeedMember = Omit<RoomMember, "reminderTime" | "reminderTz" | "archivedAt"> & Partial<Pick<RoomMember, "reminderTime" | "reminderTz" | "archivedAt">>;
+type SeedItem = Omit<ChecklistItem, "isDaily" | "planDate"> & Partial<Pick<ChecklistItem, "isDaily" | "planDate">>;
 type SeedJournal = Omit<JournalEntry, "photo" | "taskId"> & Partial<Pick<JournalEntry, "photo" | "taskId">>;
 
 /** 可重現的亂數，讓每次產生的假資料一樣 */
@@ -894,6 +894,40 @@ export function createSeed(now: Date = new Date()): PrototypeState {
     { "u-zhe": [0, 0, "對角化的條件還是不太懂。"] },
   );
 
+  /* ───────────── v7：讀經房的「每日計畫」（每天讀的章節不同，像讀經 App 的計畫） ───────────── */
+  {
+    const bible = rooms.find((r) => r.id === "room-bible")!;
+    const planTask: SeedTask = {
+      id: "task-bible-plan",
+      roomId: "room-bible",
+      title: "讀經計畫",
+      description: "每天的進度不一樣：先靈修，再讀當天的章節。",
+      trackingType: "checklist",
+      targetValue: 0,
+      targetPeriod: "daily",
+      unit: "項",
+      countsTowardRoom: false,
+      ownerId: null,
+      inputMode: "amount",
+      createdBy: ME,
+      createdAt: at(addDays(bible.startDate, -1), 21),
+    };
+    tasks.push(planTask);
+    checklistItems.push({ id: "c-plan-devo", taskId: planTask.id, userId: null, title: "靈修禱告", isCompleted: false, completedAt: null, completedBy: null, sortOrder: 0, isDaily: true, planDate: null });
+    const days = Math.min(28, Math.max(1, Math.round((new Date(bible.endDate! + "T12:00:00").getTime() - new Date(bible.startDate + "T12:00:00").getTime()) / 86_400_000) + 1));
+    for (let i = 0; i < days; i++) {
+      const date = addDays(bible.startDate, i);
+      const item: SeedItem = { id: `c-plan-${i}`, taskId: planTask.id, userId: null, title: `馬太福音 第 ${i + 1} 章`, isCompleted: false, completedAt: null, completedBy: null, sortOrder: i + 1, isDaily: true, planDate: date };
+      checklistItems.push(item);
+      if (date >= today) continue;
+      for (const [userId, p] of [[ME, 0.82], ["u-hua", 0.95], ["u-ming", 0.75]] as const) {
+        if (rand() > p) continue;
+        checklistChecks.push({ id: id("ck"), roomId: "room-bible", itemId: item.id, userId, checkDate: date });
+        checklistChecks.push({ id: id("ck"), roomId: "room-bible", itemId: "c-plan-devo", userId, checkDate: date });
+      }
+    }
+  }
+
   // 貼文互動：幾則日誌的愛心與留言
   const shared = journalEntries.filter((j) => j.roomId === "room-bible" && j.visibility === "room");
   const postLikes: PostLike[] = [];
@@ -926,12 +960,12 @@ export function createSeed(now: Date = new Date()): PrototypeState {
         editedAt: at(addDays(today, -15), 22),
       },
     ],
-    members: members.map((m) => ({ reminderTime: m.userId === ME && m.roomId === "room-bible" ? "21:00" : null, reminderTz: "Asia/Taipei", ...m })),
+    members: members.map((m) => ({ reminderTime: m.userId === ME && m.roomId === "room-bible" ? "21:00" : null, reminderTz: "Asia/Taipei", archivedAt: null, ...m })),
     tasks: tasks.map((t) => ({ scheduleDays: [], timesPerWeek: null, simpleCheck: false, ...t })),
     personalGoals,
     sessions,
     records,
-    checklistItems: checklistItems.map((c) => ({ isDaily: false, ...c })),
+    checklistItems: checklistItems.map((c) => ({ isDaily: false, planDate: null, ...c })),
     checklistChecks,
     journalEntries: journalEntries.map((j) => ({ photo: null, taskId: null, ...j })),
     reactions,

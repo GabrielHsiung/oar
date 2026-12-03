@@ -62,8 +62,9 @@ export function isAdmin(s: PrototypeState, roomId: ID, userId: ID = s.currentUse
 }
 
 /** 我加入的房間：進行中在前 */
+/** 我的房間（不含我封存的） */
 export function getMyRooms(s: PrototypeState): Room[] {
-  const ids = new Set(s.members.filter((m) => m.userId === s.currentUserId).map((m) => m.roomId));
+  const ids = new Set(s.members.filter((m) => m.userId === s.currentUserId && !m.archivedAt).map((m) => m.roomId));
   return s.rooms
     .filter((r) => ids.has(r.id))
     .sort((a, b) => (a.status === b.status ? b.startDate.localeCompare(a.startDate) : a.status === "active" ? -1 : 1));
@@ -121,15 +122,31 @@ export interface TaskDayProgress {
   records: TaskRecord[];
 }
 
-export function checklistFor(s: PrototypeState, task: Task, userId: ID): ChecklistItem[] {
+/**
+ * 任務的清單項目（共同＋我的）。給 date 時只留那天看得到的：
+ * 每天都有的項目（planDate 為 null）＋綁那天的計畫項目；不給 date 則全部列出。
+ */
+export function checklistFor(s: PrototypeState, task: Task, userId: ID, date?: DateKey): ChecklistItem[] {
   return s.checklistItems
     .filter((c) => c.taskId === task.id && (c.userId === null || c.userId === userId))
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+    .filter((c) => date === undefined || c.planDate === null || c.planDate === date)
+    .sort((a, b) => (a.planDate === null) !== (b.planDate === null) ? (a.planDate === null ? -1 : 1) : a.sortOrder - b.sortOrder);
+}
+
+/** 我封存的房間 */
+export function getArchivedRooms(s: PrototypeState): Room[] {
+  const ids = new Set(s.members.filter((m) => m.userId === s.currentUserId && m.archivedAt).map((m) => m.roomId));
+  return s.rooms.filter((r) => ids.has(r.id)).sort((a, b) => b.startDate.localeCompare(a.startDate));
+}
+
+/** 每日計畫：清單裡有綁日期的項目 */
+export function isPlanTask(s: PrototypeState, task: Task): boolean {
+  return task.trackingType === "checklist" && s.checklistItems.some((c) => c.taskId === task.id && c.planDate !== null);
 }
 
 export function taskDayProgress(s: PrototypeState, task: Task, userId: ID, date: DateKey = todayKey()): TaskDayProgress {
   if (task.trackingType === "checklist") {
-    const items = checklistFor(s, task, userId);
+    const items = checklistFor(s, task, userId, date);
     const completed = items.filter((i) => itemDoneOn(s, i, userId, date)).length;
     const ratio = items.length ? completed / items.length : 0;
     return {
@@ -376,7 +393,7 @@ export function weekOf(date: DateKey): DateKey[] {
 
 /** 每日清單：至少有一個項目是每天重新打勾的 */
 export function isDailyChecklist(s: PrototypeState, task: Task): boolean {
-  return task.trackingType === "checklist" && s.checklistItems.some((c) => c.taskId === task.id && c.isDaily);
+  return task.trackingType === "checklist" && s.checklistItems.some((c) => c.taskId === task.id && (c.isDaily || c.planDate !== null));
 }
 
 export function checksFor(s: PrototypeState, filter: { itemId?: ID; userId?: ID; date?: DateKey; roomId?: ID }): ChecklistCheck[] {
@@ -420,6 +437,8 @@ export function requiredTasksOn(s: PrototypeState, roomId: ID, userId: ID, date:
   return getMyTasks(s, roomId, userId).filter((t) => {
     if (t.trackingType === "free" || t.timesPerWeek) return false;
     if (t.trackingType === "checklist" && !isDailyChecklist(s, t)) return false;
+    // 每日計畫：那天沒有項目就不算該做
+    if (t.trackingType === "checklist" && checklistFor(s, t, userId, date).length === 0) return false;
     if (t.createdAt && t.createdAt.slice(0, 10) > date) return false;
     if (t.trackingType !== "checklist" && !(personalTarget(s, t, userId) > 0)) return false;
     return isScheduledOn(t, date);
@@ -486,7 +505,7 @@ export function roomStreak(s: PrototypeState, roomId: ID, userId: ID = s.current
 /** 首頁用：所有進行中房間裡最長的連續天數 */
 export function bestStreak(s: PrototypeState, userId: ID = s.currentUserId): { roomId: ID | null; days: number } {
   let best = { roomId: null as ID | null, days: 0 };
-  for (const m of s.members.filter((x) => x.userId === userId)) {
+  for (const m of s.members.filter((x) => x.userId === userId && !x.archivedAt)) {
     const room = getRoom(s, m.roomId);
     if (!room || room.status !== "active") continue;
     const days = roomStreak(s, room.id, userId);
@@ -713,5 +732,18 @@ export function journeyWeeks(s: PrototypeState, roomId: ID): DateKey[] {
   if (last < room.startDate) return [];
   const out: DateKey[] = [];
   for (let d = weekOf(last)[0]; d >= weekOf(room.startDate)[0]; d = addDays(d, -7)) out.push(d);
+  return out;
+}
+
+/** 旅程中到昨天為止「該做的沒做完」的天數（休息日不算），像讀經計畫的「錯過 n 天」 */
+export function missedDays(s: PrototypeState, roomId: ID, userId: ID = s.currentUserId, today: DateKey = todayKey()): DateKey[] {
+  const room = getRoom(s, roomId);
+  if (!room) return [];
+  const last = room.endDate !== null && room.endDate < today ? room.endDate : addDays(today, -1);
+  const out: DateKey[] = [];
+  for (let d = room.startDate, i = 0; d <= last && i < 400; d = addDays(d, 1), i++) {
+    const st = dayStatus(s, roomId, userId, d);
+    if (st.total > 0 && !st.allDone && !st.resting) out.push(d);
+  }
   return out;
 }

@@ -293,3 +293,8 @@ body {
     scale: none;
   }
 }
+
+/* 文字框不要出現可以拉大的角（手機上看起來很怪）；高度由元件自己長 */
+textarea {
+  resize: none;
+}

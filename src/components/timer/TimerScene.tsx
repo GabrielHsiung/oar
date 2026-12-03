@@ -106,6 +106,8 @@ function BookScene() {
   return (
     <g>
       <ellipse cx="120" cy="104" rx="70" ry="5" className="fill-sea-700" opacity="0.35" />
+      {/* 書籤緞帶從書脊底下垂出來，不會跟翻動的書頁打架 */}
+      <path d="M116 98 L116 116 L119.5 112.5 L123 116 L123 98 Z" className="fill-sun-400" />
       <path d="M120 42 Q94 34 56 38 L56 100 Q94 96 120 104 Q146 96 184 100 L184 38 Q146 34 120 42 Z" className="fill-coral-400" />
       <path d={LEFT_PAGE} className="fill-white" />
       <PageLines side="l" />
@@ -117,7 +119,6 @@ function BookScene() {
         <path d={RIGHT_PAGE} className="fill-white stroke-sand-300" strokeWidth="1.2" />
         <PageLines side="r" />
       </g>
-      <path d="M150 34 L150 52 L155 47 L160 52 L160 33" className="fill-sun-400" />
       <g className="ts-spark">
         <path d="M196 30 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z" className="fill-sun-400" />
       </g>
@@ -319,9 +320,9 @@ const CSS = `
 .ts-oar{animation:ts-oar 1.6s ease-in-out infinite}
 @keyframes ts-oar{0%,100%{transform:translateX(-5px) rotate(-12deg)}50%{transform:translateX(3px) rotate(14deg)}}
 
-.ts-flip{animation:ts-flip 2.6s ease-in-out infinite}
-@keyframes ts-flip{0%,15%{transform:scaleX(1) skewY(0);opacity:0}20%{opacity:1}38%{transform:scaleX(.05) skewY(-9deg)}60%{transform:scaleX(-1) skewY(0);opacity:1}72%,100%{transform:scaleX(-1);opacity:0}}
-.ts-spark{animation:ts-spark 2.6s ease-in-out infinite;transform-origin:198px 37px}
+.ts-flip{animation:ts-flip 3.4s cubic-bezier(.45,.05,.35,1) infinite}
+@keyframes ts-flip{0%,10%{transform:scaleX(1) skewY(0);opacity:0}14%{opacity:1;transform:scaleX(1) skewY(0)}48%{transform:scaleX(.03) skewY(-7deg)}84%{transform:scaleX(-1) skewY(0);opacity:1}94%,100%{transform:scaleX(-1) skewY(0);opacity:0}}
+.ts-spark{animation:ts-spark 3.4s ease-in-out infinite;transform-origin:198px 37px}
 @keyframes ts-spark{0%,40%{opacity:0;transform:scale(.4)}60%{opacity:1;transform:scale(1)}85%,100%{opacity:0;transform:scale(.6)}}
 
 .ts-body{animation:ts-bounce ${RUN / 2}s ease-in-out infinite;animation-delay:-${RUN * 0.1}s}

@@ -102,6 +102,8 @@ export interface RoomMember {
   reminderTime: string | null;
   /** 提醒用的時區（IANA） */
   reminderTz: string;
+  /** 我把這個房間封存了（只影響自己的列表）；null＝沒有 */
+  archivedAt: ISOTime | null;
 }
 
 export interface NotifyPrefs {
@@ -209,6 +211,8 @@ export interface ChecklistItem {
   sortOrder: number;
   /** 每日清單：每天重新打勾（勾選存在 ChecklistCheck），isCompleted 不使用 */
   isDaily: boolean;
+  /** 每日計畫：只出現在這一天（像讀經計畫每天讀的不一樣）；null＝每天都有 */
+  planDate: DateKey | null;
 }
 
 /** 每日清單某一天的打勾 */
