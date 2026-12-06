@@ -29,7 +29,7 @@ export function DemoLogin() {
 
   return (
     <Page className="flex min-h-dvh flex-col pt-14 pb-10">
-      <Hero icon={Sailboat} title="登入同航" line="輸入 Email，免密碼" />
+      <Hero icon={Sailboat} title="登入拍拍" line="輸入 Email，免密碼" />
       <div className="mt-3 flex justify-center">
         <PrototypeBadge />
       </div>

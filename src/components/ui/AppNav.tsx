@@ -3,6 +3,7 @@
 import { Camera, Sailboat } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useUnseenCount } from "@/components/friends/useFriends";
 import { ProfileAvatar } from "@/components/ui/Avatar";
 import { cn } from "@/lib/cn";
 import { getProfile } from "@/lib/selectors";
@@ -24,6 +25,7 @@ export function showAppNav(pathname: string | null): boolean {
 export function AppNav() {
   const pathname = usePathname();
   const { state } = usePrototype();
+  const unseen = useUnseenCount();
   if (!showAppNav(pathname)) return null;
   const me = getProfile(state, state.currentUserId);
   const at = (p: string) => pathname === p || pathname === `${p}/`;
@@ -43,14 +45,17 @@ export function AppNav() {
             <li className="flex justify-center">
               <Link
                 href="/snap"
-                aria-label="快門：拍一張"
+                aria-label={unseen ? `快門：拍一張（${unseen} 位朋友有新照片）` : "快門：拍一張"}
                 aria-current={onSnap ? "page" : undefined}
                 onClick={() => {
                   if (onSnap) window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className="press bg-snap -mt-9 inline-flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full text-white shadow-[0_10px_24px_rgb(255_125_94/0.42)] ring-[5px] ring-mist focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sea-500"
+                className="press bg-snap relative -mt-9 inline-flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full text-white shadow-[0_10px_24px_rgb(31_149_242/0.42)] ring-[5px] ring-mist focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sea-500"
               >
                 <Camera size={30} strokeWidth={2.2} aria-hidden />
+                {unseen > 0 && (
+                  <span aria-hidden className="absolute top-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-coral-400 ring-[3px] ring-white" />
+                )}
               </Link>
             </li>
             <li className="flex justify-center">

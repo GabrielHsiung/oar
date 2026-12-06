@@ -1,12 +1,13 @@
 import { ArrowRight, Camera, Ticket } from "lucide-react";
 import Link from "next/link";
 import { CoverArt } from "@/components/art";
+import { Mascot } from "@/components/brand/Mascot";
 import { Page } from "@/components/ui/Layout";
 import { cn } from "@/lib/cn";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { CoverKey } from "@/lib/types";
 
-/** 首頁（v8）：社交拍照 App 的開場——兩張拍立得照片、表情泡泡、一句話、兩顆按鈕。在 PrototypeProvider 外，不讀資料。 */
+/** 首頁（v9 拍拍）：社交拍照 App 的開場——兩張拍立得照片、表情泡泡、一句話、兩顆按鈕。在 PrototypeProvider 外，不讀資料。 */
 
 /** 漂浮動畫錯開（負值＝一開始就在循環中段，彼此不同步） */
 function floatDelay(s: number): React.CSSProperties {
@@ -98,8 +99,11 @@ export default function Landing() {
     <Page className="pb-safe flex min-h-dvh flex-col pt-10">
       <Hero />
 
-      <section className="mt-10 text-center">
-        <p className="text-[15px] font-bold tracking-wide text-ink-500">同航 OAR</p>
+      <section className="mt-6 flex flex-col items-center text-center">
+        <Mascot mood="clap" size={104} />
+        <p className="mt-1 text-[22px] font-black tracking-tight text-sea-600">
+          拍拍 <span className="text-[15px] font-bold text-ink-500">Paipai</span>
+        </p>
         <h1 className="mt-2 text-[32px] leading-tight font-black text-ink-900">
           跟朋友拍一張
           <br />
@@ -110,7 +114,7 @@ export default function Landing() {
       <nav aria-label="開始使用" className="stagger mt-auto flex flex-col gap-3 pt-10 pb-6">
         <Link
           href={demo ? "/snap" : "/login"}
-          className="press bg-snap inline-flex h-16 items-center justify-center gap-2 rounded-full text-[18px] font-bold text-white shadow-[0_12px_28px_rgb(255_125_94/0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sea-500"
+          className="press bg-snap inline-flex h-16 items-center justify-center gap-2 rounded-full text-[18px] font-bold text-white shadow-[0_12px_28px_rgb(31_149_242/0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sea-500"
         >
           <Camera size={22} aria-hidden />
           {demo ? "進入示範" : "開始使用"}

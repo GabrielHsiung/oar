@@ -10,7 +10,7 @@ import { Switch } from "./ToggleRow";
 const IOS_STEPS: { Icon: LucideIcon; text: string }[] = [
   { Icon: Share, text: "在 Safari 點下方「分享」" },
   { Icon: SquarePlus, text: "選「加入主畫面」" },
-  { Icon: Smartphone, text: "從主畫面打開同航" },
+  { Icon: Smartphone, text: "從主畫面打開拍拍" },
   { Icon: BellRing, text: "回到這裡打開推播" },
 ];
 

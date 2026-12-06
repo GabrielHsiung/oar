@@ -18,6 +18,10 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      // 原生 App 殼（Capacitor）
+      "android/**",
+      "ios/**",
+      "native-shell/**",
     ],
   },
 ];

@@ -69,7 +69,7 @@ export function ShareCard({ summary }: { summary: JourneySummary }) {
   return (
     <figure className="mx-auto max-w-sm overflow-hidden rounded-3xl bg-white shadow-[var(--shadow-card)]" aria-label="旅程成果卡">
       <div className="bg-sea-50 px-5 pt-5 pb-3">
-        <p className="text-[12px] font-medium tracking-wider text-sea-600">同航 OAR・旅程成果</p>
+        <p className="text-[12px] font-medium tracking-wider text-sea-600">拍拍 Paipai・旅程成果</p>
         <p className="mt-1 text-lg font-semibold text-ink-900">{room.name}</p>
         <p className="tabular text-[12px] text-ink-500">
           {dateRangeText(summary)}

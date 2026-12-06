@@ -1,0 +1,89 @@
+apply plugin: 'com.android.application'
+
+// App 名稱／appId／版本號統一來自專案根目錄的 native.config.json（改名只改那裡）。
+// namespace 與 Java 套件（app.paipai.social）只是程式碼內部路徑，改 appId 時不必跟著改。
+def nativeConfig = new groovy.json.JsonSlurper().parse(rootProject.file('../native.config.json'))
+// CI 每次建置遞增版本號，手機才能直接覆蓋安裝新版
+def ciVersionCode = (System.getenv('ANDROID_VERSION_CODE') ?: System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
+
+android {
+    namespace = "app.paipai.social"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId nativeConfig.appId
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode ciVersionCode
+        versionName nativeConfig.versionName
+        resValue "string", "app_name", nativeConfig.appName
+        resValue "string", "title_activity_main", nativeConfig.appName
+        resValue "string", "package_name", nativeConfig.appId
+        resValue "string", "custom_url_scheme", nativeConfig.appId
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        // 固定的 debug 金鑰（android/app/debug.keystore，密碼 android）：
+        // 讓每次 CI 建出來的 APK 簽章一致，手機可以直接覆蓋更新。僅供側載測試，不可上架。
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        // 正式上架用：CI 有設定 ANDROID_KEYSTORE_* secrets 時才啟用（見 docs/NATIVE.md）
+        if (System.getenv('ANDROID_KEYSTORE_PATH')) {
+            release {
+                storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            if (System.getenv('ANDROID_KEYSTORE_PATH')) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

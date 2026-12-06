@@ -1,5 +1,7 @@
 "use client";
 
+import { Mascot } from "@/components/brand/Mascot";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { getMyRooms, snapFeed } from "@/lib/selectors";
@@ -14,8 +16,8 @@ function EmptyFeed() {
     <div className="anim-in flex flex-col items-center px-6 py-12 text-center">
       <div className="relative mb-4 h-28 w-28">
         <span className="absolute inset-0 rounded-full bg-sun-100" aria-hidden />
-        <span className="float absolute inset-0 flex items-center justify-center text-[56px]" aria-hidden>
-          📸
+        <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
+          <Mascot mood="wave" size={100} />
         </span>
         <span className="float absolute -top-1 right-0 text-[22px]" style={{ ["--float-delay" as string]: "-1.5s" }} aria-hidden>
           ✨

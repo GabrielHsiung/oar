@@ -1,10 +1,13 @@
 "use client";
 
+import { Logo } from "@/components/brand/Mascot";
+
 /* eslint-disable @next/next/no-img-element -- 拍好的照片是 object URL／data URL，不適合 next/image */
 import { ChevronDown, ImageIcon, Minus, Plus, RefreshCcw, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { SnapFeed } from "@/components/feed/SnapFeed";
+import { FriendsStrip } from "@/components/friends/FriendsStrip";
 import { ProfileAvatar } from "@/components/ui/Avatar";
 import { useToast } from "@/components/ui/Toast";
 import { celebrate } from "@/lib/celebrate";
@@ -256,6 +259,9 @@ export function SnapScreen() {
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-3 pb-28">
       <Header name={me?.displayName ?? ""} profile={me} />
 
+      {/* 朋友現在：限時動態 */}
+      <FriendsStrip className="mt-1" />
+
       {/* 我的房間泡泡 */}
       <div className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" aria-label="我的房間">
         {rooms.map((r) => (
@@ -458,10 +464,13 @@ export function SnapScreen() {
 function Header({ name, profile }: { name: string; profile: Parameters<typeof ProfileAvatar>[0]["profile"] }) {
   return (
     <header className="flex h-10 items-center justify-between px-1">
-      <p className="text-[17px] font-bold text-ink-900">
-        {greeting()}
-        {name ? `，${name}` : ""} <span aria-hidden>👋</span>
-      </p>
+      <div className="flex min-w-0 items-center gap-2">
+        <Logo size={34} />
+        <p className="truncate text-[14px] font-semibold text-ink-500">
+          {greeting()}
+          {name ? `，${name}` : ""}
+        </p>
+      </div>
       <Link href="/me" aria-label="我的" className="snap-press rounded-full">
         <ProfileAvatar profile={profile} size="md" />
       </Link>

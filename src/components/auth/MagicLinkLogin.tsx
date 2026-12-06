@@ -1,6 +1,17 @@
 "use client";
 
-import { KeyRound, LogIn, Mail, MailCheck, PenLine, RotateCw, Sailboat, Send, TriangleAlert, UserPlus } from "lucide-react";
+import {
+  KeyRound,
+  LogIn,
+  Mail,
+  MailCheck,
+  PenLine,
+  RotateCw,
+  Sailboat,
+  Send,
+  TriangleAlert,
+  UserPlus,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CodeBoxes } from "@/components/entry/CodeBoxes";
@@ -10,6 +21,7 @@ import { Page } from "@/components/ui/Layout";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { EMAIL_RE } from "./email";
 import { GOOGLE_OFF_MESSAGE, GoogleLoginButton } from "./GoogleLogin";
+import { isNativeApp } from "@/lib/native";
 import { needsWelcome, welcomeHref } from "./needs-welcome";
 import { safeNextPath } from "./next-path";
 
@@ -19,14 +31,17 @@ const RESEND_SECONDS = 60;
 const URL_ERRORS: Record<string, string> = {
   link_expired: "登入連結已過期，請重新寄一次。",
   link_invalid: "登入連結無效或已經用過了，請重新寄一次。",
-  other_browser: "登入連結要在送出 Email 的同一個瀏覽器開啟。也可以重新寄送，改輸入信中的驗證碼。",
+  other_browser:
+    "登入連結要在送出 Email 的同一個瀏覽器開啟。也可以重新寄送，改輸入信中的驗證碼。",
   google_off: GOOGLE_OFF_MESSAGE,
   google_failed: "Google 登入沒有完成，請再試一次或改用 Email。",
 };
 
 function sendErrorMessage(err: { status?: number; message: string }): string {
-  if (err.status === 429 || /rate limit|security purposes/i.test(err.message)) return "寄信太頻繁了，請稍等一分鐘再試。";
-  if (/invalid/i.test(err.message) && /email/i.test(err.message)) return "這個 Email 無法使用，請確認是否輸入正確。";
+  if (err.status === 429 || /rate limit|security purposes/i.test(err.message))
+    return "寄信太頻繁了，請稍等一分鐘再試。";
+  if (/invalid/i.test(err.message) && /email/i.test(err.message))
+    return "這個 Email 無法使用，請確認是否輸入正確。";
   return "寄送失敗，請稍後再試。";
 }
 
@@ -37,6 +52,8 @@ export function MagicLinkLogin() {
   const urlError = params.get("error");
 
   const [email, setEmail] = useState("");
+  const [native, setNative] = useState(false);
+  useEffect(() => setNative(isNativeApp()), []);
   const [emailError, setEmailError] = useState<string>();
   const [sentTo, setSentTo] = useState<string>();
   const [sending, setSending] = useState(false);
@@ -49,7 +66,9 @@ export function MagicLinkLogin() {
   const [codeError, setCodeError] = useState<string>();
   const [verifying, setVerifying] = useState(false);
 
-  const remaining = sentAt ? Math.max(0, RESEND_SECONDS - Math.floor((now - sentAt) / 1000)) : 0;
+  const remaining = sentAt
+    ? Math.max(0, RESEND_SECONDS - Math.floor((now - sentAt) / 1000))
+    : 0;
 
   useEffect(() => {
     if (!remaining) return;
@@ -65,7 +84,9 @@ export function MagicLinkLogin() {
       email: address,
       options: {
         shouldCreateUser: true,
-        emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+        emailRedirectTo: `${
+          location.origin
+        }/auth/callback?next=${encodeURIComponent(next)}`,
       },
     });
     setSending(false);
@@ -102,15 +123,23 @@ export function MagicLinkLogin() {
       return;
     }
     setVerifying(true);
-    const { data, error } = await supabase.auth.verifyOtp({ email: sentTo, token, type: "email" });
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: sentTo,
+      token,
+      type: "email",
+    });
     if (error || !data.user) {
       setVerifying(false);
       setCodeError(
-        error?.code === "otp_expired" ? "驗證碼錯誤或已過期，請再確認一次，或重新寄送。" : "驗證失敗，請再確認一次驗證碼。",
+        error?.code === "otp_expired"
+          ? "驗證碼錯誤或已過期，請再確認一次，或重新寄送。"
+          : "驗證失敗，請再確認一次驗證碼。"
       );
       return;
     }
-    const target = (await needsWelcome(supabase, data.user)) ? welcomeHref(next) : next;
+    const target = (await needsWelcome(supabase, data.user))
+      ? welcomeHref(next)
+      : next;
     // 整頁載入，讓資料層用新的登入狀態重新初始化
     window.location.assign(target);
   };
@@ -119,30 +148,43 @@ export function MagicLinkLogin() {
     <Page className="flex min-h-dvh flex-col pt-14 pb-10">
       {!sentTo ? (
         <>
-          <Hero icon={Sailboat} title="登入同航" line="免密碼，一鍵出發" />
+          <Hero icon={Sailboat} title="登入拍拍" line="免密碼，一鍵出發" />
 
           {urlError && !googleError && (
             <Card className="mt-6 flex items-center gap-3">
               <IconTile icon={TriangleAlert} tone="coral" size="sm" />
-              <p role="alert" className="text-[13px] leading-snug text-coral-700">
+              <p
+                role="alert"
+                className="text-[13px] leading-snug text-coral-700"
+              >
                 {URL_ERRORS[urlError] ?? "登入沒有成功，請重新寄一次登入連結。"}
               </p>
             </Card>
           )}
 
-          <div className="mt-8">
-            <GoogleLoginButton next={next} onError={setGoogleError} />
-            {googleError && (
-              <Card className="mt-3 flex items-center gap-3">
-                <IconTile icon={TriangleAlert} tone="sun" size="sm" />
-                <p role="alert" className="text-[13px] leading-snug text-ink-700">
-                  {googleError}
-                </p>
-              </Card>
-            )}
-          </div>
+          {/* App 裡 Google 會擋內嵌瀏覽器登入，所以只在網頁版顯示 */}
+          {!native && (
+            <div className="mt-8">
+              <GoogleLoginButton next={next} onError={setGoogleError} />
+              {googleError && (
+                <Card className="mt-3 flex items-center gap-3">
+                  <IconTile icon={TriangleAlert} tone="sun" size="sm" />
+                  <p
+                    role="alert"
+                    className="text-[13px] leading-snug text-ink-700"
+                  >
+                    {googleError}
+                  </p>
+                </Card>
+              )}
+            </div>
+          )}
 
-          <div className="my-6 flex items-center gap-3" role="separator" aria-label="或用 Email">
+          <div
+            className="my-6 flex items-center gap-3"
+            role="separator"
+            aria-label="或用 Email"
+          >
             <span className="h-px flex-1 bg-line" />
             <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-500">
               <Mail size={15} aria-hidden />
@@ -171,8 +213,17 @@ export function MagicLinkLogin() {
               />
               <ErrorText>{emailError}</ErrorText>
             </div>
-            <BigButton type="submit" icon={Send} className="w-full" disabled={sending || remaining > 0}>
-              {sending ? "寄送中…" : remaining > 0 ? `${remaining} 秒後可再寄` : "寄送登入連結"}
+            <BigButton
+              type="submit"
+              icon={Send}
+              className="w-full"
+              disabled={sending || remaining > 0}
+            >
+              {sending
+                ? "寄送中…"
+                : remaining > 0
+                ? `${remaining} 秒後可再寄`
+                : "寄送登入連結"}
             </BigButton>
           </form>
 
@@ -183,7 +234,12 @@ export function MagicLinkLogin() {
         </>
       ) : (
         <>
-          <Hero icon={MailCheck} tone="leaf" title="查看信箱" line={<span className="break-all">{sentTo}</span>} />
+          <Hero
+            icon={MailCheck}
+            tone="leaf"
+            title="查看信箱"
+            line={<span className="break-all">{sentTo}</span>}
+          />
 
           <form onSubmit={submitCode} noValidate className="mt-8">
             <p className="mb-3 flex items-center justify-center gap-1.5 text-[13px] font-medium text-ink-500">
@@ -204,14 +260,24 @@ export function MagicLinkLogin() {
               }}
             />
             <ErrorText className="text-center">{codeError}</ErrorText>
-            <BigButton type="submit" icon={LogIn} className="mt-5 w-full" disabled={verifying}>
+            <BigButton
+              type="submit"
+              icon={LogIn}
+              className="mt-5 w-full"
+              disabled={verifying}
+            >
               {verifying ? "驗證中…" : "驗證並登入"}
             </BigButton>
           </form>
 
           <ErrorText className="text-center">{emailError}</ErrorText>
           <div className="mt-3 grid grid-cols-2 gap-3">
-            <BigButton variant="soft" icon={RotateCw} disabled={sending || remaining > 0} onClick={() => void send(sentTo)}>
+            <BigButton
+              variant="soft"
+              icon={RotateCw}
+              disabled={sending || remaining > 0}
+              onClick={() => void send(sentTo)}
+            >
               {remaining > 0 ? `${remaining} 秒` : sending ? "寄送中…" : "重寄"}
             </BigButton>
             <BigButton
@@ -226,7 +292,9 @@ export function MagicLinkLogin() {
             </BigButton>
           </div>
 
-          <p className="mt-auto pt-10 text-center text-[12px] text-ink-500">沒收到？看看垃圾郵件匣</p>
+          <p className="mt-auto pt-10 text-center text-[12px] text-ink-500">
+            沒收到？看看垃圾郵件匣
+          </p>
         </>
       )}
     </Page>

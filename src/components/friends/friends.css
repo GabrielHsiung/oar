@@ -1,0 +1,99 @@
+/* 朋友動態列與限時動態檢視（減少動態效果時全部關閉） */
+
+.friends-press {
+  transition-property: scale, opacity;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.friends-press:active:not(:disabled) {
+  scale: 0.9;
+  transition-duration: 90ms;
+}
+
+/* 計時中的小徽章：輕輕呼吸 */
+@keyframes friends-pulse {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
+    scale: 1.12;
+  }
+}
+.friends-pulse {
+  animation: friends-pulse 1.6s ease-in-out infinite;
+}
+
+/* 有新照片的漸層圈慢慢轉 */
+@keyframes friends-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.friends-ring-spin {
+  animation: friends-spin 6s linear infinite;
+}
+
+/* 檢視器進場 */
+@keyframes friends-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.friends-viewer-in {
+  animation: friends-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* 表情送出時跳一下 */
+@keyframes friends-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.45);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.friends-pop {
+  animation: friends-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes friends-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.friends-blink {
+  animation: friends-blink 1.4s ease-in-out infinite;
+}
+
+.friends-shadow-text {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 2px 12px rgb(0 0 0 / 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .friends-press,
+  .friends-press:active:not(:disabled) {
+    scale: none;
+    transition: none;
+  }
+  .friends-pulse,
+  .friends-ring-spin,
+  .friends-viewer-in,
+  .friends-pop,
+  .friends-blink {
+    animation: none;
+  }
+}

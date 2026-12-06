@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * 同航 OAR — Design tokens（v8「快門」改版：年輕、明亮、好玩）
+ * Design tokens（v9：天空藍＋陽光黃，一個主色、一個強調色，不打架）
  * token 名稱沿用舊版（sea／sand／leaf／ink／coral／sun／line／mist），只換數值：
  * - sea：主色（亮一點的長春花藍，插畫的天空與海也用它）
  * - sand／mist：暖奶油底
@@ -12,54 +12,54 @@
  * 只用這些 token，不要在元件裡寫任意色碼。
  */
 @theme {
-  /* 主色：長春花藍（按鈕、連結、選中） */
-  --color-sea-50: #f2f5ff;
-  --color-sea-100: #e4eaff;
-  --color-sea-200: #cbd6ff;
-  --color-sea-300: #a7b8ff;
-  --color-sea-400: #8197ff;
-  --color-sea-500: #6377f7;
-  --color-sea-600: #4f5fe0;
-  --color-sea-700: #3d48b3;
+  /* 主色：天空藍（按鈕、連結、選中；插畫的天空與海也用它） */
+  --color-sea-50: #eef8ff;
+  --color-sea-100: #d9efff;
+  --color-sea-200: #b6e0ff;
+  --color-sea-300: #84cbff;
+  --color-sea-400: #4cb0fb;
+  --color-sea-500: #1f95f2;
+  --color-sea-600: #1178d1;
+  --color-sea-700: #0f5fa6;
 
-  /* 暖奶油：背景、次要區塊 */
-  --color-sand-50: #fffbf5;
-  --color-sand-100: #fdf3e7;
-  --color-sand-200: #f8e8d4;
-  --color-sand-300: #efd8bc;
+  /* 淡雲灰：背景、次要區塊（偏一點點藍，跟主色同一家） */
+  --color-sand-50: #f8fbfe;
+  --color-sand-100: #eef4fa;
+  --color-sand-200: #e2ebf4;
+  --color-sand-300: #cfdbe8;
 
-  /* 薄荷綠：進度、完成 */
-  --color-leaf-50: #edfbf4;
-  --color-leaf-100: #d5f6e6;
-  --color-leaf-300: #98e2c0;
-  --color-leaf-500: #36b37e;
-  --color-leaf-600: #1f8a57;
+  /* 青草綠：進度、完成 */
+  --color-leaf-50: #ecfbf3;
+  --color-leaf-100: #d3f5e3;
+  --color-leaf-300: #8fe0b6;
+  --color-leaf-500: #22b573;
+  --color-leaf-600: #128a54;
 
-  /* 文字與線條（帶一點暖紫，比純灰柔和） */
-  --color-ink-900: #2b2532;
-  --color-ink-700: #4f4757;
-  --color-ink-500: #81788a;
-  --color-ink-300: #c4bcc8;
-  --color-line: #f1e5d7;
-  /* App 背景 */
-  --color-mist: #fff8f0;
+  /* 文字與線條（冷一點的深藍灰，跟天空藍搭） */
+  --color-ink-900: #172331;
+  --color-ink-700: #394657;
+  --color-ink-500: #6a7789;
+  --color-ink-300: #b6c2cf;
+  --color-line: #e3ebf3;
+  /* App 背景：很淡的天空白 */
+  --color-mist: #f5f9fd;
 
-  /* 蜜桃珊瑚：愛心、拍照、熱情的點綴 */
-  --color-coral-100: #ffe6de;
-  --color-coral-400: #ff7d5e;
-  --color-coral-700: #c4472b;
-  /* 奶油黃：連續天數、提醒 */
-  --color-sun-100: #fff2c7;
-  --color-sun-400: #ffbf3c;
-  --color-sun-700: #8f6200;
+  /* 珊瑚紅：只用在愛心、錯誤、危險操作 */
+  --color-coral-100: #ffe5e2;
+  --color-coral-400: #ff6b5e;
+  --color-coral-700: #c2372b;
+  /* 陽光黃：強調色（慶祝、連續天數、出發） */
+  --color-sun-100: #fff6cc;
+  --color-sun-400: #ffcc1a;
+  --color-sun-700: #8a6500;
 
-  /* 輔助：薰衣草紫、泡泡粉（漸層與小點綴） */
-  --color-lilac-100: #efe8ff;
-  --color-lilac-400: #b39bff;
-  --color-lilac-600: #7b5ce6;
-  --color-pink-100: #ffe3ef;
-  --color-pink-400: #ff7eb3;
-  --color-pink-600: #d63f80;
+  /* 舊的輔助色名稱保留，但改成同一組藍／黃，避免配色打架 */
+  --color-lilac-100: #e6f4ff;
+  --color-lilac-400: #7cc4ff;
+  --color-lilac-600: #1f95f2;
+  --color-pink-100: #fff3c4;
+  --color-pink-400: #ffd23f;
+  --color-pink-600: #d9a300;
 
   /* 圓潤字體：英數用 SF Rounded／粉圓（有裝的話），中文 PingFang／Noto Sans TC／正黑 */
   --font-sans: ui-rounded, "SF Pro Rounded", "jf-openhuninn-2.0", "jf-openhuninn-1.1", "PingFang TC", "Noto Sans TC",
@@ -72,10 +72,10 @@
   --radius-card: 1.5rem;
 
   /* 陰影：暖色、更柔、更散 */
-  --shadow-card: 0 1px 2px rgb(110 70 40 / 0.04), 0 6px 22px rgb(110 70 40 / 0.07);
-  --shadow-float: 0 14px 36px rgb(110 70 40 / 0.15);
+  --shadow-card: 0 1px 2px rgb(20 60 110 / 0.04), 0 6px 22px rgb(20 60 110 / 0.07);
+  --shadow-float: 0 14px 36px rgb(20 60 110 / 0.15);
   /* 按下時的陰影（比 card 更貼近） */
-  --shadow-press: 0 1px 2px rgb(110 70 40 / 0.05), 0 2px 8px rgb(110 70 40 / 0.06);
+  --shadow-press: 0 1px 2px rgb(20 60 110 / 0.05), 0 2px 8px rgb(20 60 110 / 0.06);
 
   /* 動態：時間與曲線（見「動畫系統」） */
   --ease-out-soft: cubic-bezier(0.22, 0.8, 0.3, 1);
@@ -101,12 +101,12 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 快門漸層：相機按鈕、品牌時刻（蜜桃 → 泡泡粉 → 薰衣草） */
+/* 品牌藍：相機按鈕、品牌時刻（天空藍深淺，不混其他色） */
 .bg-snap {
-  background-image: linear-gradient(135deg, var(--color-coral-400) 0%, var(--color-pink-400) 55%, var(--color-lilac-400) 100%);
+  background-image: linear-gradient(135deg, var(--color-sea-400) 0%, var(--color-sea-500) 55%, var(--color-sea-600) 100%);
 }
 .text-snap {
-  background-image: linear-gradient(100deg, var(--color-coral-400), var(--color-pink-600) 60%, var(--color-lilac-600));
+  background-image: linear-gradient(100deg, var(--color-sea-500), var(--color-sea-700));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

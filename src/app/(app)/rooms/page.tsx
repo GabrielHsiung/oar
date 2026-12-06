@@ -1,13 +1,13 @@
 "use client";
 
-import { Archive, ArchiveRestore, ChevronDown, ChevronRight, Clock, Compass, Plus, Sailboat, Ticket, Trophy } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronDown, Clock, Compass, Plus, Sailboat, Ticket, Trophy, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Voyage } from "@/components/boat/Voyage";
 import { usePublicRooms } from "@/components/explore/usePublicRooms";
-import { RoomCard, RoomRow, RoomRowAction } from "@/components/entry/RoomRow";
-import { ActionTile, AppBar, Card, CircleButton, IconTile, Pill, SectionTitle } from "@/components/ui/App";
+import { RoomTile, TileAction } from "@/components/entry/RoomTile";
+import { ActionTile, AppBar, Card, IconTile, Pill, SectionTitle } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
 import { formatRelative } from "@/lib/dates";
@@ -16,18 +16,25 @@ import { getArchivedRooms, getMyRooms, getProfile, myJoinRequests } from "@/lib/
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { Room } from "@/lib/types";
 
-/** 探索公開房間的入口卡 */
-function ExploreEntry() {
+/** 標題下的小膠囊：加入（邀請碼）、找新夥伴（探索公開房間） */
+function QuickChip({ href, icon: Icon, label, tone }: { href: string; icon: LucideIcon; label: string; tone: "sun" | "leaf" }) {
   return (
     <Link
-      href="/explore"
-      className="press anim-in mt-4 flex min-h-16 items-center gap-3 rounded-[1.75rem] bg-leaf-50 p-3 pr-3 focus-visible:outline-2 focus-visible:outline-sea-500"
+      href={href}
+      className={cn(
+        "press inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-bold focus-visible:outline-2 focus-visible:outline-sea-500",
+        tone === "sun" ? "bg-sun-100 text-sun-700" : "bg-leaf-50 text-leaf-600",
+      )}
     >
-      <IconTile icon={Compass} tone="leaf" solid />
-      <span className="min-w-0 flex-1 text-[16px] font-bold text-ink-900">找新夥伴</span>
-      <ChevronRight size={20} className="shrink-0 text-leaf-600" aria-hidden />
+      <Icon size={16} strokeWidth={2.4} aria-hidden />
+      {label}
     </Link>
   );
+}
+
+/** 房間方塊的兩欄格子（間距 12px） */
+function TileGrid({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <ul className={cn("stagger grid grid-cols-2 gap-3", className)}>{children}</ul>;
 }
 
 /** 我的申請（還在等房主核可的）；房名從公開房間清單拿（非成員的房間不在 state.rooms 裡） */
@@ -113,32 +120,24 @@ function ArchivedRooms() {
       {open && (
         <div id="archived-rooms" className="anim-in">
           <p className="mb-3 px-1 text-[13px] text-ink-500">只從你的列表收起來，紀錄都還在。</p>
-          <ul className="space-y-3">
+          <TileGrid>
             {rooms.map((r) => (
-              <RoomRow
+              <RoomTile
                 key={r.id}
                 state={state}
                 room={r}
                 dimmed
-                action={
-                  <RoomRowAction
-                    icon={ArchiveRestore}
-                    label="取消封存"
-                    ariaLabel={`取消封存「${r.name}」`}
-                    tone="sea"
-                    onClick={() => archive(r, false)}
-                  />
-                }
+                action={<TileAction icon={ArchiveRestore} label={`取消封存「${r.name}」`} onClick={() => archive(r, false)} />}
               />
             ))}
-          </ul>
+          </TileGrid>
         </div>
       )}
     </div>
   );
 }
 
-/** B-3 旅程（v8）：大張封面卡；建立／加入在右上，探索、申請、封存在下面 */
+/** B-3 旅程（v8）：兩欄方塊（像 PicPet）；右上「＋ 新房間」，標題下加入／找新夥伴；抵達了、申請、封存在下面 */
 export default function RoomsPage() {
   const { state } = usePrototype();
   const rooms = getMyRooms(state);
@@ -172,15 +171,18 @@ export default function RoomsPage() {
         title="旅程"
         subtitle={
           <span className="inline-flex items-center gap-1.5">
-            {me ? `嗨，${me.displayName}` : "同航 OAR"}
+            {me ? `嗨，${me.displayName}` : "拍拍"}
             <PrototypeBadge />
           </span>
         }
         actions={
-          <>
-            <CircleButton icon={Ticket} label="加入房間" href="/join" />
-            <CircleButton icon={Plus} label="建立房間" href="/rooms/new" tone="sea" />
-          </>
+          <Link
+            href="/rooms/new"
+            className="press bg-snap inline-flex h-11 items-center gap-1 rounded-full pr-4 pl-3 text-[15px] font-bold text-white shadow-[var(--shadow-card)] focus-visible:outline-2 focus-visible:outline-sea-500"
+          >
+            <Plus size={18} strokeWidth={2.6} aria-hidden />
+            新房間
+          </Link>
         }
       />
 
@@ -197,32 +199,35 @@ export default function RoomsPage() {
         </>
       ) : (
         <>
+          <div className="mb-4 flex gap-2">
+            <QuickChip href="/join" icon={Ticket} label="加入" tone="sun" />
+            <QuickChip href="/explore" icon={Compass} label="找新夥伴" tone="leaf" />
+          </div>
+
           {active.length ? (
-            <ul className="stagger mt-2 space-y-4">
+            <TileGrid>
               {active.map((r) => (
-                <RoomCard key={r.id} state={state} room={r} />
+                <RoomTile key={r.id} state={state} room={r} />
               ))}
-            </ul>
+            </TileGrid>
           ) : (
             <div className="mt-2">{startTiles}</div>
           )}
 
-          {active.length > 0 && <ExploreEntry />}
-
           {ended.length > 0 && (
             <>
               <SectionTitle action={<Pill icon={Trophy} tone="leaf" className="tabular">{ended.length}</Pill>}>抵達了</SectionTitle>
-              <ul className="space-y-3">
+              <TileGrid>
                 {ended.map((r) => (
-                  <RoomRow
+                  <RoomTile
                     key={r.id}
                     state={state}
                     room={r}
-                    actionAt="title"
-                    action={<RoomRowAction icon={Archive} label="封存" iconOnly ariaLabel={`封存「${r.name}」`} onClick={() => archive(r, true)} />}
+                    dimmed
+                    action={<TileAction icon={Archive} label={`封存「${r.name}」`} onClick={() => archive(r, true)} />}
                   />
                 ))}
-              </ul>
+              </TileGrid>
             </>
           )}
         </>

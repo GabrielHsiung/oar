@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 /** PWA 基本安裝（PRD §14、§17 P1）＋捷徑。service worker（public/sw.js）只做通知，不做離線快取。 */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "同航 OAR",
-    short_name: "同航",
+    name: "拍拍 Paipai",
+    short_name: "拍拍",
     description: "跟朋友拍一張，一起往前。Together, We Move Forward.",
     id: "/",
     start_url: "/snap",
@@ -12,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     orientation: "portrait",
     lang: "zh-Hant-TW",
-    background_color: "#fff8f0",
-    theme_color: "#fff8f0",
+    background_color: "#f5f9fd",
+    theme_color: "#f5f9fd",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

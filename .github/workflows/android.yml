@@ -1,0 +1,130 @@
+name: Android APK
+
+# 建出可以直接安裝的 APK，並更新 GitHub Release「android-latest」：
+# https://github.com/GabrielHsiung/oar/releases/tag/android-latest
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "capacitor.config.ts"
+      - "native.config.json"
+      - "native-shell/**"
+      - "resources/**"
+      - "scripts/native-config.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Read app config
+        id: cfg
+        run: |
+          echo "name=$(node -p "require('./native.config.json').appName")" >> "$GITHUB_OUTPUT"
+          echo "id=$(node -p "require('./native.config.json').appId")" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p "require('./native.config.json').versionName")" >> "$GITHUB_OUTPUT"
+
+      - name: Generate icons & splash (resources/ → android/)
+        if: hashFiles('resources/icon-only.png') != ''
+        run: node scripts/native-config.mjs --assets --android-only
+
+      - name: Capacitor sync
+        run: npx cap sync android
+
+      # 選用：若有設定正式簽章 secrets，就建出已簽章的 release APK / AAB（見 docs/NATIVE.md）
+      - name: Decode release keystore
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build debug APK
+        working-directory: android
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Build signed release (optional)
+        if: steps.keystore.outputs.signed == 'true'
+        working-directory: android
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
+
+      - name: Collect files
+        run: |
+          mkdir -p dist-native
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist-native/oar-android.apk"
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "dist-native/oar-android-release.apk"
+            cp android/app/build/outputs/bundle/release/app-release.aab "dist-native/oar-android-release.aab"
+          fi
+          ls -la dist-native
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist-native/*
+          retention-days: 30
+
+      # 固定 tag「android-latest」：每次都把 tag 移到這次的 commit，並覆蓋附件
+      - name: Move android-latest tag
+        run: |
+          git tag -f android-latest "$GITHUB_SHA"
+          git push -f origin refs/tags/android-latest
+
+      - name: Publish GitHub Release (android-latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: "${{ steps.cfg.outputs.name }} Android（最新測試版）"
+          prerelease: true
+          make_latest: false
+          files: dist-native/*
+          body: |
+            **${{ steps.cfg.outputs.name }}** Android 測試版 v${{ steps.cfg.outputs.version }}（build ${{ github.run_number }}，commit ${{ github.sha }}）
+
+            ### 安裝方式
+            1. 用 Android 手機開這個頁面，點下方的 **oar-android.apk** 下載。
+            2. 開啟下載的檔案；第一次會問「允許安裝不明來源的應用程式」→ 允許瀏覽器（Chrome）安裝。
+            3. 安裝完成後打開 App，第一次拍照時允許相機權限。
+
+            之後有新版本，回到這頁重新下載安裝即可（會直接覆蓋更新，資料不會不見）。
+            App 內容來自 https://oar-hazel.vercel.app ，網站更新時 App 也會自動是最新的，不一定要重裝。

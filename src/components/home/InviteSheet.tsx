@@ -9,7 +9,7 @@ import type { Room } from "@/lib/types";
 function inviteMessage(room: Room): string {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   return [
-    `我在「同航 OAR」開了一段旅程「${room.name}」，想邀請你一起出發！`,
+    `我在「拍拍」開了一段旅程「${room.name}」，想邀請你一起出發！`,
     `我們的共同目標：${room.mission}`,
     `點這裡加入：${origin}/join?code=${room.inviteCode}（邀請碼 ${room.inviteCode}）`,
   ].join("\n");

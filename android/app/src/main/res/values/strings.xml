@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- app_name / title_activity_main / package_name / custom_url_scheme
+         由 app/build.gradle 依 native.config.json 產生（resValue），請勿在這裡重複定義。 -->
+</resources>

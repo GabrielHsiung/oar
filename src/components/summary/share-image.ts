@@ -327,7 +327,7 @@ export function drawShareCard(canvas: HTMLCanvasElement, data: ShareCardData) {
   let y = 128;
   ctx.font = `500 30px ${FONT}`;
   ctx.fillStyle = c["--color-sea-600"];
-  ctx.fillText("同航 OAR・旅程成果", PAD, y);
+  ctx.fillText("拍拍 Paipai・旅程成果", PAD, y);
 
   if (data.ongoing) {
     const tag = "旅程進行中";
@@ -453,7 +453,7 @@ export function drawShareCard(canvas: HTMLCanvasElement, data: ShareCardData) {
   // 署名
   ctx.font = `500 26px ${FONT}`;
   ctx.fillStyle = c["--color-ink-300"];
-  ctx.fillText("同航 OAR", W / 2, footerY);
+  ctx.fillText("拍拍 Paipai", W / 2, footerY);
   ctx.textAlign = "left";
 }
 
@@ -470,7 +470,7 @@ export async function renderShareCard(data: ShareCardData): Promise<Blob> {
 /** 檔名不能有的字元換掉 */
 function fileName(roomName: string): string {
   const safe = roomName.replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
-  return `同航-${safe || "旅程"}-成果卡.png`;
+  return `拍拍-${safe || "旅程"}-成果卡.png`;
 }
 
 function download(blob: Blob, name: string) {

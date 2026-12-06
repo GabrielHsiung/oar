@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, PartyPopper } from "lucide-react";
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { onCelebrate, type CelebrationSize } from "@/lib/celebrate";
+import { Mascot } from "@/components/brand/Mascot";
 import { cn } from "@/lib/cn";
 
 /**
@@ -288,11 +289,8 @@ export function CelebrationLayer() {
                 msg.leaving ? "toast-out" : "toast-in",
               )}
             >
-              <span
-                className="check-pop inline-flex h-16 w-16 items-center justify-center rounded-[1.4rem] bg-sun-400 text-white"
-                aria-hidden
-              >
-                {msg.reduced ? <Check size={32} strokeWidth={3} /> : <PartyPopper size={30} />}
+              <span className="check-pop inline-flex" aria-hidden>
+                <Mascot mood={msg.reduced ? "happy" : "clap"} size={96} />
               </span>
               <p className="mt-3 text-[22px] leading-snug font-bold text-ink-900">{msg.text}</p>
             </div>

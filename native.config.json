@@ -1,0 +1,12 @@
+{
+  "$comment": "原生 App（Android／iOS）唯一的命名設定。改名或換 appId 只要改這裡，然後跑 npm run native:sync（見 docs/NATIVE.md）。圖示在 resources/。",
+  "appId": "app.paipai.social",
+  "appName": "拍拍",
+  "serverUrl": "https://oar-hazel.vercel.app",
+  "startPath": "/snap",
+  "backgroundColor": "#f5f9fd",
+  "iconBackgroundColor": "#f5f9fd",
+  "splashBackgroundColor": "#f5f9fd",
+  "versionName": "0.1.0",
+  "splashBackgroundColorDark": "#0f2a44"
+}
