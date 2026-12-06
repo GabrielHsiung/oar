@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { JoinRequestBanner } from "@/components/explore/JoinRequestBanner";
 import { ActivityFeed } from "@/components/home/ActivityFeed";
+import { SnapFeed } from "@/components/feed/SnapFeed";
 import { ReviewCard } from "@/components/review/ReviewCard";
 import { MissionSummary } from "@/components/home/MissionSummary";
 import { QuickStart } from "@/components/home/QuickStart";
@@ -106,6 +107,10 @@ export default function RoomHomePage() {
         <SoloProgress room={room} />
       )}
 
+      <SectionTitle>大家的瞬間</SectionTitle>
+      <div className="mb-6">
+        <SnapFeed roomId={roomId} />
+      </div>
       <SectionTitle>動態</SectionTitle>
       <ActivityFeed activities={roomActivities(state, roomId, 15)} />
     </Page>

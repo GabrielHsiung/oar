@@ -1,6 +1,6 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
-import { safeNextPath } from "@/components/auth/next-path";
+import { DEFAULT_AFTER_LOGIN, safeNextPath } from "@/components/auth/next-path";
 import { needsWelcome, welcomeHref } from "@/components/auth/needs-welcome";
 import { syncOAuthName } from "@/components/auth/oauth-name";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
   const fail = (code: string) => {
     const url = new URL("/login", origin);
     url.searchParams.set("error", code);
-    if (next !== "/rooms") url.searchParams.set("next", next);
+    if (next !== DEFAULT_AFTER_LOGIN) url.searchParams.set("next", next);
     return NextResponse.redirect(url, { headers: NO_STORE });
   };
 

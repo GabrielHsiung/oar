@@ -1,0 +1,128 @@
+/* 快門頁專用的小動畫（減少動態效果時全部關閉） */
+
+/* 彈簧按壓 */
+.snap-press {
+  transition-property: scale, transform, background-color, color, opacity, box-shadow;
+  transition-duration: 320ms;
+  transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.snap-press:active:not(:disabled) {
+  scale: 0.9;
+  transition-duration: 90ms;
+}
+.snap-press-big:active:not(:disabled) {
+  scale: 0.84;
+}
+
+/* 拍照白光 */
+@keyframes snap-flash {
+  from {
+    opacity: 0.95;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.snap-flash {
+  animation: snap-flash 320ms ease-out forwards;
+}
+
+/* 拍好的照片「啵」一下出現 */
+@keyframes snap-pop {
+  from {
+    opacity: 0.4;
+    transform: scale(0.94);
+  }
+  60% {
+    transform: scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.snap-pop {
+  animation: snap-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* 出發照小圖輕輕晃 */
+@keyframes snap-wiggle {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(-1deg);
+  }
+}
+.snap-wiggle {
+  animation: snap-wiggle 4s ease-in-out infinite;
+}
+
+/* 計時中的小紅點 */
+@keyframes snap-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.snap-blink {
+  animation: snap-blink 1.4s ease-in-out infinite;
+}
+
+/* 相機準備中的柔光 */
+@keyframes snap-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.snap-breathe {
+  animation: snap-breathe 1.6s ease-in-out infinite;
+}
+
+/* 往下滑的提示箭頭 */
+@keyframes snap-nudge {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+.snap-nudge {
+  animation: snap-nudge 1.8s ease-in-out infinite;
+}
+
+.snap-shadow-text {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 2px 12px rgb(0 0 0 / 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snap-press,
+  .snap-press:active:not(:disabled) {
+    scale: none;
+    transition: none;
+  }
+  .snap-flash {
+    animation: none;
+    opacity: 0;
+  }
+  .snap-pop,
+  .snap-wiggle,
+  .snap-blink,
+  .snap-breathe,
+  .snap-nudge {
+    animation: none;
+  }
+}

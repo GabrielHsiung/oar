@@ -14,7 +14,7 @@ import type { PrototypeState, Room } from "@/lib/types";
 import { GOAL_MODE_ICONS } from "./goal-mode-icons";
 
 /** 今日我的完成率：我的每個任務（共同＋個人）今天完成比例的平均 */
-function myTodayRatio(state: PrototypeState, room: Room): number {
+export function myTodayRatio(state: PrototypeState, room: Room): number {
   const tasks = getMyTasks(state, room.id);
   if (!tasks.length) return 0;
   const total = tasks.reduce((acc, t) => {
@@ -25,7 +25,7 @@ function myTodayRatio(state: PrototypeState, room: Room): number {
 }
 
 /** 倒數膠囊：還沒出發／剩 N 天／第 N 天（不設期限）／已完成 */
-function CountdownPill({ room }: { room: Room }) {
+export function CountdownPill({ room }: { room: Room }) {
   if (room.status === "ended") {
     return (
       <Pill icon={Trophy} tone="leaf" className="tabular">
@@ -167,5 +167,50 @@ export function RoomRowAction({
       <Icon size={iconOnly ? 16 : 14} aria-hidden />
       {!iconOnly && label}
     </button>
+  );
+}
+
+/**
+ * 我的旅程（v8）：大張封面卡。上面是封面（右上倒數），下面房名＋連續天數＋小進度圓環。
+ * 整張卡是連結（stretched link）。
+ */
+export function RoomCard({ state, room }: { state: PrototypeState; room: Room }) {
+  const ended = room.status === "ended";
+  const href = ended ? `/r/${room.id}/summary` : `/r/${room.id}`;
+  const progress = roomProgress(state, room.id);
+  const shared = progress.enabled;
+  const ratio = shared ? progress.ratio : myTodayRatio(state, room);
+  const pct = formatPercent(ratio);
+  const ModeIcon = GOAL_MODE_ICONS[room.goalMode].icon;
+
+  return (
+    <li className="relative overflow-hidden rounded-[1.75rem] bg-white shadow-[var(--shadow-card)] transition-transform has-[a:active]:scale-[0.98] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-sea-500">
+      <div className="relative">
+        <RoomBanner room={room} className="h-36 rounded-none" />
+        <span className="absolute top-3 right-3 rounded-full bg-white/90 shadow-[var(--shadow-press)] backdrop-blur">
+          <CountdownPill room={room} />
+        </span>
+      </div>
+      <div className="flex items-center gap-3 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <Link href={href} className="block truncate text-[18px] font-bold text-ink-900 outline-none after:absolute after:inset-0">
+            {room.name}
+          </Link>
+          <span className="mt-1 flex items-center gap-2.5">
+            <ModeIcon size={16} className="shrink-0 text-ink-300" aria-hidden />
+            {!ended && <StreakChip days={roomStreak(state, room.id)} lit={todayCounted(state, room.id)} />}
+          </span>
+        </div>
+        <ProgressRing
+          ratio={ratio}
+          size={50}
+          stroke={5}
+          tone={shared ? "leaf" : "sea"}
+          label={shared ? `${room.name} 共同進度 ${pct}` : `${room.name} 今日我的完成率 ${pct}`}
+        >
+          <span className="tabular text-[12px] font-bold text-ink-900">{pct}</span>
+        </ProgressRing>
+      </div>
+    </li>
   );
 }

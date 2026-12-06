@@ -1,168 +1,130 @@
-import { BookOpen, Check, ChevronRight, Code2, Compass, Dumbbell, Flame, Footprints, GraduationCap, Library, Sailboat, Ticket, Timer, Trophy, UserRound } from "lucide-react";
+import { ArrowRight, Camera, Ticket } from "lucide-react";
 import Link from "next/link";
 import { CoverArt } from "@/components/art";
-import { IconTile, type Tone } from "@/components/ui/App";
-import { cn } from "@/lib/cn";
 import { Page } from "@/components/ui/Layout";
+import { cn } from "@/lib/cn";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import type { CoverKey } from "@/lib/types";
 
-/** B-1 首頁：App 啟動／介紹畫面（在 PrototypeProvider 外，不讀假資料） */
-
-const CORES: { icon: typeof Compass; tone: Tone; name: string; label: string }[] = [
-  { icon: Compass, tone: "sea", name: "初衷", label: "為何出發" },
-  { icon: Footprints, tone: "sun", name: "行動", label: "每天一點" },
-  { icon: Trophy, tone: "leaf", name: "成果", label: "一起抵達" },
-];
-
-const USES: { icon: typeof BookOpen; tone: Tone; label: string }[] = [
-  { icon: BookOpen, tone: "sun", label: "讀經" },
-  { icon: Dumbbell, tone: "leaf", label: "運動" },
-  { icon: GraduationCap, tone: "coral", label: "備考" },
-  { icon: Library, tone: "sea", label: "讀書" },
-  { icon: Code2, tone: "sand", label: "專案" },
-];
-
-/** 主視覺：三張場景插畫卡片輕微交疊，上面浮著小小的進度徽章 */
-function HeroCollage() {
-  return (
-    <figure className="relative mx-auto h-64 w-full max-w-sm" aria-label="示意：讀書、運動、挑戰，大家各自出發一起前進">
-      <div
-        className="float absolute top-8 left-0 w-[46%] -rotate-[7deg] overflow-hidden rounded-3xl bg-white p-1.5 shadow-[var(--shadow-card)]"
-        style={floatDelay(-1.2)}
-      >
-        <CoverArt cover="book" className="aspect-[3/4] h-auto w-full rounded-[1.25rem]" />
-      </div>
-      <div
-        className="float absolute top-8 right-0 w-[46%] rotate-[7deg] overflow-hidden rounded-3xl bg-white p-1.5 shadow-[var(--shadow-card)]"
-        style={floatDelay(-3.4)}
-      >
-        <CoverArt cover="mountain" className="aspect-[3/4] h-auto w-full rounded-[1.25rem]" />
-      </div>
-      <div className="float absolute top-0 left-1/2 z-10 w-[52%] -translate-x-1/2 overflow-hidden rounded-3xl bg-white p-1.5 shadow-[var(--shadow-float)]">
-        <CoverArt cover="boat" className="aspect-[3/4] h-auto w-full rounded-[1.25rem]" />
-      </div>
-      <Badge className="top-3 left-1" icon={Timer} tone="sun" text="25 分" delay={-0.6} />
-      <Badge className="right-1 bottom-10" icon={Flame} tone="coral" text="7 天" delay={-2.6} />
-      <Badge className="bottom-0 left-1/2 z-20 -translate-x-1/2" icon={Check} tone="leaf" text="今天完成" solid delay={-4.1} />
-    </figure>
-  );
-}
+/** 首頁（v8）：社交拍照 App 的開場——兩張拍立得照片、表情泡泡、一句話、兩顆按鈕。在 PrototypeProvider 外，不讀資料。 */
 
 /** 漂浮動畫錯開（負值＝一開始就在循環中段，彼此不同步） */
 function floatDelay(s: number): React.CSSProperties {
   return { "--float-delay": `${s}s` } as React.CSSProperties;
 }
 
-function Badge({
-  className,
-  icon,
+/** 拍立得：方形照片＋疊在照片上的字幕泡泡＋左上角的人 */
+function Snap({
+  cover,
+  who,
   tone,
-  text,
-  solid,
+  caption,
+  className,
   delay,
 }: {
+  cover: CoverKey;
+  who: string;
+  tone: string;
+  caption: string;
   className: string;
-  icon: typeof Timer;
-  tone: Tone;
-  text: string;
-  solid?: boolean;
   delay: number;
 }) {
   return (
+    <div className={cn("float absolute rounded-[1.75rem] bg-white p-2 pb-2 shadow-[var(--shadow-float)]", className)} style={floatDelay(delay)}>
+      <div className="relative overflow-hidden rounded-[1.35rem]">
+        <CoverArt cover={cover} className="aspect-square h-auto w-full rounded-none" />
+        <span className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded-full bg-white/90 py-0.5 pr-2.5 pl-0.5 text-[11px] font-bold text-ink-900 backdrop-blur">
+          <span className={cn("inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px]", tone)}>{who.slice(0, 1)}</span>
+          {who}
+        </span>
+        <span className="absolute inset-x-2 bottom-2 truncate rounded-2xl bg-ink-900/55 px-3 py-1.5 text-center text-[12px] font-bold text-white backdrop-blur">
+          {caption}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Bubble({ className, children, delay }: { className: string; children: React.ReactNode; delay: number }) {
+  return (
     <span
       className={cn(
-        "float absolute z-20 inline-flex items-center gap-1.5 rounded-full bg-white py-1 pr-3 pl-1 text-[13px] font-bold text-ink-900 shadow-[var(--shadow-float)]",
+        "float absolute z-20 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[15px] font-bold text-ink-900 shadow-[var(--shadow-float)]",
         className,
       )}
       style={floatDelay(delay)}
       aria-hidden
     >
-      <IconTile icon={icon} tone={tone} size="sm" solid={solid} className="h-7 w-7 rounded-full" />
-      {text}
+      {children}
     </span>
   );
 }
 
-/** 首頁的兩個入口：大卡片按鈕（左圖示、標題＋一句說明、右箭頭） */
-function EntryCard({
-  href,
-  icon: Icon,
-  title,
-  hint,
-  primary,
-}: {
-  href: string;
-  icon: typeof Timer;
-  title: string;
-  hint: string;
-  primary?: boolean;
-}) {
+function Hero() {
   return (
-    <Link
-      href={href}
-      className={cn(
-        "press flex min-h-[4.75rem] items-center gap-3.5 rounded-3xl py-3.5 pr-4 pl-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sea-500",
-        primary ? "bg-sea-500 text-white shadow-[var(--shadow-float)]" : "bg-white text-ink-900 shadow-[var(--shadow-card)]",
-      )}
-    >
-      {primary ? (
-        <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-white" aria-hidden>
-          <Icon size={24} strokeWidth={2} />
-        </span>
-      ) : (
-        <IconTile icon={Icon} tone="sun" className="h-12 w-12" />
-      )}
-      <span className="min-w-0 flex-1">
-        <span className="block text-[17px] leading-tight font-bold">{title}</span>
-        <span className={cn("mt-1 block text-[13px]", primary ? "text-sea-50" : "text-ink-500")}>{hint}</span>
-      </span>
-      <ChevronRight size={22} className={cn("shrink-0", primary ? "text-white/80" : "text-ink-300")} aria-hidden />
-    </Link>
+    <figure className="relative mx-auto h-[21rem] w-full max-w-sm" aria-label="示意：朋友們各自拍一張，互相按讚加油">
+      <Snap
+        cover="mountain"
+        who="小安"
+        tone="bg-leaf-100 text-leaf-600"
+        caption="爬到山頂了！"
+        className="top-2 left-0 w-[58%] -rotate-[8deg]"
+        delay={-2.2}
+      />
+      <Snap
+        cover="book"
+        who="以約"
+        tone="bg-coral-100 text-coral-700"
+        caption="讀經第 12 天 ☕"
+        className="top-24 right-0 z-10 w-[62%] rotate-[5deg]"
+        delay={-0.4}
+      />
+      <Bubble className="top-0 right-6" delay={-1.4}>
+        ❤️ <span className="tabular text-[13px]">5</span>
+      </Bubble>
+      <Bubble className="bottom-24 left-2" delay={-3.1}>
+        🔥👏
+      </Bubble>
+      <Bubble className="right-2 -bottom-1 z-20 bg-sun-100 text-[13px] text-sun-700" delay={-4.2}>
+        出發 → 抵達・32 分
+      </Bubble>
+    </figure>
   );
 }
 
 export default function Landing() {
+  const demo = !isSupabaseConfigured;
   return (
-    <>
-      <Page className="pb-safe flex min-h-dvh flex-col pt-8">
-        <HeroCollage />
+    <Page className="pb-safe flex min-h-dvh flex-col pt-10">
+      <Hero />
 
-        <section className="flex flex-col items-center pt-7 text-center">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white py-1.5 pr-3.5 pl-1.5 shadow-[var(--shadow-card)]">
-            <IconTile icon={Sailboat} tone="sea" solid size="sm" />
-            <span className="text-[15px] font-bold text-ink-900">同航 OAR</span>
-          </span>
-          <h1 className="mt-5 text-[28px] font-bold leading-tight text-ink-900">一起出發，一起抵達</h1>
-          <p className="mt-1.5 text-[15px] font-medium text-sea-600">Together, We Move Forward.</p>
-        </section>
+      <section className="mt-10 text-center">
+        <p className="text-[15px] font-bold tracking-wide text-ink-500">同航 OAR</p>
+        <h1 className="mt-2 text-[32px] leading-tight font-black text-ink-900">
+          跟朋友拍一張
+          <br />
+          <span className="text-snap">一起往前</span>
+        </h1>
+      </section>
 
-        <ul className="mt-8 grid grid-cols-3 gap-3" aria-label="三個核心">
-          {CORES.map((c) => (
-            <li key={c.name} className="anim-in flex flex-col items-center rounded-3xl bg-white px-2 py-4 text-center shadow-[var(--shadow-card)]">
-              <IconTile icon={c.icon} tone={c.tone} size="lg" />
-              <span className="mt-2 text-[15px] font-bold text-ink-900">{c.name}</span>
-              <span className="text-[12px] text-ink-500">{c.label}</span>
-            </li>
-          ))}
-        </ul>
-
-        <ul className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" aria-label="可以這樣用">
-          {USES.map((u) => (
-            <li key={u.label} className="shrink-0">
-              <span className="inline-flex h-12 items-center gap-2 rounded-full bg-white pr-4 pl-2 text-[14px] font-semibold text-ink-700 shadow-[var(--shadow-card)]">
-                <IconTile icon={u.icon} tone={u.tone} size="sm" />
-                {u.label}
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        <nav aria-label="開始使用" className="stagger mt-auto flex flex-col gap-3 pt-8 pb-6">
-          <EntryCard href="/login" icon={UserRound} title="建立或登入帳號" hint="第一次使用也從這裡開始" primary />
-          <EntryCard href="/join" icon={Ticket} title="朋友給了我邀請碼" hint="直接加入朋友的房間" />
-          {!isSupabaseConfigured && <p className="pt-1 text-center text-[12px] text-ink-500">示範版：資料只存在你的瀏覽器</p>}
-        </nav>
-      </Page>
-    </>
+      <nav aria-label="開始使用" className="stagger mt-auto flex flex-col gap-3 pt-10 pb-6">
+        <Link
+          href={demo ? "/snap" : "/login"}
+          className="press bg-snap inline-flex h-16 items-center justify-center gap-2 rounded-full text-[18px] font-bold text-white shadow-[0_12px_28px_rgb(255_125_94/0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sea-500"
+        >
+          <Camera size={22} aria-hidden />
+          {demo ? "進入示範" : "開始使用"}
+          <ArrowRight size={20} aria-hidden />
+        </Link>
+        <Link
+          href="/join"
+          className="press inline-flex h-14 items-center justify-center gap-2 rounded-full bg-white text-[16px] font-bold text-ink-700 shadow-[var(--shadow-card)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sea-500"
+        >
+          <Ticket size={20} className="text-sea-500" aria-hidden />
+          我有邀請碼
+        </Link>
+        {demo && <p className="pt-1 text-center text-[12px] text-ink-500">示範版：資料只存在你的瀏覽器</p>}
+      </nav>
+    </Page>
   );
 }

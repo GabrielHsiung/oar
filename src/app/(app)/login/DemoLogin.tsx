@@ -68,7 +68,7 @@ export function DemoLogin() {
               <p className="truncate text-[13px] text-ink-500">{email.trim()}・不會寄信</p>
             </div>
           </Card>
-          <BigButton href="/rooms" trailingIcon={ArrowRight} className="w-full">
+          <BigButton href="/snap" trailingIcon={ArrowRight} className="w-full">
             進入{me ? `（${me.displayName}）` : ""}
           </BigButton>
           <BigButton variant="soft" icon={PenLine} className="w-full" onClick={() => setSent(false)}>

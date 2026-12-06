@@ -34,7 +34,7 @@ function Counter({ n, max }: { n: number; max: number }) {
 }
 
 /** 個人資料：頭像、名字、一句話自我介紹、頭像顏色；有改才可以儲存 */
-export function ProfileForm({ profile }: { profile: Profile }) {
+export function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved?: () => void }) {
   const { actions } = usePrototype();
   const toast = useToast();
   const [name, setName] = useState(profile.displayName);
@@ -63,6 +63,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
     setName(trimmedName);
     setBio(trimmedBio);
     toast("已儲存", "success");
+    onSaved?.();
   };
 
   return (

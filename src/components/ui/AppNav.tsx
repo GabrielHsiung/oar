@@ -1,0 +1,82 @@
+"use client";
+
+import { Camera, Sailboat } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ProfileAvatar } from "@/components/ui/Avatar";
+import { cn } from "@/lib/cn";
+import { getProfile } from "@/lib/selectors";
+import { usePrototype } from "@/lib/store/prototype-store";
+
+/** 顯示 App 層底部導覽的頁面（房間裡有自己的 RoomShell 導覽，不顯示） */
+const SHOW_ON = new Set(["/snap", "/rooms", "/me", "/explore"]);
+
+export function showAppNav(pathname: string | null): boolean {
+  if (!pathname) return false;
+  const p = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
+  return SHOW_ON.has(p);
+}
+
+/**
+ * App 層底部導覽：旅程｜（大大的）快門｜我。
+ * 自己會在內容最後放一塊同高的空白，頁面不用另外留底；需要貼底的頁面可用 var(--app-nav-h)。
+ */
+export function AppNav() {
+  const pathname = usePathname();
+  const { state } = usePrototype();
+  if (!showAppNav(pathname)) return null;
+  const me = getProfile(state, state.currentUserId);
+  const at = (p: string) => pathname === p || pathname === `${p}/`;
+  const onSnap = at("/snap");
+
+  return (
+    <>
+      <div aria-hidden className="h-[var(--app-nav-h)]" />
+      <nav aria-label="主要導覽" className="pointer-events-none fixed inset-x-0 bottom-0 z-30">
+        <div className="pb-safe pointer-events-auto mx-auto max-w-lg rounded-t-[2rem] bg-white/90 shadow-[0_-6px_24px_rgb(110_70_40/0.08)] backdrop-blur-md">
+          <ul className="grid h-[4.25rem] grid-cols-3 items-center px-6">
+            <li className="flex justify-center">
+              <NavLink href="/rooms" label="旅程" active={at("/rooms") || at("/explore")}>
+                <Sailboat size={24} strokeWidth={2.2} aria-hidden />
+              </NavLink>
+            </li>
+            <li className="flex justify-center">
+              <Link
+                href="/snap"
+                aria-label="快門：拍一張"
+                aria-current={onSnap ? "page" : undefined}
+                onClick={() => {
+                  if (onSnap) window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="press bg-snap -mt-9 inline-flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full text-white shadow-[0_10px_24px_rgb(255_125_94/0.42)] ring-[5px] ring-mist focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sea-500"
+              >
+                <Camera size={30} strokeWidth={2.2} aria-hidden />
+              </Link>
+            </li>
+            <li className="flex justify-center">
+              <NavLink href="/me" label="我" active={at("/me")}>
+                <ProfileAvatar profile={me} size="sm" className={cn("ring-2 transition-shadow", at("/me") ? "ring-sea-500" : "ring-transparent")} />
+              </NavLink>
+            </li>
+          </ul>
+        </div>
+      </nav>
+    </>
+  );
+}
+
+function NavLink({ href, label, active, children }: { href: string; label: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "press flex min-h-12 min-w-16 flex-col items-center justify-center gap-0.5 rounded-2xl text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-sea-500",
+        active ? "text-sea-600" : "text-ink-500",
+      )}
+    >
+      {children}
+      <span>{label}</span>
+    </Link>
+  );
+}

@@ -5,15 +5,15 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "同航 OAR",
     short_name: "同航",
-    description: "和夥伴一起出發，記得初衷，看見共同完成的成果。Together, We Move Forward.",
+    description: "跟朋友拍一張，一起往前。Together, We Move Forward.",
     id: "/",
-    start_url: "/rooms",
+    start_url: "/snap",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
     lang: "zh-Hant-TW",
-    background_color: "#fbfaf6",
-    theme_color: "#fbfaf6",
+    background_color: "#fff8f0",
+    theme_color: "#fff8f0",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
@@ -22,6 +22,13 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     // 長按主畫面圖示的捷徑（網頁版的 widget 替代方案）
     shortcuts: [
+      {
+        name: "拍一張",
+        short_name: "快門",
+        description: "打開相機，拍一張打卡",
+        url: "/snap",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+      },
       {
         name: "開始計時",
         short_name: "計時",

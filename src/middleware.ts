@@ -1,10 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { safeNextPath } from "@/components/auth/next-path";
+import { DEFAULT_AFTER_LOGIN, safeNextPath } from "@/components/auth/next-path";
 import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 
 /** 需要登入才能進入的路徑 */
-const PROTECTED = [/^\/rooms(\/|$)/, /^\/explore(\/|$)/, /^\/join(\/|$)/, /^\/welcome(\/|$)/, /^\/r\//];
+const PROTECTED = [/^\/snap(\/|$)/, /^\/me(\/|$)/, /^\/rooms(\/|$)/, /^\/explore(\/|$)/, /^\/join(\/|$)/, /^\/welcome(\/|$)/, /^\/r\//];
 
 /**
  * 正式模式：刷新 Supabase session cookie，並保護需要登入的頁面。
@@ -51,6 +51,14 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/login";
     url.search = "";
     url.searchParams.set("next", pathname + search);
+    return redirectTo(url);
+  }
+
+  // 已登入打開首頁：直接進快門頁（v8：打開 app 就是拍照）
+  if (signedIn && pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = DEFAULT_AFTER_LOGIN;
+    url.search = "";
     return redirectTo(url);
   }
 

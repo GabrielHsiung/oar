@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "同航 OAR",
-  description: "和夥伴一起出發，記得初衷，看見共同完成的成果。Together, We Move Forward.",
+  description: "跟朋友拍一張，一起往前。Together, We Move Forward.",
   appleWebApp: { capable: true, title: "同航", statusBarStyle: "default" },
 };
 
@@ -11,7 +11,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#fbfaf6",
+  themeColor: "#fff8f0",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -1,5 +1,5 @@
-/** 登入後預設去處 */
-export const DEFAULT_AFTER_LOGIN = "/rooms";
+/** 登入後預設去處（v8：打開就是快門頁） */
+export const DEFAULT_AFTER_LOGIN = "/snap";
 
 /**
  * 只允許站內相對路徑（防止開放重導向）：

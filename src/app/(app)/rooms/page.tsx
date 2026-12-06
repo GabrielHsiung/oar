@@ -1,25 +1,19 @@
 "use client";
 
-import { Archive, ArchiveRestore, ChevronDown, ChevronRight, Clock, Compass, MoreHorizontal, Plus, Sailboat, Ticket, Trophy } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronDown, ChevronRight, Clock, Compass, Plus, Sailboat, Ticket, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Voyage } from "@/components/boat/Voyage";
-import { SignOutButton } from "@/components/auth/SignOutButton";
-import { ResetDemoButton } from "@/components/entry/ResetDemoButton";
 import { usePublicRooms } from "@/components/explore/usePublicRooms";
-import { RoomRow, RoomRowAction } from "@/components/entry/RoomRow";
-import { BestStreakCard } from "@/components/streak/BestStreakCard";
-import { ProfileAvatar } from "@/components/ui/Avatar";
+import { RoomCard, RoomRow, RoomRowAction } from "@/components/entry/RoomRow";
 import { ActionTile, AppBar, Card, CircleButton, IconTile, Pill, SectionTitle } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
-import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { formatRelative } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { getArchivedRooms, getMyRooms, getProfile, myJoinRequests } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Room } from "@/lib/types";
 
 /** 探索公開房間的入口卡 */
@@ -27,14 +21,11 @@ function ExploreEntry() {
   return (
     <Link
       href="/explore"
-      className="press anim-in mt-6 flex min-h-16 items-center gap-3 rounded-3xl bg-white p-3 pr-2 shadow-[var(--shadow-card)] focus-visible:outline-2 focus-visible:outline-sea-500"
+      className="press anim-in mt-4 flex min-h-16 items-center gap-3 rounded-[1.75rem] bg-leaf-50 p-3 pr-3 focus-visible:outline-2 focus-visible:outline-sea-500"
     >
-      <IconTile icon={Compass} tone="leaf" />
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-bold text-ink-900">探索公開房間</span>
-        <span className="block truncate text-[13px] text-ink-500">找到一起前進的夥伴，申請加入</span>
-      </span>
-      <ChevronRight size={18} className="shrink-0 text-ink-300" aria-hidden />
+      <IconTile icon={Compass} tone="leaf" solid />
+      <span className="min-w-0 flex-1 text-[16px] font-bold text-ink-900">找新夥伴</span>
+      <ChevronRight size={20} className="shrink-0 text-leaf-600" aria-hidden />
     </Link>
   );
 }
@@ -147,10 +138,9 @@ function ArchivedRooms() {
   );
 }
 
-/** B-3 我的旅程：進行中與已完成的房間 */
+/** B-3 旅程（v8）：大張封面卡；建立／加入在右上，探索、申請、封存在下面 */
 export default function RoomsPage() {
   const { state } = usePrototype();
-  const [menu, setMenu] = useState(false);
   const rooms = getMyRooms(state);
   const active = rooms.filter((r) => r.status === "active");
   const ended = rooms.filter((r) => r.status === "ended");
@@ -168,20 +158,18 @@ export default function RoomsPage() {
     router.replace(quick === "chat" ? `/r/${target}/chat` : `/r/${target}/tasks`);
   }, [firstActive, runningRoom, router]);
 
+  const startTiles = (
+    <div className="grid grid-cols-3 gap-2.5">
+      <ActionTile icon={Plus} tone="sea" label="建立" href="/rooms/new" />
+      <ActionTile icon={Ticket} tone="sun" label="加入" href="/join" />
+      <ActionTile icon={Compass} tone="leaf" label="探索" href="/explore" />
+    </div>
+  );
+
   return (
-    <Page className="pb-12">
+    <Page className="pb-8">
       <AppBar
-        title="我的旅程"
-        leading={
-          <Link
-            href="/me"
-            aria-label="我的資料"
-            title="我的資料"
-            className="-ml-1 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white shadow-[var(--shadow-card)] transition-transform active:scale-95"
-          >
-            <ProfileAvatar profile={me} size="md" />
-          </Link>
-        }
+        title="旅程"
         subtitle={
           <span className="inline-flex items-center gap-1.5">
             {me ? `嗨，${me.displayName}` : "同航 OAR"}
@@ -192,49 +180,38 @@ export default function RoomsPage() {
           <>
             <CircleButton icon={Ticket} label="加入房間" href="/join" />
             <CircleButton icon={Plus} label="建立房間" href="/rooms/new" tone="sea" />
-            <CircleButton icon={MoreHorizontal} label="更多" onClick={() => setMenu(true)} />
           </>
         }
       />
 
       {rooms.length === 0 ? (
         <>
-          <div className="mt-2 overflow-hidden rounded-3xl bg-white shadow-[var(--shadow-card)]">
+          <div className="mt-2 overflow-hidden rounded-[1.75rem] bg-white shadow-[var(--shadow-card)]">
             <Voyage position={0} label="還沒有旅程" />
             <div className="flex items-center gap-2 px-4 py-3.5">
               <Sailboat size={20} className="text-sea-500" aria-hidden />
-              <p className="text-[15px] font-semibold text-ink-900">還沒有旅程，出發吧</p>
+              <p className="text-[16px] font-bold text-ink-900">找幾個朋友，出發吧</p>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-3 gap-2.5">
-            <ActionTile icon={Plus} tone="sea" label="建立房間" href="/rooms/new" />
-            <ActionTile icon={Ticket} tone="sun" label="加入房間" href="/join" />
-            <ActionTile icon={Compass} tone="leaf" label="探索公開房間" href="/explore" />
-          </div>
+          <div className="mt-3">{startTiles}</div>
         </>
       ) : (
         <>
-          <div className="mt-2">
-            <BestStreakCard />
-          </div>
-          <SectionTitle action={<Pill tone="sea" className="tabular">{active.length}</Pill>}>進行中</SectionTitle>
           {active.length ? (
-            <ul className="space-y-3">
+            <ul className="stagger mt-2 space-y-4">
               {active.map((r) => (
-                <RoomRow key={r.id} state={state} room={r} />
+                <RoomCard key={r.id} state={state} room={r} />
               ))}
             </ul>
           ) : (
-            <div className="grid grid-cols-3 gap-2.5">
-              <ActionTile icon={Plus} tone="sea" label="建立房間" href="/rooms/new" />
-              <ActionTile icon={Ticket} tone="sun" label="加入房間" href="/join" />
-              <ActionTile icon={Compass} tone="leaf" label="探索公開房間" href="/explore" />
-            </div>
+            <div className="mt-2">{startTiles}</div>
           )}
+
+          {active.length > 0 && <ExploreEntry />}
 
           {ended.length > 0 && (
             <>
-              <SectionTitle action={<Pill icon={Trophy} tone="leaf" className="tabular">{ended.length}</Pill>}>已完成</SectionTitle>
+              <SectionTitle action={<Pill icon={Trophy} tone="leaf" className="tabular">{ended.length}</Pill>}>抵達了</SectionTitle>
               <ul className="space-y-3">
                 {ended.map((r) => (
                   <RoomRow
@@ -248,18 +225,12 @@ export default function RoomsPage() {
               </ul>
             </>
           )}
-
-          {active.length > 0 && <ExploreEntry />}
         </>
       )}
 
       <MyJoinRequests />
 
       <ArchivedRooms />
-
-      <Sheet open={menu} onClose={() => setMenu(false)} title="更多">
-        <Card className="py-1">{isSupabaseConfigured ? <SignOutButton /> : <ResetDemoButton onDone={() => setMenu(false)} />}</Card>
-      </Sheet>
     </Page>
   );
 }
