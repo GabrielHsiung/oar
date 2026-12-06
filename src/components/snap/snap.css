@@ -126,3 +126,8 @@
     animation: none;
   }
 }
+
+/* 快門從底部導覽浮上來 */
+.snap-float-up { animation: snap-float-up 0.35s var(--ease-bounce, ease-out) both; }
+@keyframes snap-float-up { from { transform: translateY(14px) scale(0.86); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .snap-float-up { animation: none; } }

@@ -14,8 +14,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { Camera } from "lucide-react";
 import { SnapFeed } from "@/components/feed/SnapFeed";
 import { FriendsStrip } from "@/components/friends/FriendsStrip";
+import { useFriends } from "@/components/friends/useFriends";
 import { useToast } from "@/components/ui/Toast";
 import { celebrate } from "@/lib/celebrate";
 import { cn } from "@/lib/cn";
@@ -36,6 +38,7 @@ import type { Task, TaskSession } from "@/lib/types";
 import { snapFromFile, snapFromVideo } from "./capture";
 import {
   activeRooms,
+  defaultTaskFor,
   type Dest,
   MODE_LABEL,
   modeFor,
@@ -45,6 +48,7 @@ import {
   storeDest,
 } from "./destination";
 import { DestinationSheet } from "./DestinationSheet";
+import { RoomBubble } from "./RoomBubble";
 import { useCamera } from "./useCamera";
 import "./snap.css";
 
@@ -128,6 +132,28 @@ export function SnapScreen() {
     storeDest(d);
   };
 
+  const pickRoom = (roomId: string) => {
+    if (session) {
+      if (roomId !== session.roomId)
+        toast("先拍一張抵達照，再換房間喔", "info");
+      return;
+    }
+    if (roomId === dest?.roomId) {
+      setSheetOpen(true);
+      return;
+    }
+    choose({ roomId, taskId: defaultTaskFor(state, roomId) });
+  };
+
+  // 往下滑看照片串時，快門收回成底部導覽的相機鍵；回到上面再浮起來
+  const [docked, setDocked] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setDocked(window.scrollY > 160);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  const hasFriends = useFriends().friends.length > 0;
 
   const reset = () => {
     setShot(null);
@@ -317,11 +343,39 @@ export function SnapScreen() {
     : `${room.name} · ${task?.title ?? "只是分享"}`;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-3 pb-28">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-3 pb-32">
       <Header name={me?.displayName ?? ""} />
 
       {/* 朋友現在：限時動態 */}
       <FriendsStrip className="mt-1" />
+
+      {/* 我的房間泡泡 */}
+      <div
+        className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]"
+        aria-label="我的房間"
+      >
+        {rooms.map((r) => (
+          <RoomBubble
+            key={r.id}
+            room={r}
+            active={r.id === dest.roomId}
+            live={session?.roomId === r.id}
+            onClick={() => pickRoom(r.id)}
+          />
+        ))}
+        <Link
+          href="/rooms"
+          className="snap-press flex w-[60px] shrink-0 flex-col items-center gap-1"
+          aria-label="所有旅程"
+        >
+          <span className="p-[3px]">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-dashed border-ink-300 text-ink-500">
+              <Plus size={20} />
+            </span>
+          </span>
+          <span className="text-[11px] text-ink-500">更多</span>
+        </Link>
+      </div>
 
       {/* 目的地 */}
       <div className="mt-1 flex justify-center">
@@ -344,9 +398,11 @@ export function SnapScreen() {
       {/* 方框相機 */}
       <div
         className="relative mx-auto mt-3 aspect-square w-full overflow-hidden rounded-[36px] bg-ink-900 shadow-float"
-        /* 方框大小跟著螢幕高度縮，確保快門一打開就看得到、不會被底部導覽擋住 */
+        /* 方框大小跟著螢幕高度縮：上面的房間列＋下面浮起來的快門都要一眼看得到 */
         style={{
-          maxWidth: "max(15rem, calc(100dvh - 20.5rem - var(--app-nav-h)))",
+          maxWidth: `max(15rem, calc(100dvh - var(--app-nav-h) - ${
+            hasFriends ? 26 : 19.5
+          }rem))`,
         }}
       >
         <video
@@ -466,7 +522,7 @@ export function SnapScreen() {
 
         {/* 一句話 */}
         {shot && (
-          <div className="absolute inset-x-0 bottom-5 flex justify-center px-6">
+          <div className="absolute inset-x-0 bottom-16 flex justify-center px-6">
             <input
               value={caption}
               onChange={(e) => setCaption(e.target.value.slice(0, CAPTION_MAX))}
@@ -489,6 +545,29 @@ export function SnapScreen() {
           </div>
         )}
 
+        {/* 方框角落的小按鈕：相簿／重拍（左下）、換鏡頭（右下） */}
+        {!busy && (
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 flex justify-between">
+            {shot ? (
+              <FrameButton label="重拍" onClick={reset}>
+                <X size={20} />
+              </FrameButton>
+            ) : (
+              <FrameButton
+                label="從相簿選"
+                onClick={() => galleryRef.current?.click()}
+              >
+                <ImageIcon size={19} />
+              </FrameButton>
+            )}
+            {!shot && cam.status === "live" && (
+              <FrameButton label="換鏡頭" onClick={cam.flip}>
+                <RefreshCcw size={19} />
+              </FrameButton>
+            )}
+          </div>
+        )}
+
         {flash > 0 && (
           <div
             key={flash}
@@ -506,56 +585,47 @@ export function SnapScreen() {
         )}
       </div>
 
-      {/* 快門列 */}
-      <div className="mt-5 flex items-center justify-between px-6">
-        {shot ? (
-          <SideButton label="重拍" onClick={reset} disabled={busy}>
-            <X size={24} />
-          </SideButton>
-        ) : (
-          <SideButton
-            label="從相簿選"
-            onClick={() => galleryRef.current?.click()}
+      {/* 快門：就是底部導覽中間那顆。相機在畫面上時浮起來變成快門；往下滑就收回成相機鍵 */}
+      <div
+        className="pointer-events-none fixed inset-x-0 z-40 flex justify-center"
+        style={{ bottom: "calc(var(--app-nav-h) - 2.6rem)" }}
+      >
+        {docked ? (
+          <button
+            type="button"
+            aria-label="回到相機"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="snap-press bg-snap pointer-events-auto flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full text-white shadow-[0_10px_24px_rgb(31_149_242/0.42)] ring-[5px] ring-mist"
           >
-            <ImageIcon size={22} />
-          </SideButton>
-        )}
-
-        <button
-          type="button"
-          onClick={() => void (shot ? send() : shoot())}
-          disabled={busy}
-          aria-label={
-            shot ? `送出・${MODE_LABEL[mode]}` : `拍照・${MODE_LABEL[mode]}`
-          }
-          className={cn(
-            "snap-press snap-press-big flex h-[86px] w-[86px] items-center justify-center rounded-full border-[5px] bg-white/0 p-[5px]",
-            tone.ring
-          )}
-        >
-          <span
+            <Camera size={30} strokeWidth={2.2} aria-hidden />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void (shot ? send() : shoot())}
+            disabled={busy}
+            aria-label={
+              shot ? `送出・${MODE_LABEL[mode]}` : `拍照・${MODE_LABEL[mode]}`
+            }
             className={cn(
-              "flex h-full w-full flex-col items-center justify-center rounded-full text-[16px] font-bold transition-colors duration-200",
-              shot
-                ? cn(tone.fill, "text-white")
-                : "bg-white text-ink-900 shadow-card"
+              "snap-press snap-press-big snap-float-up pointer-events-auto flex h-[92px] w-[92px] items-center justify-center rounded-full border-[5px] bg-mist p-[5px] shadow-[0_12px_28px_rgb(20_60_110/0.22)]",
+              tone.ring
             )}
           >
-            {shot && <Send size={18} className="mb-0.5" />}
-            {MODE_LABEL[mode]}
-          </span>
-        </button>
-
-        {shot ? (
-          <span className="h-14 w-14" aria-hidden />
-        ) : (
-          <SideButton
-            label="換鏡頭"
-            onClick={cam.flip}
-            disabled={cam.status !== "live"}
-          >
-            <RefreshCcw size={22} />
-          </SideButton>
+            <span
+              className={cn(
+                "flex h-full w-full flex-col items-center justify-center rounded-full text-[17px] font-bold transition-colors duration-200",
+                shot ? cn(tone.fill, "text-white") : "bg-white text-ink-900"
+              )}
+            >
+              {shot ? (
+                <Send size={18} className="mb-0.5" />
+              ) : (
+                <Camera size={20} className="mb-0.5 text-ink-500" aria-hidden />
+              )}
+              {MODE_LABEL[mode]}
+            </span>
+          </button>
         )}
       </div>
 
@@ -623,15 +693,13 @@ function Header({ name }: { name: string }) {
   );
 }
 
-function SideButton({
+function FrameButton({
   label,
   onClick,
-  disabled,
   children,
 }: {
   label: string;
   onClick: () => void;
-  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -639,8 +707,7 @@ function SideButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      disabled={disabled}
-      className="snap-press flex h-14 w-14 items-center justify-center rounded-full bg-white text-ink-700 shadow-card disabled:opacity-40"
+      className="snap-press pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-ink-900/40 text-white backdrop-blur-md"
     >
       {children}
     </button>

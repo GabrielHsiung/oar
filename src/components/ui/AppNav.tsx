@@ -51,25 +51,8 @@ export function AppNav() {
             </li>
             <li className="flex justify-center">
               {onSnap ? (
-                /* 在相機頁：快門鍵已經在畫面上，這裡只當一般分頁（不再凸出一顆大按鈕，免得重複又擋到快門） */
-                <NavLink
-                  href="/snap"
-                  label="拍照"
-                  active
-                  onClick={() =>
-                    window.scrollTo({ top: 0, behavior: "smooth" })
-                  }
-                >
-                  <span className="relative">
-                    <Camera size={24} strokeWidth={2.2} aria-hidden />
-                    {unseen > 0 && (
-                      <span
-                        aria-hidden
-                        className="absolute -top-0.5 -right-1 h-2.5 w-2.5 rounded-full bg-coral-400 ring-2 ring-white"
-                      />
-                    )}
-                  </span>
-                </NavLink>
+                /* 相機頁：中間的快門由相機頁自己畫（浮起來當快門，往下滑收回），這裡留空位 */
+                <span aria-hidden className="h-12 w-[4.5rem]" />
               ) : (
                 <Link
                   href="/snap"
