@@ -239,6 +239,7 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
     toggleDailyCheck: guard(base.toggleDailyCheck),
     toggleSimpleCheck: guard(base.toggleSimpleCheck),
     toggleLike: guard(base.toggleLike),
+    react: guard(base.react),
     addComment: guard(base.addComment),
     deleteComment: guard(base.deleteComment),
     setReminder: guard(base.setReminder),
@@ -316,10 +317,10 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
       return r;
     },
 
-    startTimer(roomId, taskId) {
+    startTimer(roomId, taskId, opts = {}) {
       if (!me()) return needLogin;
-      const r = localOnly(() => base.startTimer(roomId, taskId));
-      if (r.ok) engine.rpc("start_timer", { p_task: taskId });
+      const r = localOnly(() => base.startTimer(roomId, taskId, opts));
+      if (r.ok) engine.rpc("start_timer_v2", { p_task: taskId, p_photo: opts.photo ?? null, p_note: (opts.note ?? "").trim().slice(0, 80) });
       return r;
     },
     pauseTimer() {
@@ -343,7 +344,7 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (!r.ok || !r.recordId) {
         // 不到 1 分鐘：伺服器一樣只刪掉計時、不存紀錄
-        engine.rpc("finish_timer_v2", { p_id: null, p_tz: tz });
+        engine.rpc("finish_timer_v3", { p_id: null, p_tz: tz });
         return r;
       }
       const main = engine.get().records.find((x) => x.id === r.recordId)!;
@@ -352,7 +353,7 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
         .map((op) => (op.kind === "insert" && op.table === "task_records" ? { ...op, rows: op.rows.filter((row) => row.id !== main.id) } : op))
         .filter((op) => op.kind !== "insert" || op.rows.length > 0);
       engine.write(async () => {
-        const minutes = await callRpc<number | string>(engine.client, "finish_timer_v2", {
+        const minutes = await callRpc<number | string>(engine.client, "finish_timer_v3", {
           p_id: main.id,
           p_tz: tz,
           p_note: main.note,

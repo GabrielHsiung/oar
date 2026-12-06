@@ -187,6 +187,8 @@ export const fromSession = (r: Row): TaskSession => ({
   resumedAt: isoOrNull(r.resumed_at),
   accumulatedSeconds: num(r.accumulated_seconds),
   status: str(r.status) as TaskSession["status"],
+  startPhoto: strOrNull(r.start_photo),
+  startNote: str(r.start_note),
 });
 
 export const fromRecord = (r: Row): TaskRecord => ({
@@ -199,6 +201,8 @@ export const fromRecord = (r: Row): TaskRecord => ({
   note: str(r.note),
   photo: strOrNull(r.photo),
   recordSource: str(r.record_source) as TaskRecord["recordSource"],
+  startPhoto: strOrNull(r.start_photo),
+  startNote: str(r.start_note),
   createdAt: iso(r.created_at),
 });
 
@@ -238,6 +242,7 @@ export const fromPostLike = (r: Row): PostLike => ({
   userId: str(r.user_id),
   targetKind: str(r.target_kind) as PostLike["targetKind"],
   targetId: str(r.target_id),
+  emoji: str(r.emoji) || "❤️",
   createdAt: iso(r.created_at),
 });
 
@@ -247,6 +252,7 @@ export const toPostLike = (x: PostLike): Row => ({
   user_id: x.userId,
   target_kind: x.targetKind,
   target_id: x.targetId,
+  emoji: x.emoji,
   created_at: x.createdAt,
 });
 
@@ -407,6 +413,8 @@ export const toRecord = (x: TaskRecord): Row => ({
   note: x.note,
   photo: x.photo,
   record_source: x.recordSource,
+  start_photo: x.startPhoto,
+  start_note: x.startNote,
   created_at: x.createdAt,
 });
 

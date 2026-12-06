@@ -522,3 +522,30 @@ begin
 end $$;
 reset role;
 select 'all ok' as done;
+
+-- ── 18. v8：出發照、抵達照、表情回應
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare t uuid; rid uuid := gen_random_uuid();
+begin
+  perform public.create_room(jsonb_build_object('name', '快門房', 'mission', 'm', 'motivation', 'x', 'startDate', current_date::text,
+    'goalMode', 'none', 'goalType', 'time', 'goalUnit', '分鐘', 'goalTarget', 1,
+    'tasks', jsonb_build_array(jsonb_build_object('title', '專注', 'trackingType', 'time', 'targetValue', 30))));
+  select k.id into t from public.tasks k join public.rooms r on r.id = k.room_id where r.name = '快門房';
+  perform public.start_timer_v2(t, 'x/a/start.jpg', '出發！');
+  assert (select start_note from public.task_sessions where user_id = auth.uid()) = '出發！', '出發備註';
+end $$;
+reset role;
+update public.task_sessions set accumulated_seconds = 300, status = 'paused', resumed_at = null where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare rid uuid := gen_random_uuid();
+begin
+  assert public.finish_timer_v3(rid, 'UTC', '抵達', 'x/a/end.jpg') = 5, '5 分鐘';
+  assert (select start_photo from public.task_records where id = rid) = 'x/a/start.jpg', '出發照跟著紀錄';
+  assert (select photo from public.task_records where id = rid) = 'x/a/end.jpg', '抵達照';
+end $$;
+reset role;
+select 'v8 ok';

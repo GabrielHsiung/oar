@@ -144,7 +144,8 @@ export interface CreateRoomInput {
 
 export interface PrototypeActions {
   /* 計時（PRD §6.1） */
-  startTimer(roomId: ID, taskId: ID): Result;
+  /** opts：出發照與一句話（拍照開始計時） */
+  startTimer(roomId: ID, taskId: ID, opts?: { photo?: string | null; note?: string }): Result;
   pauseTimer(): Result;
   resumeTimer(): Result;
   /** 結束並存成一筆紀錄；回傳存下的分鐘數 */
@@ -186,6 +187,8 @@ export interface PrototypeActions {
   saveJournal(input: { id?: ID; roomId: ID; entryDate: DateKey; content: string; visibility: JournalVisibility; photo?: string | null; taskId?: ID | null }): Result;
   /* 貼文互動（日誌心得、行動紀錄） */
   toggleLike(roomId: ID, kind: PostKind, targetId: ID): Result;
+  /** 表情回應：同一個表情再按一次取消；換表情就替換 */
+  react(roomId: ID, kind: PostKind, targetId: ID, emoji: string): Result;
   addComment(roomId: ID, kind: PostKind, targetId: ID, content: string): Result;
   deleteComment(commentId: ID): Result;
   deleteJournal(id: ID): Result;
@@ -414,7 +417,7 @@ export function buildBaseActions(
   };
 
   return {
-    startTimer(roomId, taskId) {
+    startTimer(roomId, taskId, opts = {}) {
       const s = get();
       const existing = s.sessions.find((x) => x.userId === me());
       if (existing) {
@@ -429,9 +432,23 @@ export function buildBaseActions(
         ...s,
         sessions: [
           ...s.sessions,
-          { id: uid("session"), roomId, taskId, userId: me(), startTime: start, resumedAt: start, accumulatedSeconds: 0, status: "running" },
+          {
+            id: uid("session"),
+            roomId,
+            taskId,
+            userId: me(),
+            startTime: start,
+            resumedAt: start,
+            accumulatedSeconds: 0,
+            status: "running",
+            startPhoto: opts.photo ?? null,
+            startNote: (opts.note ?? "").trim().slice(0, 80),
+          },
         ],
-        activities: [...s.activities, activity(roomId, me(), "task_started", { taskTitle: t.title })],
+        activities: [
+          ...s.activities,
+          activity(roomId, me(), "task_started", opts.note?.trim() ? { taskTitle: t.title, note: opts.note.trim().slice(0, 80) } : { taskTitle: t.title }),
+        ],
       });
       return ok;
     },
@@ -477,12 +494,14 @@ export function buildBaseActions(
         note: isPrivate ? "" : note,
         photo: isPrivate ? null : photo,
         recordSource: "timer",
+        startPhoto: cur.startPhoto ?? null,
+        startNote: cur.startNote ?? "",
         createdAt: time,
       };
       const also = (opts.alsoTaskIds ?? [])
         .map((id) => taskOf(s, id))
         .filter((x): x is Task => !!x && x.id !== cur.taskId && x.roomId === cur.roomId && x.trackingType === "time");
-      const extra: TaskRecord[] = also.map((x) => ({ ...record, id: uid("r"), taskId: x.id, note: "", photo: null }));
+      const extra: TaskRecord[] = also.map((x) => ({ ...record, id: uid("r"), taskId: x.id, note: "", photo: null, startPhoto: null, startNote: "" }));
       const journal: JournalEntry[] =
         isPrivate && (note || photo)
           ? [{ id: uid("j"), roomId: cur.roomId, userId: me(), entryDate: date, content: note || "📷", visibility: "private", photo, taskId: cur.taskId, createdAt: time, updatedAt: time }]
@@ -750,7 +769,20 @@ export function buildBaseActions(
         commit({ ...s, postLikes: s.postLikes.filter((l) => l.id !== mine.id) });
         return ok;
       }
-      commit({ ...s, postLikes: [...s.postLikes, { id: uid("lk"), roomId, userId: me(), targetKind: kind, targetId, createdAt: nowIso() }] });
+      commit({ ...s, postLikes: [...s.postLikes, { id: uid("lk"), roomId, userId: me(), targetKind: kind, targetId, emoji: "❤️", createdAt: nowIso() }] });
+      return ok;
+    },
+    react(roomId, kind, targetId, emoji) {
+      const s = get();
+      if (!s.members.some((m) => m.roomId === roomId && m.userId === me())) return fail("你不是這個房間的成員。");
+      const e = [...emoji.trim()].slice(0, 4).join("") || "❤️";
+      const mine = s.postLikes.find((l) => l.targetKind === kind && l.targetId === targetId && l.userId === me());
+      const rest = s.postLikes.filter((l) => l.id !== mine?.id);
+      if (mine && mine.emoji === e) {
+        commit({ ...s, postLikes: rest });
+        return ok;
+      }
+      commit({ ...s, postLikes: [...rest, { id: uid("lk"), roomId, userId: me(), targetKind: kind, targetId, emoji: e, createdAt: nowIso() }] });
       return ok;
     },
     addComment(roomId, kind, targetId, content) {

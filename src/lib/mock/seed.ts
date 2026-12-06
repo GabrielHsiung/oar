@@ -27,7 +27,25 @@ import type {
   TaskSession,
 } from "../types";
 
-export const SEED_VERSION = 8;
+export const SEED_VERSION = 9;
+
+/** 示範用的「照片」：方形漸層＋大表情符號的 SVG（不是真的照片，只為了讓動態看起來有內容） */
+function demoPhoto(emoji: string, from: string, to: string, extra = ""): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="600" height="600" fill="url(#g)"/><circle cx="470" cy="120" r="70" fill="#fff" opacity=".18"/><circle cx="110" cy="500" r="120" fill="#fff" opacity=".12"/>${extra}<text x="300" y="360" font-size="230" text-anchor="middle">${emoji}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+const DEMO_SHOTS: { emoji: string; from: string; to: string; caption: string; start?: { emoji: string; from: string; to: string; caption: string } }[] = [
+  { emoji: "📖", from: "#fde68a", to: "#fca5a5", caption: "今天讀到第 20 章 ✨", start: { emoji: "☕️", from: "#fef3c7", to: "#d6bcfa", caption: "出發！先泡杯咖啡" } },
+  { emoji: "🏃", from: "#a7f3d0", to: "#60a5fa", caption: "5 公里 done 🔥" },
+  { emoji: "✍️", from: "#e9d5ff", to: "#f9a8d4", caption: "錯題整理完畢", start: { emoji: "📚", from: "#bfdbfe", to: "#c7d2fe", caption: "圖書館報到" } },
+  { emoji: "🌅", from: "#fdba74", to: "#f472b6", caption: "早起靈修，天空好美" },
+  { emoji: "💻", from: "#93c5fd", to: "#a5b4fc", caption: "首頁切版完成！", start: { emoji: "🎧", from: "#c4b5fd", to: "#93c5fd", caption: "戴上耳機開工" } },
+  { emoji: "🙏", from: "#fef08a", to: "#fdba74", caption: "為大家禱告 🙌" },
+  { emoji: "🧠", from: "#bbf7d0", to: "#fde68a", caption: "線代第三章 終於懂了" },
+  { emoji: "🍵", from: "#d9f99d", to: "#99f6e4", caption: "讀累了喝杯茶" },
+];
+
 
 /** 假資料寫起來省略 v5 新欄位，最後再補上預設值 */
 type SeedTask = Omit<Task, "scheduleDays" | "timesPerWeek" | "simpleCheck"> & Partial<Pick<Task, "scheduleDays" | "timesPerWeek" | "simpleCheck">>;
@@ -928,13 +946,34 @@ export function createSeed(now: Date = new Date()): PrototypeState {
     }
   }
 
+  /* ───────────── v8：最近幾天的紀錄帶上示範照片，讓「快門動態」有內容 ───────────── */
+  {
+    const recent = records
+      .filter((r) => r.recordDate >= addDays(today, -3) && ["room-bible", "room-exam", "room-web"].includes(r.roomId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const seenUser = new Set<string>();
+    let k = 0;
+    for (const r of recent) {
+      const key = `${r.userId}-${r.recordDate}-${r.roomId}`;
+      if (seenUser.has(key) || k >= DEMO_SHOTS.length) continue;
+      seenUser.add(key);
+      const shot = DEMO_SHOTS[k++];
+      r.photo = demoPhoto(shot.emoji, shot.from, shot.to);
+      r.note = shot.caption;
+      if (shot.start && r.recordSource === "timer") {
+        r.startPhoto = demoPhoto(shot.start.emoji, shot.start.from, shot.start.to);
+        r.startNote = shot.start.caption;
+      }
+    }
+  }
+
   // 貼文互動：幾則日誌的愛心與留言
   const shared = journalEntries.filter((j) => j.roomId === "room-bible" && j.visibility === "room");
   const postLikes: PostLike[] = [];
   const postComments: PostComment[] = [];
   shared.forEach((j, i) => {
     ["u-ming", "u-hua", ME, "u-mei"].slice(0, 1 + (i % 4)).forEach((userId) => {
-      if (userId !== j.userId) postLikes.push({ id: id("lk"), roomId: j.roomId, userId, targetKind: "journal", targetId: j.id, createdAt: j.createdAt });
+      if (userId !== j.userId) postLikes.push({ id: id("lk"), roomId: j.roomId, userId, targetKind: "journal", targetId: j.id, emoji: ["❤️", "🔥", "🙏", "👏"][(i + userId.length) % 4], createdAt: j.createdAt });
     });
   });
   if (shared[0]) {

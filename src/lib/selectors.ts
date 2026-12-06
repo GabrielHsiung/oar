@@ -5,6 +5,7 @@
  */
 import { addDays, diffDays, eachDay, fromDateKey, journeyLength, todayKey } from "./dates";
 import type {
+  ISOTime,
   ActivityLog,
   ChecklistCheck,
   ChecklistItem,
@@ -746,4 +747,88 @@ export function missedDays(s: PrototypeState, roomId: ID, userId: ID = s.current
     if (st.total > 0 && st.doneCount === 0 && !st.resting) out.push(d);
   }
   return out;
+}
+
+/* ───────── 快門動態（v8）：像 Locket 的照片串 ───────── */
+
+export interface FeedPost {
+  kind: PostKind;
+  id: ID;
+  roomId: ID;
+  userId: ID;
+  createdAt: ISOTime;
+  date: DateKey;
+  /** 主照片（計時紀錄是抵達照）；沒有照片的貼文不會出現在動態 */
+  photo: string;
+  caption: string;
+  /** 計時紀錄：出發照與出發那句話 */
+  startPhoto: string | null;
+  startCaption: string;
+  task: Task | null;
+  /** 計時紀錄的分鐘數 */
+  minutes: number | null;
+}
+
+/** 照片動態：我所有房間（或指定房間）裡大家分享的照片，新到舊 */
+export function snapFeed(s: PrototypeState, roomId?: ID): FeedPost[] {
+  const myRooms = new Set(s.members.filter((m) => m.userId === s.currentUserId).map((m) => m.roomId));
+  const inScope = (rid: ID) => (roomId ? rid === roomId : myRooms.has(rid));
+  const posts: FeedPost[] = [];
+  for (const r of s.records) {
+    if (!inScope(r.roomId) || !(r.photo || r.startPhoto)) continue;
+    const task = s.tasks.find((t) => t.id === r.taskId) ?? null;
+    posts.push({
+      kind: "record",
+      id: r.id,
+      roomId: r.roomId,
+      userId: r.userId,
+      createdAt: r.createdAt,
+      date: r.recordDate,
+      photo: (r.photo || r.startPhoto)!,
+      caption: r.photo ? r.note : r.startNote ?? "",
+      startPhoto: r.photo ? (r.startPhoto ?? null) : null,
+      startCaption: r.photo ? (r.startNote ?? "") : "",
+      task,
+      minutes: r.recordSource === "timer" ? r.value : null,
+    });
+  }
+  for (const j of s.journalEntries) {
+    if (!inScope(j.roomId) || !j.photo) continue;
+    if (j.visibility !== "room" && j.userId !== s.currentUserId) continue;
+    posts.push({
+      kind: "journal",
+      id: j.id,
+      roomId: j.roomId,
+      userId: j.userId,
+      createdAt: j.createdAt,
+      date: j.entryDate,
+      photo: j.photo,
+      caption: j.content === "📷" ? "" : j.content,
+      startPhoto: null,
+      startCaption: "",
+      task: j.taskId ? (s.tasks.find((t) => t.id === j.taskId) ?? null) : null,
+      minutes: null,
+    });
+  }
+  return posts.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** 表情回應彙總：[{ emoji, count, mine }]，多的在前 */
+export function reactionsOf(s: PrototypeState, kind: PostKind, targetId: ID) {
+  const map = new Map<string, { emoji: string; count: number; mine: boolean; userIds: ID[] }>();
+  for (const l of s.postLikes) {
+    if (l.targetKind !== kind || l.targetId !== targetId) continue;
+    const e = l.emoji || "❤️";
+    const cur = map.get(e) ?? { emoji: e, count: 0, mine: false, userIds: [] };
+    cur.count++;
+    cur.userIds.push(l.userId);
+    if (l.userId === s.currentUserId) cur.mine = true;
+    map.set(e, cur);
+  }
+  return [...map.values()].sort((a, b) => b.count - a.count);
+}
+
+/** 我現在進行中的計時（拍照開始的那段） */
+export function mySession(s: PrototypeState) {
+  return s.sessions.find((x) => x.userId === s.currentUserId) ?? null;
 }

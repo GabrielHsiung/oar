@@ -180,6 +180,9 @@ export interface TaskSession {
   /** 先前各段已累積的秒數 */
   accumulatedSeconds: number;
   status: SessionStatus;
+  /** 出發時拍的照片與一句話（拍照開始計時）；沒有為 null／空字串 */
+  startPhoto?: string | null;
+  startNote?: string;
 }
 
 export type RecordSource = "timer" | "manual" | "input";
@@ -196,6 +199,9 @@ export interface TaskRecord {
   /** 照片參照（見 lib/photos.ts）；null = 沒有照片 */
   photo: string | null;
   recordSource: RecordSource;
+  /** 計時紀錄：出發時的照片與一句話（抵達照在 photo／note） */
+  startPhoto?: string | null;
+  startNote?: string;
   createdAt: ISOTime;
 }
 
@@ -250,6 +256,8 @@ export interface PostLike {
   userId: ID;
   targetKind: PostKind;
   targetId: ID;
+  /** 表情回應，預設 ❤️；一人對一則貼文一個 */
+  emoji: string;
   createdAt: ISOTime;
 }
 
