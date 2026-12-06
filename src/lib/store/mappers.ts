@@ -413,8 +413,8 @@ export const toRecord = (x: TaskRecord): Row => ({
   note: x.note,
   photo: x.photo,
   record_source: x.recordSource,
-  start_photo: x.startPhoto,
-  start_note: x.startNote,
+  start_photo: x.startPhoto ?? null,
+  start_note: x.startNote ?? "",
   created_at: x.createdAt,
 });
 

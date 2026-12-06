@@ -1,6 +1,6 @@
 "use client";
 
-import { Logo } from "@/components/brand/Mascot";
+import { Logo, Mascot } from "@/components/brand/Mascot";
 
 /* eslint-disable @next/next/no-img-element -- 拍好的照片是 object URL／data URL，不適合 next/image */
 import {
@@ -147,16 +147,48 @@ export function SnapScreen() {
 
   // 往下滑看照片串時，快門收回成底部導覽的相機鍵；回到上面再浮起來
   const [docked, setDocked] = useState(false);
+  // 快門的位置：貼在方框下緣正中間（任何手機比例都跟著方框走），但不低於底部導覽；
+  // 方框滑出畫面一半以上就收回成導覽列的相機鍵
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [shutterTop, setShutterTop] = useState<number | null>(null);
   useEffect(() => {
-    const onScroll = () => setDocked(window.scrollY > 160);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      const frame = frameRef.current;
+      if (!frame) return;
+      const r = frame.getBoundingClientRect();
+      const nav = document.querySelector('nav[aria-label="主要導覽"] > div');
+      const navTop = nav
+        ? nav.getBoundingClientRect().top
+        : window.innerHeight - 84;
+      const half = 46;
+      setDocked(r.top + r.height * 0.55 < 0);
+      setShutterTop(Math.min(r.bottom - half, navTop - half - 6));
+    };
+    const onChange = () => {
+      if (!raf) raf = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("scroll", onChange, { passive: true });
+    window.addEventListener("resize", onChange);
+    const ro = new ResizeObserver(onChange);
+    if (frameRef.current) ro.observe(frameRef.current);
+    return () => {
+      window.removeEventListener("scroll", onChange);
+      window.removeEventListener("resize", onChange);
+      ro.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, []);
+  // 不能拍照或只想打字：文字模式
+  const [textMode, setTextMode] = useState(false);
+  const composing = !!shot || textMode;
   const hasFriends = useFriends().friends.length > 0;
 
   const reset = () => {
     setShot(null);
+    setTextMode(false);
     setCaption("");
     setAmount(1);
   };
@@ -188,20 +220,27 @@ export function SnapScreen() {
   };
 
   const send = async () => {
-    if (!shot || !dest || busy) return;
+    if (!composing || !dest || busy) return;
+    const note = caption.trim().slice(0, CAPTION_MAX);
+    // 文字模式：分享類（沒有任務／清單）一定要寫字；計時與打卡可以只按送出
+    if (
+      !shot &&
+      !note &&
+      (mode === "share" || task?.trackingType === "checklist")
+    ) {
+      toast("寫一句話再送出吧", "info");
+      return;
+    }
     setBusy(true);
     try {
-      const photo = await uploadPhoto(
-        shot.file,
-        dest.roomId,
-        state.currentUserId
-      );
-      const note = caption.trim().slice(0, CAPTION_MAX);
+      const photo = shot
+        ? await uploadPhoto(shot.file, dest.roomId, state.currentUserId)
+        : null;
       const shareToRoom = (taskId: string | null) =>
         actions.saveJournal({
           roomId: dest.roomId,
           entryDate: todayKey(),
-          content: note || "📷",
+          content: note || (photo ? "📷" : "✅"),
           visibility: "room",
           photo,
           taskId,
@@ -254,7 +293,7 @@ export function SnapScreen() {
   /** 非時間型任務的打卡 */
   const checkIn = (
     t: Task,
-    photo: string,
+    photo: string | null,
     note: string,
     shareToRoom: (taskId: string | null) => { ok: boolean; error?: string }
   ): { ok: true; message: string } | { ok: false; error: string } => {
@@ -397,11 +436,12 @@ export function SnapScreen() {
 
       {/* 方框相機 */}
       <div
+        ref={frameRef}
         className="relative mx-auto mt-3 aspect-square w-full overflow-hidden rounded-[36px] bg-ink-900 shadow-float"
         /* 方框大小跟著螢幕高度縮：上面的房間列＋下面浮起來的快門都要一眼看得到 */
         style={{
           maxWidth: `max(15rem, calc(100dvh - var(--app-nav-h) - ${
-            hasFriends ? 26 : 19.5
+            hasFriends ? 24 : 17.5
           }rem))`,
         }}
       >
@@ -414,11 +454,31 @@ export function SnapScreen() {
           className={cn(
             "absolute inset-0 h-full w-full object-cover transition-opacity duration-300",
             cam.mirror && "-scale-x-100",
-            cam.status === "live" && !shot ? "opacity-100" : "opacity-0"
+            cam.status === "live" && !composing ? "opacity-100" : "opacity-0"
           )}
         />
 
-        {!shot && cam.status === "starting" && (
+        {/* 文字模式：沒有照片也能記錄 */}
+        {textMode && !shot && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-sun-100 via-white to-sea-100 px-7 text-center">
+            <Mascot mood="wow" size={64} />
+            <textarea
+              autoFocus
+              value={caption}
+              onChange={(e) => setCaption(e.target.value.slice(0, CAPTION_MAX))}
+              maxLength={CAPTION_MAX}
+              rows={3}
+              placeholder={PLACEHOLDER[mode]}
+              aria-label="寫一句話"
+              className="mt-3 w-full bg-transparent text-center text-[22px] leading-snug font-bold text-ink-900 placeholder:text-ink-300 outline-none"
+            />
+            <p className="tabular absolute top-4 right-5 text-[12px] text-ink-500">
+              {caption.length}/{CAPTION_MAX}
+            </p>
+          </div>
+        )}
+
+        {!composing && cam.status === "starting" && (
           <div className="absolute inset-0 flex items-center justify-center bg-sand-100">
             <span className="snap-breathe text-[44px]" aria-label="相機準備中">
               📷
@@ -426,46 +486,47 @@ export function SnapScreen() {
           </div>
         )}
 
-        {!shot && (cam.status === "denied" || cam.status === "unavailable") && (
-          <div
-            className={cn(
-              "absolute inset-0 flex flex-col items-center bg-sun-100 px-10 text-center",
-              session ? "justify-start pt-28" : "justify-center"
-            )}
-          >
-            {!session && (
-              <>
-                <span className="text-[52px] leading-none" aria-hidden>
-                  🙈
-                </span>
-                <p className="mt-4 text-[17px] font-bold text-ink-900">
-                  {cam.status === "denied"
-                    ? "相機還沒打開"
-                    : "這台裝置找不到相機"}
-                </p>
-                <p className="mt-1 text-[13px] text-ink-500">
-                  沒關係，從相簿選一張也可以
-                </p>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => captureRef.current?.click()}
-              className="snap-press mt-5 flex h-11 items-center gap-2 rounded-full bg-ink-900 px-5 text-[15px] font-semibold text-white"
+        {!composing &&
+          (cam.status === "denied" || cam.status === "unavailable") && (
+            <div
+              className={cn(
+                "absolute inset-0 flex flex-col items-center bg-sun-100 px-10 text-center",
+                session ? "justify-start pt-28" : "justify-center"
+              )}
             >
-              <ImageIcon size={18} /> 選一張照片
-            </button>
-            {cam.status === "denied" && (
+              {!session && (
+                <>
+                  <span className="text-[52px] leading-none" aria-hidden>
+                    🙈
+                  </span>
+                  <p className="mt-4 text-[17px] font-bold text-ink-900">
+                    {cam.status === "denied"
+                      ? "相機還沒打開"
+                      : "這台裝置找不到相機"}
+                  </p>
+                  <p className="mt-1 text-[13px] text-ink-500">
+                    沒關係，從相簿選一張也可以
+                  </p>
+                </>
+              )}
               <button
                 type="button"
-                onClick={cam.retry}
-                className="mt-3 text-[13px] text-ink-500 underline underline-offset-4"
+                onClick={() => captureRef.current?.click()}
+                className="snap-press mt-5 flex h-11 items-center gap-2 rounded-full bg-ink-900 px-5 text-[15px] font-semibold text-white"
               >
-                再試一次相機
+                <ImageIcon size={18} /> 選一張照片
               </button>
-            )}
-          </div>
-        )}
+              {cam.status === "denied" && (
+                <button
+                  type="button"
+                  onClick={cam.retry}
+                  className="mt-3 text-[13px] text-ink-500 underline underline-offset-4"
+                >
+                  再試一次相機
+                </button>
+              )}
+            </div>
+          )}
 
         {shot && (
           <img
@@ -492,7 +553,7 @@ export function SnapScreen() {
         )}
 
         {/* 數量型：這次做了多少 */}
-        {shot &&
+        {composing &&
           mode === "checkin" &&
           task &&
           task.trackingType === "quantity" &&
@@ -548,19 +609,27 @@ export function SnapScreen() {
         {/* 方框角落的小按鈕：相簿／重拍（左下）、換鏡頭（右下） */}
         {!busy && (
           <div className="pointer-events-none absolute inset-x-3 bottom-3 flex justify-between">
-            {shot ? (
-              <FrameButton label="重拍" onClick={reset}>
+            {composing ? (
+              <FrameButton label={shot ? "重拍" : "回到相機"} onClick={reset}>
                 <X size={20} />
               </FrameButton>
             ) : (
-              <FrameButton
-                label="從相簿選"
-                onClick={() => galleryRef.current?.click()}
-              >
-                <ImageIcon size={19} />
-              </FrameButton>
+              <span className="flex gap-2">
+                <FrameButton
+                  label="從相簿選"
+                  onClick={() => galleryRef.current?.click()}
+                >
+                  <ImageIcon size={19} />
+                </FrameButton>
+                <FrameButton
+                  label="不拍照，只打字"
+                  onClick={() => setTextMode(true)}
+                >
+                  <span className="text-[15px] font-black">Aa</span>
+                </FrameButton>
+              </span>
             )}
-            {!shot && cam.status === "live" && (
+            {!composing && cam.status === "live" && (
               <FrameButton label="換鏡頭" onClick={cam.flip}>
                 <RefreshCcw size={19} />
               </FrameButton>
@@ -587,8 +656,14 @@ export function SnapScreen() {
 
       {/* 快門：就是底部導覽中間那顆。相機在畫面上時浮起來變成快門；往下滑就收回成相機鍵 */}
       <div
-        className="pointer-events-none fixed inset-x-0 z-40 flex justify-center"
-        style={{ bottom: "calc(var(--app-nav-h) - 2.6rem)" }}
+        className={cn(
+          "pointer-events-none fixed inset-x-0 z-40 flex flex-col items-center",
+          (docked || shutterTop === null) &&
+            "bottom-[calc(var(--app-nav-h)-2.6rem)]"
+        )}
+        style={
+          docked || shutterTop === null ? undefined : { top: shutterTop - 30 }
+        }
       >
         {docked ? (
           <button
@@ -600,32 +675,48 @@ export function SnapScreen() {
             <Camera size={30} strokeWidth={2.2} aria-hidden />
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={() => void (shot ? send() : shoot())}
-            disabled={busy}
-            aria-label={
-              shot ? `送出・${MODE_LABEL[mode]}` : `拍照・${MODE_LABEL[mode]}`
-            }
-            className={cn(
-              "snap-press snap-press-big snap-float-up pointer-events-auto flex h-[92px] w-[92px] items-center justify-center rounded-full border-[5px] bg-mist p-[5px] shadow-[0_12px_28px_rgb(20_60_110/0.22)]",
-              tone.ring
-            )}
-          >
+          <>
+            {/* 模式小標：出發／抵達／打卡／分享 */}
             <span
               className={cn(
-                "flex h-full w-full flex-col items-center justify-center rounded-full text-[17px] font-bold transition-colors duration-200",
-                shot ? cn(tone.fill, "text-white") : "bg-white text-ink-900"
+                "mb-1.5 rounded-full px-3 py-1 text-[12px] font-bold shadow-card",
+                composing
+                  ? cn(tone.fill, "text-white")
+                  : "bg-white text-ink-700"
               )}
             >
-              {shot ? (
-                <Send size={18} className="mb-0.5" />
-              ) : (
-                <Camera size={20} className="mb-0.5 text-ink-500" aria-hidden />
-              )}
-              {MODE_LABEL[mode]}
+              {composing ? `送出・${MODE_LABEL[mode]}` : MODE_LABEL[mode]}
             </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => void (composing ? send() : shoot())}
+              disabled={busy}
+              aria-label={
+                composing
+                  ? `送出・${MODE_LABEL[mode]}`
+                  : `拍照・${MODE_LABEL[mode]}`
+              }
+              className={cn(
+                "snap-press snap-press-big snap-float-up pointer-events-auto flex h-[92px] w-[92px] items-center justify-center rounded-full border-[5px] bg-mist p-[5px] shadow-[0_12px_28px_rgb(20_60_110/0.22)]",
+                tone.ring
+              )}
+            >
+              <span
+                className={cn(
+                  "flex h-full w-full flex-col items-center justify-center rounded-full text-[17px] font-bold transition-colors duration-200",
+                  composing
+                    ? cn(tone.fill, "text-white")
+                    : "bg-white text-ink-900"
+                )}
+              >
+                {composing ? (
+                  <Send size={28} />
+                ) : (
+                  <Mascot mood="happy" size={62} title="拍照" />
+                )}
+              </span>
+            </button>
+          </>
         )}
       </div>
 
@@ -761,7 +852,7 @@ function RunningOverlay({
                 "top-6 items-start",
                 session.startPhoto ? "left-[108px]" : "left-5"
               )
-            : "inset-x-0 bottom-0 items-center bg-gradient-to-t from-ink-900/60 to-transparent pt-16 pb-6"
+            : "inset-0 items-center justify-center bg-ink-900/25 pb-10"
         )}
       >
         {!compact && (
