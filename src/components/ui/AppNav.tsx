@@ -34,33 +34,72 @@ export function AppNav() {
   return (
     <>
       <div aria-hidden className="h-[var(--app-nav-h)]" />
-      <nav aria-label="主要導覽" className="pointer-events-none fixed inset-x-0 bottom-0 z-30">
-        <div className="pb-safe pointer-events-auto mx-auto max-w-lg rounded-t-[2rem] bg-white/90 shadow-[0_-6px_24px_rgb(110_70_40/0.08)] backdrop-blur-md">
+      <nav
+        aria-label="主要導覽"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30"
+      >
+        <div className="pb-safe pointer-events-auto mx-auto max-w-lg rounded-t-[2rem] bg-white/90 shadow-[0_-6px_24px_rgb(20_60_110/0.08)] backdrop-blur-md">
           <ul className="grid h-[4.25rem] grid-cols-3 items-center px-6">
             <li className="flex justify-center">
-              <NavLink href="/rooms" label="旅程" active={at("/rooms") || at("/explore")}>
+              <NavLink
+                href="/rooms"
+                label="旅程"
+                active={at("/rooms") || at("/explore")}
+              >
                 <Sailboat size={24} strokeWidth={2.2} aria-hidden />
               </NavLink>
             </li>
             <li className="flex justify-center">
-              <Link
-                href="/snap"
-                aria-label={unseen ? `快門：拍一張（${unseen} 位朋友有新照片）` : "快門：拍一張"}
-                aria-current={onSnap ? "page" : undefined}
-                onClick={() => {
-                  if (onSnap) window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-                className="press bg-snap relative -mt-9 inline-flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full text-white shadow-[0_10px_24px_rgb(31_149_242/0.42)] ring-[5px] ring-mist focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sea-500"
-              >
-                <Camera size={30} strokeWidth={2.2} aria-hidden />
-                {unseen > 0 && (
-                  <span aria-hidden className="absolute top-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-coral-400 ring-[3px] ring-white" />
-                )}
-              </Link>
+              {onSnap ? (
+                /* 在相機頁：快門鍵已經在畫面上，這裡只當一般分頁（不再凸出一顆大按鈕，免得重複又擋到快門） */
+                <NavLink
+                  href="/snap"
+                  label="拍照"
+                  active
+                  onClick={() =>
+                    window.scrollTo({ top: 0, behavior: "smooth" })
+                  }
+                >
+                  <span className="relative">
+                    <Camera size={24} strokeWidth={2.2} aria-hidden />
+                    {unseen > 0 && (
+                      <span
+                        aria-hidden
+                        className="absolute -top-0.5 -right-1 h-2.5 w-2.5 rounded-full bg-coral-400 ring-2 ring-white"
+                      />
+                    )}
+                  </span>
+                </NavLink>
+              ) : (
+                <Link
+                  href="/snap"
+                  aria-label={
+                    unseen
+                      ? `快門：拍一張（${unseen} 位朋友有新照片）`
+                      : "快門：拍一張"
+                  }
+                  className="press bg-snap relative -mt-9 inline-flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full text-white shadow-[0_10px_24px_rgb(31_149_242/0.42)] ring-[5px] ring-mist focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sea-500"
+                >
+                  <Camera size={30} strokeWidth={2.2} aria-hidden />
+                  {unseen > 0 && (
+                    <span
+                      aria-hidden
+                      className="absolute top-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-coral-400 ring-[3px] ring-white"
+                    />
+                  )}
+                </Link>
+              )}
             </li>
             <li className="flex justify-center">
               <NavLink href="/me" label="我" active={at("/me")}>
-                <ProfileAvatar profile={me} size="sm" className={cn("ring-2 transition-shadow", at("/me") ? "ring-sea-500" : "ring-transparent")} />
+                <ProfileAvatar
+                  profile={me}
+                  size="sm"
+                  className={cn(
+                    "ring-2 transition-shadow",
+                    at("/me") ? "ring-sea-500" : "ring-transparent"
+                  )}
+                />
               </NavLink>
             </li>
           </ul>
@@ -70,14 +109,27 @@ export function AppNav() {
   );
 }
 
-function NavLink({ href, label, active, children }: { href: string; label: string; active: boolean; children: React.ReactNode }) {
+function NavLink({
+  href,
+  label,
+  active,
+  onClick,
+  children,
+}: {
+  href: string;
+  label: string;
+  active: boolean;
+  onClick?: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <Link
       href={href}
+      onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
         "press flex min-h-12 min-w-16 flex-col items-center justify-center gap-0.5 rounded-2xl text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-sea-500",
-        active ? "text-sea-600" : "text-ink-500",
+        active ? "text-sea-600" : "text-ink-500"
       )}
     >
       {children}
