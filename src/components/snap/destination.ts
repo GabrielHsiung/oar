@@ -48,11 +48,22 @@ export function todayTasks(s: PrototypeState, roomId: string): { task: Task; sch
     .sort((a, b) => Number(b.scheduled) - Number(a.scheduled));
 }
 
+/**
+ * 相機頁轉盤上的任務：今天有排的（含「只有今天」的課表任務）；
+ * 今天一件都沒排的話，列出所有不是「只在別天」的任務，免得轉盤空空的
+ */
+export function stripTasks(s: PrototypeState, roomId: string): { task: Task; done: boolean }[] {
+  const list = todayTasks(s, roomId);
+  const today = list.filter((x) => x.scheduled);
+  const use = today.length ? today : list.filter((x) => !x.task.onlyDate);
+  return use.map(({ task, done }) => ({ task, done }));
+}
+
 /** 房間的預設任務：今天有排、還沒完成的（時間型優先，拍照就能出發） */
 export function defaultTaskFor(s: PrototypeState, roomId: string): string | null {
-  const list = todayTasks(s, roomId);
-  const open = list.filter((x) => x.scheduled && !x.done);
-  return (open.find((x) => x.task.trackingType === "time") ?? open[0] ?? list.find((x) => x.scheduled) ?? list[0])?.task.id ?? null;
+  const list = stripTasks(s, roomId);
+  const open = list.filter((x) => !x.done);
+  return (open.find((x) => x.task.trackingType === "time") ?? open[0] ?? list[0])?.task.id ?? null;
 }
 
 /** 決定目前的目的地：計時中 → 計時的那個；否則用上次選的（還有效的話）；再不然挑一個 */
@@ -62,7 +73,7 @@ export function resolveDest(s: PrototypeState, picked: Dest | null, session: Tas
   if (!rooms.length) return null;
   const room = rooms.find((r) => r.id === picked?.roomId);
   if (room && picked) {
-    const ok = picked.taskId === null || getMyTasks(s, room.id).some((t) => t.id === picked.taskId);
+    const ok = picked.taskId === null || stripTasks(s, room.id).some((x) => x.task.id === picked.taskId);
     return { roomId: room.id, taskId: ok ? picked.taskId : defaultTaskFor(s, room.id) };
   }
   return { roomId: rooms[0].id, taskId: defaultTaskFor(s, rooms[0].id) };

@@ -2,6 +2,7 @@
 
 import {
   KeyRound,
+  Loader2,
   LogIn,
   Mail,
   MailCheck,
@@ -20,8 +21,9 @@ import { Card, IconTile } from "@/components/ui/App";
 import { Page } from "@/components/ui/Layout";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { EMAIL_RE } from "./email";
-import { GOOGLE_OFF_MESSAGE, GoogleLoginButton } from "./GoogleLogin";
-import { isNativeApp } from "@/lib/native";
+import { GOOGLE_OFF_MESSAGE, GoogleLoginButton, NATIVE_GOOGLE_ERRORS } from "./GoogleLogin";
+import { isNativeApp, nativeOAuthAvailable } from "@/lib/native";
+import { useNativeOAuthCallback } from "./native-oauth";
 import { needsWelcome, welcomeHref } from "./needs-welcome";
 import { safeNextPath } from "./next-path";
 
@@ -52,8 +54,13 @@ export function MagicLinkLogin() {
   const urlError = params.get("error");
 
   const [email, setEmail] = useState("");
+  // native：在 App 裡（以驗證碼為主）；nativeGoogle：這個 App 版本支援系統瀏覽器 Google 登入
   const [native, setNative] = useState(false);
-  useEffect(() => setNative(isNativeApp()), []);
+  const [nativeGoogle, setNativeGoogle] = useState(false);
+  useEffect(() => {
+    setNative(isNativeApp());
+    setNativeGoogle(nativeOAuthAvailable());
+  }, []);
   const [emailError, setEmailError] = useState<string>();
   const [sentTo, setSentTo] = useState<string>();
   const [sending, setSending] = useState(false);
@@ -61,6 +68,8 @@ export function MagicLinkLogin() {
   const [now, setNow] = useState(() => Date.now());
 
   const [googleError, setGoogleError] = useState<string>();
+  // App：Google 登入完成、從系統瀏覽器回到 App 時，在這裡兌換登入
+  const completingGoogle = useNativeOAuthCallback((err) => setGoogleError(NATIVE_GOOGLE_ERRORS[err]));
 
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string>();
@@ -115,9 +124,13 @@ export function MagicLinkLogin() {
 
   const submitCode = async (e: React.FormEvent) => {
     e.preventDefault();
+    await verify(code);
+  };
+
+  const verify = async (raw: string) => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !sentTo || verifying) return;
-    const token = code.replace(/\D/g, "");
+    const token = raw.replace(/\D/g, "");
     if (token.length !== 6) {
       setCodeError("請輸入信中的 6 位數驗證碼。");
       return;
@@ -144,6 +157,17 @@ export function MagicLinkLogin() {
     window.location.assign(target);
   };
 
+  if (completingGoogle) {
+    return (
+      <Page className="flex min-h-dvh flex-col items-center justify-center gap-4 pb-10">
+        <Loader2 size={36} className="animate-spin text-sea-500" aria-hidden />
+        <p role="status" className="text-[15px] font-medium text-ink-700">
+          Google 登入中…
+        </p>
+      </Page>
+    );
+  }
+
   return (
     <Page className="flex min-h-dvh flex-col pt-14 pb-10">
       {!sentTo ? (
@@ -162,8 +186,8 @@ export function MagicLinkLogin() {
             </Card>
           )}
 
-          {/* App 裡 Google 會擋內嵌瀏覽器登入，所以只在網頁版顯示 */}
-          {!native && (
+          {/* App 裡 Google 會擋內嵌 WebView 登入；新版 App 改用系統瀏覽器登入，舊版 App（沒有 Browser 外掛）才隱藏 */}
+          {(!native || nativeGoogle) && (
             <div className="mt-8">
               <GoogleLoginButton next={next} onError={setGoogleError} />
               {googleError && (
@@ -223,6 +247,8 @@ export function MagicLinkLogin() {
                 ? "寄送中…"
                 : remaining > 0
                 ? `${remaining} 秒後可再寄`
+                : native
+                ? "寄送驗證碼"
                 : "寄送登入連結"}
             </BigButton>
           </form>
@@ -244,7 +270,7 @@ export function MagicLinkLogin() {
           <form onSubmit={submitCode} noValidate className="mt-8">
             <p className="mb-3 flex items-center justify-center gap-1.5 text-[13px] font-medium text-ink-500">
               <KeyRound size={16} aria-hidden />
-              點信中連結，或輸入 6 位數驗證碼
+              {native ? "輸入信中的 6 位數驗證碼" : "點信中連結，或輸入 6 位數驗證碼"}
             </p>
             <CodeBoxes
               id="otp"
@@ -254,9 +280,13 @@ export function MagicLinkLogin() {
               autoComplete="one-time-code"
               pattern="[0-9]*"
               invalid={Boolean(codeError)}
+              autoFocus={native}
               onChange={(raw) => {
-                setCode(raw.replace(/\D/g, "").slice(0, 6));
+                const digits = raw.replace(/\D/g, "").slice(0, 6);
+                setCode(digits);
                 if (codeError) setCodeError(undefined);
+                // 輸入（或自動填入）滿 6 碼就直接驗證
+                if (digits.length === 6 && digits !== code) void verify(digits);
               }}
             />
             <ErrorText className="text-center">{codeError}</ErrorText>
@@ -291,6 +321,12 @@ export function MagicLinkLogin() {
               換 Email
             </BigButton>
           </div>
+
+          {native && (
+            <p className="mt-6 text-center text-[12px] leading-relaxed text-ink-500">
+              在 App 裡請輸入驗證碼。點信中的連結會在手機瀏覽器登入，不會登入 App。
+            </p>
+          )}
 
           <p className="mt-auto pt-10 text-center text-[12px] text-ink-500">
             沒收到？看看垃圾郵件匣

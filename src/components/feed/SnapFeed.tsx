@@ -11,7 +11,7 @@ import { PostCard } from "./PostCard";
 const PAGE = 20;
 
 /** 沒有照片時：一台小相機和幾顆閃光 */
-function EmptyFeed() {
+export function EmptyFeed() {
   return (
     <div className="anim-in flex flex-col items-center px-6 py-12 text-center">
       <div className="relative mb-4 h-28 w-28">

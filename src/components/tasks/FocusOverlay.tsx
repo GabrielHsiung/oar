@@ -1,11 +1,12 @@
 "use client";
 
 import { Coffee, Minimize2, NotebookPen, Pause, Play, SkipForward, Square } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ProgressRing } from "@/components/ui/App";
 import { TimerScene } from "@/components/timer/TimerScene";
-import { BREAK_PRESETS, WORK_PRESETS, formatCountdown, usePomodoro } from "@/components/timer/usePomodoro";
+import { BREAK_RANGE, WORK_RANGE, formatCountdown, usePomodoro } from "@/components/timer/usePomodoro";
+import { WheelPicker } from "@/components/timer/WheelPicker";
 import { cn } from "@/lib/cn";
 import { formatMinutes, formatStopwatch } from "@/lib/format";
 import { useNow } from "@/lib/hooks/useNow";
@@ -17,6 +18,8 @@ import { RoundButton } from "./TaskCard";
  * 專注模式：全螢幕深 sea 底、依房間封面的計時動畫、大圓環、底部暫停／結束。
  * - 自由計時：有目標時圓環是「今日累積 / 目標」，沒有目標時一圈代表一小時。
  * - 番茄鐘：專注倒數（只算專注時間）→ 自動暫停休息 → 提示繼續下一輪。
+ * - 切換兩種方式不會開始／暫停計時，也不會重置番茄鐘進度（見 usePomodoro.setMode）。
+ * - 專注／休息長度用橫向轉盤調整。
  */
 export function FocusOverlay({
   title,
@@ -107,8 +110,8 @@ export function FocusOverlay({
       </div>
 
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center gap-3 px-5 py-3">
-        <TimerScene cover={cover} running={running} height={128} />
-        <ProgressRing ratio={ratio} size={232} stroke={11} tone={resting ? "sun" : "white"} track="rgb(255 255 255 / 0.15)">
+        <TimerScene cover={cover} running={running} height={isPomo ? 96 : 128} />
+        <ProgressRing ratio={ratio} size={isPomo ? 212 : 232} stroke={11} tone={resting ? "sun" : "white"} track="rgb(255 255 255 / 0.15)">
           <span className="flex flex-col items-center">
             <span className="flex items-center gap-1.5 text-[13px] font-medium text-white/80">
               {resting ? <Coffee size={13} aria-hidden /> : running ? <span className="h-2 w-2 rounded-full bg-white" aria-hidden /> : <Pause size={13} aria-hidden />}
@@ -134,10 +137,7 @@ export function FocusOverlay({
         </ProgressRing>
 
         {isPomo ? (
-          <div className="w-full space-y-2">
-            <PresetRow label="專注" unit="分" values={WORK_PRESETS} value={pomo.state.work} onChange={pomo.setWork} />
-            <PresetRow label="休息" unit="分" values={BREAK_PRESETS} value={pomo.state.brk} onChange={pomo.setBreak} />
-          </div>
+          <LengthPicker work={pomo.state.work} brk={pomo.state.brk} resting={resting} onWork={pomo.setWork} onBreak={pomo.setBreak} />
         ) : (
           <p className="text-center text-[13px] text-white/70">一步一步，往目標前進</p>
         )}
@@ -228,40 +228,56 @@ function DarkToggle<T extends string>({
   );
 }
 
-function PresetRow({
-  label,
-  unit,
-  values,
-  value,
-  onChange,
+/** 專注／休息長度：上面兩顆小切換（顯示目前的值），下面一條橫向轉盤 */
+function LengthPicker({
+  work,
+  brk,
+  resting,
+  onWork,
+  onBreak,
 }: {
-  label: string;
-  unit: string;
-  values: readonly number[];
-  value: number;
-  onChange: (v: number) => void;
+  work: number;
+  brk: number;
+  resting: boolean;
+  onWork: (v: number) => void;
+  onBreak: (v: number) => void;
 }) {
+  const [which, setWhich] = useState<"work" | "brk">(resting ? "brk" : "work");
+  const tabs = [
+    { key: "work" as const, label: "專注", value: work },
+    { key: "brk" as const, label: "休息", value: brk },
+  ];
   return (
-    <div role="radiogroup" aria-label={`${label}時間`} className="flex items-center justify-center gap-2">
-      <span className="w-9 text-[13px] text-white/70">{label}</span>
-      {values.map((v) => {
-        const on = v === value;
-        return (
-          <button
-            key={v}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            onClick={() => onChange(v)}
-            className={cn(
-              "tabular h-9 min-w-16 rounded-full px-3 text-[14px] font-medium transition-colors",
-              on ? "bg-white/90 text-sea-700" : "bg-white/10 text-white/80",
-            )}
-          >
-            {v} {unit}
-          </button>
-        );
-      })}
+    <div className="w-full">
+      <div role="tablist" aria-label="調整長度" className="mx-auto mb-1.5 flex w-fit gap-1.5">
+        {tabs.map((t) => {
+          const on = which === t.key;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              aria-controls="pomo-wheel"
+              onClick={() => setWhich(t.key)}
+              className={cn(
+                "tabular inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-medium transition-colors",
+                on ? "bg-white text-sea-700" : "bg-white/10 text-white/75",
+              )}
+            >
+              {t.label}
+              <span className="font-bold">{t.value}</span>分
+            </button>
+          );
+        })}
+      </div>
+      <div id="pomo-wheel" role="tabpanel" aria-label={which === "work" ? "專注幾分鐘" : "休息幾分鐘"}>
+        {which === "work" ? (
+          <WheelPicker key="work" label="專注幾分鐘" unit="分鐘" min={WORK_RANGE.min} max={WORK_RANGE.max} value={work} onChange={onWork} />
+        ) : (
+          <WheelPicker key="brk" label="休息幾分鐘" unit="分鐘" min={BREAK_RANGE.min} max={BREAK_RANGE.max} value={brk} onChange={onBreak} />
+        )}
+      </div>
     </div>
   );
 }

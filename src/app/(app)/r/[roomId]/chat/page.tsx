@@ -1,14 +1,18 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChatComposer, type ChatComposerHandle } from "@/components/chat/ChatComposer";
 import { ChatEmpty } from "@/components/chat/ChatEmpty";
 import { ChatHeader } from "@/components/chat/ChatHeader";
-import { buildRows, chatDayLabel } from "@/components/chat/format";
+import { chatDayLabel } from "@/components/chat/format";
+import { InteractionBubble } from "@/components/chat/InteractionBubble";
+import { buildTimeline, roomInteractions, type InteractionTarget } from "@/components/chat/interactions";
 import { MessageBubble } from "@/components/chat/MessageBubble";
 import { RecallSheet } from "@/components/chat/RecallSheet";
+import { PostSheet, type PostRef } from "@/components/feed/PostSheet";
+import { CommentSheet } from "@/components/social/CommentThread";
 import { useRoomDock } from "@/components/room/RoomShell";
 import { Page } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
@@ -34,7 +38,14 @@ export default function ChatPage() {
 
   const room = getRoom(state, roomId);
   const messages = roomMessages(state, roomId);
-  const rows = buildRows(messages);
+  const interactions = useMemo(() => roomInteractions(state, roomId), [state, roomId]);
+  const rows = buildTimeline(messages, interactions);
+  const [openPost, setOpenPost] = useState<PostRef | null>(null);
+  const closePost = useCallback(() => setOpenPost(null), []);
+  // 沒有照片的心得：直接開留言面板（上面放心得摘要）
+  const [openText, setOpenText] = useState<InteractionTarget | null>(null);
+  const [shownText, setShownText] = useState<InteractionTarget | null>(null);
+  if (openText && openText !== shownText) setShownText(openText); // 關閉動畫時內容維持
   const members = getRoomMembers(state, roomId);
   const me = state.currentUserId;
   const people = members.map((m) => m.profile);
@@ -124,25 +135,57 @@ export default function ChatPage() {
           <ChatEmpty onGreet={send} />
         ) : (
           <ul>
-            {rows.map(({ message, day, first, last: isLast }) => (
-              <MessageRow key={message.id} day={day}>
-                <MessageBubble
-                  message={message}
-                  mine={message.userId === me}
-                  sender={getProfile(state, message.userId)}
-                  first={first}
-                  last={isLast}
-                  onRecall={setRecall}
-                  people={people}
-                  meId={me}
-                  onMention={members.some((m) => m.userId === message.userId) ? mention : undefined}
-                />
-              </MessageRow>
-            ))}
+            {rows.map((row) =>
+              row.kind === "interaction" ? (
+                <MessageRow key={row.key} day={row.day}>
+                  <InteractionBubble
+                    item={row.item}
+                    state={state}
+                    onOpen={() => {
+                      const t = row.item.post;
+                      if (t.photo) setOpenPost({ roomId, kind: t.kind, id: t.id });
+                      else setOpenText(t);
+                    }}
+                  />
+                </MessageRow>
+              ) : (
+                <MessageRow key={row.key} day={row.day}>
+                  <MessageBubble
+                    message={row.message}
+                    mine={row.message.userId === me}
+                    sender={getProfile(state, row.message.userId)}
+                    first={row.first}
+                    last={row.last}
+                    onRecall={setRecall}
+                    people={people}
+                    meId={me}
+                    onMention={members.some((m) => m.userId === row.message.userId) ? mention : undefined}
+                  />
+                </MessageRow>
+              ),
+            )}
           </ul>
         )}
       </div>
 
+      <PostSheet target={openPost} onClose={closePost} />
+      <CommentSheet
+        open={!!openText}
+        onClose={() => setOpenText(null)}
+        roomId={roomId}
+        kind={shownText?.kind ?? "journal"}
+        targetId={shownText?.id ?? ""}
+        header={
+          shownText && (
+            <div className="mb-3 rounded-2xl bg-white p-3 ring-1 ring-line">
+              <p className="text-[13px] font-semibold text-ink-500">
+                {shownText.userId === me ? "我的心得" : `${getProfile(state, shownText.userId)?.displayName ?? "成員"} 的心得`}
+              </p>
+              <p className="mt-1 line-clamp-4 text-[15px] leading-relaxed whitespace-pre-wrap text-ink-900">{shownText.excerpt}</p>
+            </div>
+          )
+        }
+      />
       <RecallSheet message={recall} onClose={() => setRecall(null)} onConfirm={confirmRecall} />
 
       {dock &&

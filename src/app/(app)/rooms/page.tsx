@@ -3,11 +3,13 @@
 import { Archive, ArchiveRestore, ChevronDown, Clock, Compass, Plus, Sailboat, Ticket, Trophy, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Children, useEffect, useState } from "react";
 import { Voyage } from "@/components/boat/Voyage";
+import { Mascot } from "@/components/brand/Mascot";
+import { FunMotion } from "@/components/social/fun-motion";
 import { usePublicRooms } from "@/components/explore/usePublicRooms";
 import { RoomTile, TileAction } from "@/components/entry/RoomTile";
-import { ActionTile, AppBar, Card, IconTile, Pill, SectionTitle } from "@/components/ui/App";
+import { ActionTile, Card, IconTile, Pill, SectionTitle } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
 import { formatRelative } from "@/lib/dates";
@@ -32,9 +34,53 @@ function QuickChip({ href, icon: Icon, label, tone }: { href: string; icon: Luci
   );
 }
 
-/** 房間方塊的兩欄格子（間距 12px） */
+/**
+ * 拍立得牆：兩欄、右欄往下錯開，像隨手貼在牆上的照片（依序左右交錯放，閱讀順序不亂）。
+ * 背景是很淡的點點格紙。
+ */
 function TileGrid({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <ul className={cn("stagger grid grid-cols-2 gap-3", className)}>{children}</ul>;
+  const items = Children.toArray(children);
+  const cols = [items.filter((_, i) => i % 2 === 0), items.filter((_, i) => i % 2 === 1)];
+  return (
+    <div
+      className={cn(
+        "-mx-2 grid grid-cols-2 items-start gap-x-4 rounded-[28px] px-3 pt-5 pb-4",
+        "bg-[radial-gradient(var(--color-sand-300)_1px,transparent_1.2px)] bg-[size:16px_16px]",
+        className,
+      )}
+    >
+      {cols.map((col, c) =>
+        col.length ? (
+          <ul key={c} className={cn("stagger flex flex-col gap-7", c === 1 && "pt-9")}>
+            {col}
+          </ul>
+        ) : null,
+      )}
+    </div>
+  );
+}
+
+/** 標頭：小海豹揮手＋依時段打招呼 */
+function Greeting({ name, running }: { name?: string; running: number }) {
+  const h = new Date().getHours();
+  const hello = h < 5 ? "夜深了" : h < 11 ? "早安" : h < 14 ? "午安" : h < 18 ? "午後好" : "晚安";
+  const line = running > 0 ? `${running} 位夥伴計時中，一起衝！` : "今天也拍一張吧 📸";
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      <span className="relative -ml-1 shrink-0">
+        <span className="absolute inset-1 rounded-full bg-sun-100" aria-hidden />
+        <Mascot mood="wave" size={56} className="relative" title="拍拍揮手" />
+      </span>
+      <div className="min-w-0">
+        <p className="flex items-center gap-1.5 truncate text-[13px] font-semibold text-ink-500">
+          {hello}{name ? `，${name}` : ""}
+          <PrototypeBadge />
+        </p>
+        <h1 className="text-[26px] leading-tight font-extrabold tracking-wide text-ink-900">旅程</h1>
+        <p className="truncate text-[13px] text-ink-500">{line}</p>
+      </div>
+    </div>
+  );
 }
 
 /** 我的申請（還在等房主核可的）；房名從公開房間清單拿（非成員的房間不在 state.rooms 裡） */
@@ -137,7 +183,7 @@ function ArchivedRooms() {
   );
 }
 
-/** B-3 旅程（v8）：兩欄方塊（像 PicPet）；右上「＋ 新房間」，標題下加入／找新夥伴；抵達了、申請、封存在下面 */
+/** B-3 旅程（v10）：拍立得牆（歪歪的、錯開的兩欄）；右上「＋ 新房間」，標題下加入／找新夥伴；抵達了、申請、封存在下面 */
 export default function RoomsPage() {
   const { state } = usePrototype();
   const rooms = getMyRooms(state);
@@ -146,6 +192,9 @@ export default function RoomsPage() {
   const me = getProfile(state, state.currentUserId);
   const router = useRouter();
   const archive = useArchive();
+  const runningCount = state.sessions.filter(
+    (x) => x.status === "running" && x.userId !== state.currentUserId && active.some((r) => r.id === x.roomId),
+  ).length;
 
   // 桌面捷徑：/rooms?quick=timer → 正在計時的房間（或第一個進行中房間）的任務頁；quick=chat → 聊天
   const firstActive = active[0]?.id;
@@ -167,24 +216,17 @@ export default function RoomsPage() {
 
   return (
     <Page className="pb-8">
-      <AppBar
-        title="旅程"
-        subtitle={
-          <span className="inline-flex items-center gap-1.5">
-            {me ? `嗨，${me.displayName}` : "拍拍"}
-            <PrototypeBadge />
-          </span>
-        }
-        actions={
-          <Link
-            href="/rooms/new"
-            className="press bg-snap inline-flex h-11 items-center gap-1 rounded-full pr-4 pl-3 text-[15px] font-bold text-white shadow-[var(--shadow-card)] focus-visible:outline-2 focus-visible:outline-sea-500"
-          >
-            <Plus size={18} strokeWidth={2.6} aria-hidden />
-            新房間
-          </Link>
-        }
-      />
+      <FunMotion />
+      <header className="flex items-center gap-2 pt-4 pb-3">
+        <Greeting name={me?.displayName} running={runningCount} />
+        <Link
+          href="/rooms/new"
+          className="press bg-snap inline-flex h-11 shrink-0 items-center gap-1 rounded-full pr-4 pl-3 text-[15px] font-bold text-white shadow-[var(--shadow-card)] focus-visible:outline-2 focus-visible:outline-sea-500"
+        >
+          <Plus size={18} strokeWidth={2.6} aria-hidden />
+          新房間
+        </Link>
+      </header>
 
       {rooms.length === 0 ? (
         <>
@@ -199,7 +241,7 @@ export default function RoomsPage() {
         </>
       ) : (
         <>
-          <div className="mb-4 flex gap-2">
+          <div className="mb-3 flex gap-2">
             <QuickChip href="/join" icon={Ticket} label="加入" tone="sun" />
             <QuickChip href="/explore" icon={Compass} label="找新夥伴" tone="leaf" />
           </div>

@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { formatAmount, formatMinutes } from "@/lib/format";
 import { checklistFor, isDailyChecklist, isPlanTask } from "@/lib/selectors";
 import { usePrototype, type NewTaskInput } from "@/lib/store/prototype-store";
-import type { InputMode, Room, Task, TrackingType } from "@/lib/types";
+import type { DateKey, InputMode, Room, Task, TrackingType } from "@/lib/types";
 import { TYPE_ICON } from "./meta";
 import {
   DEFAULT_SCHEDULE,
@@ -20,6 +20,7 @@ import {
   scheduleSummary,
   scheduleToInput,
   scheduleValid,
+  shortDate,
   type ScheduleValue,
 } from "./SchedulePicker";
 
@@ -62,6 +63,7 @@ export function TaskFormSheet({
   room,
   task,
   personal,
+  presetDate,
   onPlanCreated,
 }: {
   open: boolean;
@@ -69,13 +71,21 @@ export function TaskFormSheet({
   room: Room;
   task?: Task;
   personal: boolean;
+  /** 新增時預設「只有這天」（課表式：替某一天加任務） */
+  presetDate?: DateKey;
   /** 新建了「每日計畫」清單（給任務名稱），讓外面接著打開排計畫 */
   onPlanCreated?: (title: string) => void;
 }) {
-  const title = task ? "編輯任務" : personal ? "加我的小任務" : "新增共同任務";
+  const title = task
+    ? "編輯任務"
+    : presetDate
+      ? `${shortDate(presetDate)} 這天的${personal ? "小任務" : "共同任務"}`
+      : personal
+        ? "加我的小任務"
+        : "新增共同任務";
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      {open && <TaskForm room={room} task={task} personal={personal} onDone={onClose} onPlanCreated={onPlanCreated} />}
+      {open && <TaskForm room={room} task={task} personal={personal} presetDate={presetDate} onDone={onClose} onPlanCreated={onPlanCreated} />}
     </Sheet>
   );
 }
@@ -84,12 +94,14 @@ function TaskForm({
   room,
   task,
   personal,
+  presetDate,
   onDone,
   onPlanCreated,
 }: {
   room: Room;
   task?: Task;
   personal: boolean;
+  presetDate?: DateKey;
   onDone: () => void;
   onPlanCreated?: (title: string) => void;
 }) {
@@ -103,10 +115,12 @@ function TaskForm({
   const [unit, setUnit] = useState(task?.trackingType === "quantity" && !task.simpleCheck ? task.unit : "");
   const [counts, setCounts] = useState(task?.countsTowardRoom ?? false);
   const [inputMode, setInputMode] = useState<InputMode>(task?.inputMode ?? "amount");
-  const [schedule, setSchedule] = useState<ScheduleValue>(() => (task ? scheduleFromTask(task) : { ...DEFAULT_SCHEDULE }));
+  const [schedule, setSchedule] = useState<ScheduleValue>(() =>
+    task ? scheduleFromTask(task) : presetDate ? { ...DEFAULT_SCHEDULE, kind: "once", date: presetDate } : { ...DEFAULT_SCHEDULE },
+  );
   const wasDaily = task ? isDailyChecklist(state, task) : false;
   const wasPlan = task ? isPlanTask(state, task) : false;
-  const [listMode, setListMode] = useState<ListMode>(wasPlan ? "plan" : (task ? wasDaily : personal) ? "daily" : "list");
+  const [listMode, setListMode] = useState<ListMode>(wasPlan ? "plan" : (task ? wasDaily : personal || Boolean(presetDate)) ? "daily" : "list");
   const daily = listMode !== "list";
   const isPlan = listMode === "plan";
   const [items, setItems] = useState<string[]>([]);
@@ -117,8 +131,9 @@ function TaskForm({
   const hasTarget = (type === "time" || type === "quantity") && !simple;
   const isDaily = type === "checklist" && daily;
   const isPlanMode = type === "checklist" && isPlan;
-  /** 一般清單（里程碑）不分天，不用排程；每日計畫看排了哪幾天 */
-  const showSchedule = type !== "checklist" || (isDaily && !isPlan);
+  /** 一般清單（里程碑）不分天，不用排程（除非是「只有這天」）；每日計畫看排了哪幾天 */
+  const once = schedule.kind === "once";
+  const showSchedule = type !== "checklist" || (isDaily && !isPlan) || (once && !isPlanMode);
   const countable = !personal && canCount(room, kind, isDaily);
   const countsOn = countable && counts;
   /** 計入船的數量型：單位跟房間一樣 */
@@ -130,7 +145,7 @@ function TaskForm({
   /** 新的每日清單至少要一個小項目（每日的設定存在項目上） */
   const itemsOk = editing || !isDaily || isPlan || items.length > 0 || itemDraft.trim() !== "";
   const valid = title.trim() !== "" && targetOk && unitOk && itemsOk && (!showSchedule || scheduleValid(schedule));
-  const sched = showSchedule ? scheduleToInput(schedule) : { scheduleDays: [], timesPerWeek: null };
+  const sched = showSchedule ? scheduleToInput(schedule) : { scheduleDays: [], timesPerWeek: null, onlyDate: null };
 
   /** 一行人話摘要 */
   const how = simple
@@ -146,7 +161,7 @@ function TaskForm({
           : targetNum > 0
             ? `每次 ${type === "time" ? formatMinutes(targetNum) : formatAmount(targetNum, finalUnit || "")}`
             : "記下做了多少";
-  const summary = type === "checklist" && (!isDaily || isPlan) ? how : scheduleSummary(schedule, how);
+  const summary = showSchedule ? scheduleSummary(schedule, how) : how;
 
   const addItem = () => {
     const t = itemDraft.trim();
@@ -203,7 +218,14 @@ function TaskForm({
       toast(r.error, "error");
       return;
     }
-    toast(personal ? `已加入「${title.trim()}」` : `已新增共同任務「${title.trim()}」`, "success");
+    toast(
+      sched.onlyDate
+        ? `已排到 ${shortDate(sched.onlyDate)}：「${title.trim()}」`
+        : personal
+          ? `已加入「${title.trim()}」`
+          : `已新增共同任務「${title.trim()}」`,
+      "success",
+    );
     onDone();
     if (isPlanMode) {
       if (onPlanCreated) onPlanCreated(title.trim());
@@ -263,7 +285,7 @@ function TaskForm({
       </Field>
 
       {hasTarget && (
-        <Field label={`${personal ? "我的目標" : "房間預設目標"}（${schedule.kind === "daily" ? "每天" : "做的那天"}）`} htmlFor="task-target">
+        <Field label={`${personal ? "我的目標" : "房間預設目標"}（${schedule.kind === "daily" ? "每天" : once ? "那天" : "做的那天"}）`} htmlFor="task-target">
           <div className="flex items-center gap-2">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sun-100 text-sun-700" aria-hidden>
               <Target size={20} />
@@ -426,7 +448,7 @@ function TaskForm({
 
       {showSchedule && (
         <Field label="什麼時候做">
-          <SchedulePicker value={schedule} onChange={setSchedule} />
+          <SchedulePicker value={schedule} onChange={setSchedule} allowOnce />
           {schedule.kind === "days" && !schedule.days.length && <p className="mt-2 text-[13px] text-coral-700">至少選一天</p>}
         </Field>
       )}

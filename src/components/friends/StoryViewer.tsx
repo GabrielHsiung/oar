@@ -13,6 +13,7 @@ import { usePhotoUrl } from "@/lib/photos";
 import { type FeedPost, getRoom, reactionsOf, sessionElapsedSeconds } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { ID } from "@/lib/types";
+import { usePoke } from "./usePoke";
 import { type Friend, markSeen, readSeen, useFriends } from "./useFriends";
 import "./friends.css";
 
@@ -205,6 +206,7 @@ export function StoryViewer({ queue, startIndex, onClose }: { queue: ID[]; start
             <p className="truncate text-[15px] font-semibold">{name}</p>
             {time && <p className="text-[12px] text-white/70">{time}</p>}
           </div>
+          {friend && <PokeButton friend={friend} />}
           <button
             type="button"
             onClick={onClose}
@@ -418,37 +420,49 @@ function ReplyTray({ post, name, onFocusChange }: { post: FeedPost; name: string
   );
 }
 
-function NudgeButton({ friend }: { friend: Friend }) {
-  const { actions } = usePrototype();
-  const toast = useToast();
-  const [sent, setSent] = useState(false);
-  const roomId = friend.session?.roomId ?? friend.roomIds[0];
+/** 標頭的「敲一下」：每個人都有，可以一直敲（對方的設定可能會擋，擋下來會說原因） */
+function PokeButton({ friend }: { friend: Friend }) {
+  const poke = usePoke();
+  const [n, setN] = useState(0);
   const name = friend.profile?.displayName ?? "夥伴";
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (poke(friend)) setN((x) => x + 1);
+      }}
+      aria-label={`敲${name}一下`}
+      className="friends-press relative flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-[14px] font-bold text-ink-900 shadow-float"
+    >
+      <span key={n} aria-hidden className={cn("inline-block text-[18px]", n > 0 && "friends-wave")}>
+        👋
+      </span>
+      敲一下
+      {n > 0 && (
+        <span key={`f${n}`} aria-hidden className="friends-float-up pointer-events-none absolute -top-1 right-2 text-[18px]">
+          👋
+        </span>
+      )}
+    </button>
+  );
+}
 
-  const nudge = () => {
-    if (!roomId) return;
-    const r = actions.nudge(roomId, friend.userId, NUDGE_TEXT);
-    if (!r.ok) {
-      toast(r.error, "info");
-      if (r.error.includes("剛剛")) setSent(true);
-      return;
-    }
-    navigator.vibrate?.(12);
-    setSent(true);
-    toast(`幫${name}加油了 👋`, "success");
-  };
+function NudgeButton({ friend }: { friend: Friend }) {
+  const poke = usePoke();
+  const [sent, setSent] = useState(0);
 
   return (
     <button
       type="button"
-      onClick={nudge}
-      disabled={sent}
-      className="friends-press flex h-14 w-full items-center justify-center gap-2 rounded-full bg-white text-[17px] font-bold text-ink-900 disabled:bg-white/20 disabled:text-white/80"
+      onClick={() => {
+        if (poke(friend, NUDGE_TEXT)) setSent((x) => x + 1);
+      }}
+      className="friends-press flex h-14 w-full items-center justify-center gap-2 rounded-full bg-white text-[17px] font-bold text-ink-900"
     >
-      <span aria-hidden className="text-[22px]">
-        👋
+      <span key={sent} aria-hidden className={cn("inline-block text-[22px]", sent > 0 && "friends-wave")}>
+        🙌
       </span>
-      {sent ? "已經幫他加油了" : "加油"}
+      {sent ? "再幫他加油一次" : "幫他加油"}
     </button>
   );
 }

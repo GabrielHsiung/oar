@@ -83,6 +83,88 @@
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 2px 12px rgb(0 0 0 / 0.25);
 }
 
+
+/* 敲一下：手揮一揮、往上飄一個 👋、頭像晃一下 */
+@keyframes friends-wave {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  20% {
+    rotate: -22deg;
+  }
+  45% {
+    rotate: 18deg;
+  }
+  70% {
+    rotate: -10deg;
+  }
+}
+.friends-wave {
+  transform-origin: 70% 80%;
+  animation: friends-wave 560ms ease-in-out;
+}
+@keyframes friends-float-up {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(0.8);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-34px) scale(1.25);
+  }
+}
+.friends-float-up {
+  animation: friends-float-up 800ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes friends-shake {
+  0%,
+  100% {
+    translate: 0;
+  }
+  20% {
+    translate: -4px 0;
+  }
+  40% {
+    translate: 4px 0;
+  }
+  60% {
+    translate: -3px 0;
+  }
+  80% {
+    translate: 2px 0;
+  }
+}
+.friends-shake {
+  animation: friends-shake 420ms ease-in-out;
+}
+@keyframes friends-poke-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.25) rotate(-12deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.05) rotate(14deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(1.1);
+  }
+}
+.friends-poke-pop {
+  animation: friends-poke-pop 900ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+/* 長按時的外圈：慢慢收緊，提示「再按一下下就敲了」 */
+.friends-holding {
+  scale: 0.9;
+  transition: scale 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .friends-press,
   .friends-press:active:not(:disabled) {
@@ -93,7 +175,18 @@
   .friends-ring-spin,
   .friends-viewer-in,
   .friends-pop,
-  .friends-blink {
+  .friends-blink,
+  .friends-wave,
+  .friends-float-up,
+  .friends-poke-pop,
+  .friends-shake {
     animation: none;
+  }
+  .friends-float-up,
+  .friends-poke-pop {
+    opacity: 0;
+  }
+  .friends-holding {
+    scale: none;
   }
 }

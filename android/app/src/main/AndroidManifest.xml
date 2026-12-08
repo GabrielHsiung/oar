@@ -19,6 +19,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Google 登入回到 App：系統瀏覽器（Custom Tab）登入完成後，Supabase 轉址到
+                 app.paipai.social://auth/callback?code=...，這裡把它接回 App（@capacitor/app 的 appUrlOpen）。
+                 scheme 用 applicationId 佔位符，所以會跟著 native.config.json 的 appId 一起改。 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" android:host="auth" />
+            </intent-filter>
         </activity>
 
         <provider

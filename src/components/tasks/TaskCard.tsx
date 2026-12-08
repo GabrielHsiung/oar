@@ -66,6 +66,7 @@ export function TaskCard({
 }) {
   const { state } = usePrototype();
   const [goalOpen, setGoalOpen] = useState(false);
+  const viewDate = useTaskDate();
   const me = state.currentUserId;
   const meta = task.simpleCheck && task.trackingType === "quantity" ? { icon: CircleCheck, tone: "leaf" as const } : TYPE_ICON[task.trackingType];
   const free = task.trackingType === "free";
@@ -73,7 +74,9 @@ export function TaskCard({
   const hasTarget = !free && target > 0;
   const ringRatio = free ? (done ? 1 : 0) : ratio;
 
-  const canEdit = !readOnly && (personal ? task.ownerId === me : isAdmin(state, room.id, me));
+  /** 未來的日子是預覽（不能記錄），但還是可以編輯、複製、刪除任務（課表式排未來幾天） */
+  const future = viewDate > todayKey() && room.status !== "ended";
+  const canEdit = (!readOnly || future) && (personal ? task.ownerId === me : isAdmin(state, room.id, me));
   /** 一次補登多天：時間型、數量型，每個成員都可以 */
   const canBulk = !readOnly && (task.trackingType === "time" || task.trackingType === "quantity") && (!personal || task.ownerId === me);
   const goalEditable = !readOnly && !personal && !task.simpleCheck && (task.trackingType === "time" || task.trackingType === "quantity");

@@ -23,7 +23,9 @@ const config: CapacitorConfig = {
     url: `${serverUrl}${native.startPath}`,
     // 只有本機開發用 http:// 時才允許明文
     cleartext: isHttp,
-    // 只有自己的網域留在 App 內；其他網址（例如 Google 登入頁）會交給系統瀏覽器開啟。
+    // 只有自己的網域留在 App 內；其他網址會交給系統瀏覽器開啟。
+    // Google 登入：Google 禁止在內嵌 WebView 登入，所以用 @capacitor/browser 開系統瀏覽器，
+    // 完成後經由自訂 scheme `<appId>://auth/callback` 回到 App（docs/NATIVE.md 第 5 節）。
     // Supabase 的 API 呼叫是 fetch，不受這個限制。
     allowNavigation: [serverHost],
     errorPath: "index.html",

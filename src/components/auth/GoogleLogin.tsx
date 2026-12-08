@@ -1,11 +1,21 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { nativeOAuthAvailable, onSystemBrowserClosed } from "@/lib/native";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
+import { startNativeGoogleLogin, type NativeOAuthError } from "./native-oauth";
 
 export const GOOGLE_OFF_MESSAGE = "Google 登入尚未開通，請先用 Email。";
+export const GOOGLE_FAILED_MESSAGE = "Google 登入沒有成功，請再試一次或改用 Email。";
+
+/** App 內 Google 登入失敗的說明 */
+export const NATIVE_GOOGLE_ERRORS: Record<NativeOAuthError, string> = {
+  google_off: GOOGLE_OFF_MESSAGE,
+  google_failed: GOOGLE_FAILED_MESSAGE,
+  google_verifier: "登入逾時或已經完成過了，請在拍拍 App 裡再按一次 Google 登入。",
+};
 
 /** Google 官方四色 G 標誌 */
 function GoogleG({ size = 22 }: { size?: number }) {
@@ -46,9 +56,28 @@ async function googleEnabled(): Promise<boolean> {
   }
 }
 
-/** 大顆白底「使用 Google 帳號登入」按鈕（只在正式模式出現） */
+/**
+ * 大顆白底「使用 Google 帳號登入」按鈕（只在正式模式出現）。
+ * 網頁：整頁跳到 Google，回到 /auth/callback。
+ * App：用系統瀏覽器登入，回到 app.paipai.social://auth/callback（見 native-oauth.ts）。
+ */
 export function GoogleLoginButton({ next, onError }: { next: string; onError: (message: string) => void }) {
   const [busy, setBusy] = useState(false);
+
+  // App：使用者自己關掉系統瀏覽器（取消）時，按鈕恢復可按
+  useEffect(() => {
+    if (!nativeOAuthAvailable()) return;
+    let off = () => {};
+    let cancelled = false;
+    void onSystemBrowserClosed(() => setBusy(false)).then((remove) => {
+      if (cancelled) remove();
+      else off = remove;
+    });
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, []);
 
   const start = async () => {
     const supabase = getSupabaseBrowserClient();
@@ -59,13 +88,22 @@ export function GoogleLoginButton({ next, onError }: { next: string; onError: (m
       onError(GOOGLE_OFF_MESSAGE);
       return;
     }
+    if (nativeOAuthAvailable()) {
+      const err = await startNativeGoogleLogin(next);
+      if (err) {
+        setBusy(false);
+        onError(NATIVE_GOOGLE_ERRORS[err]);
+      }
+      // 成功時系統瀏覽器已開啟；回到 App 後由登入頁的 useNativeOAuthCallback 完成登入
+      return;
+    }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}&via=google` },
     });
     if (error) {
       setBusy(false);
-      onError(/provider is not enabled|unsupported provider/i.test(error.message) ? GOOGLE_OFF_MESSAGE : "Google 登入沒有成功，請再試一次或改用 Email。");
+      onError(/provider is not enabled|unsupported provider/i.test(error.message) ? GOOGLE_OFF_MESSAGE : GOOGLE_FAILED_MESSAGE);
     }
     // 成功時瀏覽器會跳到 Google，保持 busy
   };

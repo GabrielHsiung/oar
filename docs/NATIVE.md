@@ -39,6 +39,10 @@ App 打開後直接載入部署在 Vercel 的網站（`https://oar-hazel.vercel.
 - `capacitor.config.ts`（appId／appName／網址）
 - `android/app/build.gradle`（建置時直接讀：applicationId、App 名稱、versionName）
 - `scripts/native-config.mjs`（寫進 iOS 的 `project.pbxproj` 與 `Info.plist`）
+- `src/lib/native.ts`（Google 登入回 App 的網址 `<appId>://auth/callback`；Android／iOS 的 URL scheme 也自動等於 appId）
+
+> 換 appId 後，記得到 Supabase → Authentication → URL Configuration → Redirect URLs
+> 把 `app.paipai.social://auth/callback` 換成 `<新的 appId>://auth/callback`（見第 5 節 C），否則 App 內 Google 登入回不來。
 
 改完之後：
 
@@ -142,6 +146,7 @@ CAP_SERVER_URL=http://192.168.1.23:3000 npx cap sync
 
 ### 網址導覽
 - 只有 `oar-hazel.vercel.app` 會留在 App 內（`server.allowNavigation`）；其他網址會用系統瀏覽器開啟。
+- Google 登入另外用 `@capacitor/browser` 開系統瀏覽器，再用自訂 scheme `app.paipai.social://auth/callback` 回到 App（見第 5 節）。
 - Supabase 的 API／Realtime 都是 fetch／WebSocket，不受影響；登入狀態（cookie）存在 App 自己的 WebView 裡，跟手機瀏覽器分開。
 - 系統列（狀態列／手勢列）：Capacitor 8 內建 `SystemBars`，網站已有 `viewport-fit=cover` 與
   `env(safe-area-inset-*)`，App 內會正確留白；另外也會注入 `--safe-area-inset-*` CSS 變數可用。
@@ -150,33 +155,137 @@ CAP_SERVER_URL=http://192.168.1.23:3000 npx cap sync
 `src/lib/native.ts`：
 
 ```ts
-import { isNativeApp, nativePlatform, hapticTap } from "@/lib/native";
+import { isNativeApp, nativePlatform, hapticTap, nativeOAuthAvailable } from "@/lib/native";
 if (isNativeApp()) { /* App 內 */ }
+if (nativeOAuthAvailable()) { /* App 內，且這個 App 版本支援系統瀏覽器 OAuth（有 Browser 外掛） */ }
 ```
 
 ---
 
 ## 5. 登入（重要）
 
-目前 `/login`（`src/components/auth/MagicLinkLogin.tsx`）提供三種方式，在 App 內的狀況：
+### 5.1 App 內有哪些登入方式
 
-| 方式 | App 內 | 原因 |
-| --- | --- | --- |
-| **Email 6 位數驗證碼**（`verifyOtp`） | ✅ 可用（建議） | 全部在 App 的 WebView 內完成。 |
-| Email 登入連結（magic link） | ⚠️ 會登入到「手機瀏覽器」而不是 App | 從郵件 App 點連結會開系統瀏覽器，cookie 不會進 App。使用者回到 App 輸入同一封信裡的驗證碼即可。 |
-| Google 登入（`signInWithOAuth`） | ❌ 目前不行 | Google 禁止在內嵌 WebView 登入（`disallowed_useragent`），而且 `accounts.google.com` 會被丟到系統瀏覽器，登入結果回不到 App。 |
+| 方式 | 網頁 | App 內 | 說明 |
+| --- | --- | --- | --- |
+| **Google 帳號** | ✅ | ✅（新版 App） | App 內會打開「系統瀏覽器」登入，完成後自動跳回拍拍 App。 |
+| **Email 6 位數驗證碼** | ✅ | ✅（App 內建議） | App 內按「寄送驗證碼」→ 收信 → 輸入 6 碼（滿 6 碼自動送出）。 |
+| Email 登入連結（magic link） | ✅ | ⚠️ | 從郵件 App 點連結會開「手機瀏覽器」，登入的是瀏覽器不是 App。App 內畫面會提醒改輸入驗證碼。 |
 
-建議（由 main 決定、需要改 src 的部分）：
-1. App 內（`isNativeApp()`）把 Google 按鈕隱藏，並把文案改成「輸入信中的 6 位數驗證碼」為主。
-2. 之後要支援 Google：用 `@capacitor/browser` 開系統瀏覽器做 OAuth（PKCE），
-   `redirectTo` 設成 App Link／Universal Link（例如 `https://oar-hazel.vercel.app/auth/native`）或自訂 scheme
-   （`app.paipai.social://auth`），再用 `@capacitor/app` 的 `appUrlOpen` 拿到 `code` 呼叫
-   `exchangeCodeForSession`。需要在 Supabase → Auth → URL Configuration 加入該 redirect URL。
-   或改用原生 Google Sign-In 外掛拿 ID token → `signInWithIdToken`。
+> 信裡要有 6 位數驗證碼，Supabase 的 Email 範本必須含 `{{ .Token }}`（見 README「Authentication → Emails → Templates」）。
+
+### 5.2 為什麼 App 內的 Google 登入要跳到系統瀏覽器？
+
+拍拍 App 是用 WebView（App 內嵌的網頁元件）顯示網站。**Google 的安全政策禁止在任何 App 的內嵌 WebView 裡登入 Google 帳號**
+（會出現「403 錯誤：disallowed_useragent」），因為內嵌 WebView 理論上可以偷看使用者輸入的密碼。
+這是 Google 對**所有** App 的規定，不是因為拍拍是「假 App」或「只是網頁」——Instagram、LINE 等 App 一樣要遵守。
+
+Google 允許的做法是用**系統瀏覽器**（Android：Chrome Custom Tab；iOS：Safari 登入視窗）登入，
+因為那是使用者信任的瀏覽器，App 看不到裡面的內容。拍拍的流程：
+
+1. 在 App 按「使用 Google 帳號登入」→ 開啟系統瀏覽器的 Google 登入頁。
+2. 選帳號、同意後，Supabase 轉址到 `app.paipai.social://auth/callback?code=…`。
+3. 手機看到這個網址開頭（自訂 URL scheme），就把**拍拍 App 叫回前景**並關掉瀏覽器
+   （iOS 可能先跳「要在『拍拍』中打開嗎？」→ 按「打開」）。
+4. App 用 code 兌換登入狀態（PKCE，`exchangeCodeForSession`），然後進入快門頁（第一次會先到「歡迎上船」設定名稱）。
+
+程式位置：`src/components/auth/native-oauth.ts`（流程）、`src/components/auth/GoogleLogin.tsx`（按鈕）、
+`src/lib/native.ts`（`NATIVE_AUTH_CALLBACK`、`nativeOAuthAvailable()`、系統瀏覽器與 `appUrlOpen` 監聽）、
+`android/app/src/main/AndroidManifest.xml`（intent-filter，scheme＝appId、host＝`auth`）、
+`ios/App/App/Info.plist`（`CFBundleURLTypes`，scheme＝bundle id）。
+scheme 一律等於 `native.config.json` 的 `appId`，改 appId 時**也要改 Supabase 的 Redirect URLs**（見下方 C）。
+
+> 舊版 App（還沒內建 `@capacitor/browser` 外掛的安裝檔）載入新網站時，`nativeOAuthAvailable()` 會回傳 false，
+> Google 按鈕會自動隱藏，只顯示 Email 驗證碼。**要用 App 內 Google 登入，請安裝這次之後 GitHub Actions 建出的新版 App。**
+
+### 5.3 開通 Google 登入（只要做一次，約 15 分鐘，用電腦操作比較方便）
+
+需要：一個 Google 帳號、Supabase 專案的管理權限。以下網址、文字請**完整複製貼上**，不要多空白。
+
+#### A. Google Cloud Console：建立 OAuth 用戶端
+
+1. 用電腦開 <https://console.cloud.google.com/>，登入 Google 帳號。第一次會要你同意服務條款。
+2. 左上角「選取專案」→「新增專案」→ 專案名稱填 `paipai`（任意）→「建立」。建立好後確認左上角已切換到這個專案。
+3. 上方搜尋框輸入「**Google Auth Platform**」（舊版介面叫「OAuth 同意畫面」）並點進去 →「開始使用」（Get started）。
+   - **應用程式資訊**：應用程式名稱 `拍拍`；使用者支援電子郵件選你的 Email →「下一步」。
+   - **目標對象**（Audience）：選「**外部**」（External）→「下一步」。
+   - **聯絡資訊**：填你的 Email →「下一步」。
+   - 勾選同意政策 →「繼續」→「建立」。
+4. 左側選單「**目標對象**」（Audience）：
+   - 「發布狀態」如果是「測試中」（Testing），只有你加進「測試使用者」的帳號能登入。
+     要讓所有人都能用，按「**發布應用程式**」（Publish app）→「確認」。
+     （拍拍只要求 Email／名稱／頭像這些基本權限，發布**不需要** Google 審核。）
+5. 左側選單「**品牌塑造**」（Branding）→「已授權網域」（Authorized domains）→「新增網域」，加入兩個：
+   - `supabase.co`
+   - `oar-hazel.vercel.app`
+   →「儲存」。
+6. 左側選單「**用戶端**」（Clients）→「建立用戶端」（Create client）：
+   - 應用程式類型：**網頁應用程式**（Web application）。⚠️ 不要選 Android／iOS——App 也是透過 Supabase 網頁登入，用的就是這個網頁用戶端。
+   - 名稱：`paipai-supabase`（任意）
+   - 「已授權的 JavaScript 來源」（Authorized JavaScript origins）→「新增 URI」：`https://oar-hazel.vercel.app`
+   - 「**已授權的重新導向 URI**」（Authorized redirect URIs）→「新增 URI」，貼上（一字不差）：
+     ```
+     https://njycmcbibxgbeqhdksrp.supabase.co/auth/v1/callback
+     ```
+   - 按「建立」。
+7. 畫面會顯示「**用戶端 ID**」（Client ID，結尾是 `.apps.googleusercontent.com`）和「**用戶端密鑰**」（Client secret，`GOCSPX-` 開頭）。
+   兩個都先複製到記事本。（密鑰之後只能在「用戶端」頁面重新產生，不要貼到聊天、GitHub 或任何公開的地方。）
+
+#### B. Supabase：開啟 Google 提供者
+
+1. 開 <https://supabase.com/dashboard/project/njycmcbibxgbeqhdksrp>，登入。
+2. 左側「**Authentication**」→「**Sign In / Providers**」（舊介面叫「Providers」）→ 找到「**Google**」點開。
+3. 打開「**Enable Sign in with Google**」開關。
+4. 「Client IDs」貼上 A-7 的**用戶端 ID**；「Client Secret (for OAuth)」貼上**用戶端密鑰**。
+5. 其他選項保持預設（「Skip nonce checks」不要開）。
+6. 下方會顯示「Callback URL (for OAuth)」，應該就是 `https://njycmcbibxgbeqhdksrp.supabase.co/auth/v1/callback`——和 A-6 填的一樣就對了。
+7. 按「**Save**」。
+
+#### C. Supabase：允許登入後回來的網址
+
+1. 同一個 Supabase 專案，左側「**Authentication**」→「**URL Configuration**」。
+2. 「**Site URL**」填 `https://oar-hazel.vercel.app` →「Save changes」。
+3. 「**Redirect URLs**」→「Add URL」，**逐一**加入下面這些（已經有的就跳過）：
+
+   | 網址 | 用途 |
+   | --- | --- |
+   | `app.paipai.social://auth/callback` | **App 內 Google 登入跳回 App**（沒有這個，登入後會跑到網站而不是 App） |
+   | `https://oar-hazel.vercel.app/auth/callback` | 網頁版 Google 登入、Email 登入連結 |
+   | `https://oar-hazel.vercel.app/**` | 同上，允許後面帶 `?next=…`（登入後回到原本那頁） |
+   | `http://localhost:3000/**` | （選用）本機開發 |
+
+   →「Save URLs」。
+
+#### D. 測試
+
+1. **網頁**：電腦或手機瀏覽器開 <https://oar-hazel.vercel.app/login> →「使用 Google 帳號登入」→ 選帳號 → 應該回到拍拍並登入。
+2. **Android App**：到 GitHub Releases `android-latest` 下載**最新**的 APK 安裝 → 登入頁按 Google →
+   Chrome 分頁開啟 → 選帳號 → 自動回到拍拍並登入。
+3. **iOS App**：安裝最新版 → 按 Google → Safari 視窗選帳號 → 「要在『拍拍』中打開嗎？」按「打開」→ 登入完成。
+
+#### 常見錯誤
+
+| 看到 | 原因／解法 |
+| --- | --- |
+| 「Google 登入尚未開通，請先用 Email。」 | B 還沒做或沒按 Save。 |
+| Google 頁面 `Error 400: redirect_uri_mismatch` | A-6 的重新導向 URI 打錯（多了空白、少了 `/auth/v1/callback`）。 |
+| Google 頁面 `Error 403: access_denied`、「應用程式未經驗證／只限測試人員」 | A-4 還在「測試中」：發布應用程式，或把帳號加到測試使用者。 |
+| Google 頁面 `Error 403: disallowed_useragent` | 用到了舊版 App（WebView 內登入）。安裝最新版 App。 |
+| App 內登入後停在網站（瀏覽器裡已登入，App 沒登入） | C 少了 `app.paipai.social://auth/callback`，Supabase 改送去 Site URL。 |
+| App 顯示「登入逾時或已經完成過了…」 | 在 App 裡重新按一次 Google 登入（code 只能用一次、要在同一支手機的 App 內開始）。 |
 
 ---
 
 ## 6. 已知限制
+
+- **App 內 Google 登入**：
+  - 需要安裝內建 `@capacitor/browser` 的新版 App；舊版自動隱藏 Google 按鈕。
+  - Google 登入頁會顯示「繼續前往 njycmcbibxgbeqhdksrp.supabase.co」（Supabase 的網域）。要顯示自己的網域需 Supabase 付費的 Custom Domain。
+  - iOS 用 SFSafariViewController，跳回 App 時系統會問一次「要在『拍拍』中打開嗎？」。
+    想要完全無提示可改用 `ASWebAuthenticationSession`（需另外的外掛）或原生 Google Sign-In + `signInWithIdToken`。
+  - 自訂 scheme（`app.paipai.social://`）理論上其他 App 也能註冊同名 scheme；PKCE 讓攔到 code 的人沒有 code_verifier 也換不到登入，所以安全上可接受。
+    之後可改成 Android App Links／iOS Universal Links（`https://oar-hazel.vercel.app/...`，需放 `assetlinks.json`／`apple-app-site-association`）。
+  - 登入必須在**同一支手機的 App 內開始**：code_verifier 存在 App 的 WebView cookie 裡，從別處開的連結無法兌換。
 
 - **推播通知**：Web Push 在 App 的 WebView 內不能用（Android WebView 沒有 PushManager；
   iOS WKWebView 只有在 App-Bound Domains 下才有 service worker，而且沒有 Web Push）。
@@ -259,6 +368,7 @@ Widget 是獨立的原生行程，讀不到 WebView 的 cookie，所以要把資
 | `scripts/native-config.mjs` | 把設定套到 iOS 專案；`--assets` 產生圖示 |
 | `android/` | Android Studio 專案（Gradle 讀 native.config.json） |
 | `ios/` | Xcode 專案（Swift Package Manager） |
-| `src/lib/native.ts` | 網頁端判斷是否在 App 內、震動、返回鍵 |
+| `src/lib/native.ts` | 網頁端判斷是否在 App 內、震動、返回鍵、系統瀏覽器 OAuth 與 `appUrlOpen` |
+| `src/components/auth/native-oauth.ts` | App 內 Google 登入流程（開系統瀏覽器 → 回 App → `exchangeCodeForSession`） |
 | `.github/workflows/android.yml` | 建 APK → Release `android-latest` |
 | `.github/workflows/ios.yml` | 建模擬器版＋未簽章 IPA → Release `ios-latest` |

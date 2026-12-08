@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ProfileAvatar } from "@/components/ui/Avatar";
 import { cn } from "@/lib/cn";
 import { formatRelative } from "@/lib/dates";
 import { sessionElapsedSeconds } from "@/lib/selectors";
 import type { ID } from "@/lib/types";
 import { StoryViewer } from "./StoryViewer";
+import { usePoke } from "./usePoke";
 import { type Friend, useFriends } from "./useFriends";
 import "./friends.css";
 
@@ -48,6 +49,7 @@ export function FriendsStrip({ className }: { className?: string }) {
   const anyRunning = friends.some((f) => f.session?.status === "running");
   const now = useTick(anyRunning ? 15_000 : 60_000);
   const [open, setOpen] = useState<{ queue: ID[]; index: number } | null>(null);
+  const poke = usePoke();
 
   if (!friends.length) return null;
 
@@ -57,7 +59,7 @@ export function FriendsStrip({ className }: { className?: string }) {
         <ul className="flex gap-2 overflow-x-auto px-3 pt-1 pb-1 [scrollbar-width:none]">
           {friends.map((f, i) => (
             <li key={f.userId} className="shrink-0">
-              <FriendBubble friend={f} now={now} onOpen={() => setOpen(queueFrom(friends, i))} />
+              <FriendBubble friend={f} now={now} onOpen={() => setOpen(queueFrom(friends, i))} onPoke={() => poke(f)} />
             </li>
           ))}
         </ul>
@@ -67,7 +69,23 @@ export function FriendsStrip({ className }: { className?: string }) {
   );
 }
 
-function FriendBubble({ friend: f, now, onOpen }: { friend: Friend; now: number; onOpen: () => void }) {
+/** 長按多久算「敲一下」 */
+const HOLD_MS = 450;
+
+function FriendBubble({ friend: f, now, onOpen, onPoke }: { friend: Friend; now: number; onOpen: () => void; onPoke: () => boolean }) {
+  const [holding, setHolding] = useState(false);
+  const [poked, setPoked] = useState(0);
+  const hold = useRef<{ x: number; y: number; timer: number } | null>(null);
+  const fired = useRef(false);
+  const cancelHold = () => {
+    if (hold.current) window.clearTimeout(hold.current.timer);
+    hold.current = null;
+    setHolding(false);
+  };
+  useEffect(() => () => {
+    if (hold.current) window.clearTimeout(hold.current.timer);
+  }, []);
+
   const name = f.profile?.displayName ?? "夥伴";
   const unseen = f.unseen > 0;
   const running = f.session?.status === "running";
@@ -77,13 +95,58 @@ function FriendBubble({ friend: f, now, onOpen }: { friend: Friend; now: number;
     name,
     f.session ? `${status} ${f.sessionTask?.title ?? ""} ${mins} 分鐘` : status,
     unseen ? `${f.unseen} 張新照片` : "",
+    "長按可以敲一下",
   ]
     .filter(Boolean)
     .join("，");
 
   return (
-    <button type="button" onClick={onOpen} aria-label={label} className="friends-press flex w-[68px] flex-col items-center gap-1">
-      <span className="relative block h-[60px] w-[60px]">
+    <button
+      type="button"
+      onClick={() => {
+        // 長按已經敲過了，放開時不要再打開動態
+        if (fired.current) {
+          fired.current = false;
+          return;
+        }
+        onOpen();
+      }}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        fired.current = false;
+        const timer = window.setTimeout(() => {
+          hold.current = null;
+          setHolding(false);
+          fired.current = true;
+          if (onPoke()) setPoked((n) => n + 1);
+        }, HOLD_MS);
+        hold.current = { x: e.clientX, y: e.clientY, timer };
+        setHolding(true);
+      }}
+      onPointerMove={(e) => {
+        const h = hold.current;
+        if (h && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 8) cancelHold();
+      }}
+      onPointerUp={cancelHold}
+      onPointerCancel={cancelHold}
+      onPointerLeave={cancelHold}
+      onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        // 鍵盤：按 P 敲一下
+        if (e.key === "p" || e.key === "P") {
+          e.preventDefault();
+          if (onPoke()) setPoked((n) => n + 1);
+        }
+      }}
+      aria-label={label}
+      className="friends-press flex w-[68px] flex-col items-center gap-1 select-none [-webkit-touch-callout:none]"
+    >
+      <span key={poked} className={cn("relative block h-[60px] w-[60px]", holding && "friends-holding", poked > 0 && "friends-shake")}>
+        {poked > 0 && (
+          <span aria-hidden className="friends-poke-pop pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-[26px]">
+            👋
+          </span>
+        )}
         {/* 外圈 */}
         <span
           aria-hidden

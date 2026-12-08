@@ -1,13 +1,15 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- 簽名網址與 data URL 不適合 next/image */
-import { Heart, Timer, Trophy, type LucideIcon } from "lucide-react";
+import { Heart, Trophy, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { CoverArt } from "@/components/art";
+import { seeded } from "@/components/social/fun-motion";
 import { StreakChip } from "@/components/streak/StreakBadge";
+import { ProfileAvatar } from "@/components/ui/Avatar";
 import { cn } from "@/lib/cn";
 import { usePhotoUrl } from "@/lib/photos";
-import { roomStreak, snapFeed, teamToday, type TeamMemberToday } from "@/lib/selectors";
+import { getRoomMembers, roomStreak, snapFeed, teamToday, type TeamMemberToday } from "@/lib/selectors";
 import { todayCounted } from "@/lib/streak-celebrate";
 import type { PrototypeState, Room } from "@/lib/types";
 import { markRoomSeen, useLastSeen } from "./useLastSeen";
@@ -65,11 +67,64 @@ function Hearts({ team, roomName }: { team: TeamMemberToday[]; roomName: string 
   );
 }
 
+/** 膠帶顏色（依房間 id 固定） */
+const TAPES = ["bg-sun-400/60", "bg-sea-300/60", "bg-leaf-300/70", "bg-sun-400/45"];
+
+/** 計時中的小碼錶貼紙：指針會轉（減少動態時停住） */
+function StopwatchSticker({ runners }: { runners: number }) {
+  return (
+    <span
+      className="pp-pop absolute top-2 left-2 z-10 inline-flex h-9 items-center gap-1 rounded-full bg-sea-500 py-1 pr-2.5 pl-1 text-white shadow-[var(--shadow-float)] ring-2 ring-white"
+      style={{ rotate: "-8deg" }}
+      role="img"
+      aria-label={`${runners} 人正在計時`}
+    >
+      <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-white" aria-hidden>
+        {/* 錶冠 */}
+        <span className="absolute -top-1 left-1/2 h-1.5 w-2 -translate-x-1/2 rounded-sm bg-white" />
+        <span className="absolute inset-1 rounded-full ring-2 ring-sea-500" />
+        <span className="pp-hand absolute inset-1">
+          <span className="absolute top-[3px] left-1/2 h-[7px] w-[2px] -translate-x-1/2 rounded-full bg-sea-600" />
+        </span>
+        <span className="relative h-1 w-1 rounded-full bg-sea-600" />
+      </span>
+      <span className="tabular text-[14px] font-bold">{runners}</span>
+    </span>
+  );
+}
+
+/** 成員頭像從照片下緣探出頭（最多 4 個＋n） */
+function PeekingHeads({ state, roomId }: { state: PrototypeState; roomId: string }) {
+  const members = getRoomMembers(state, roomId);
+  if (members.length < 2) return null;
+  const shown = members.slice(0, 4);
+  const extra = members.length - shown.length;
+  return (
+    <span className="absolute right-2 -bottom-3.5 z-10 flex items-center" aria-hidden>
+      {shown.map((m, i) => (
+        <ProfileAvatar
+          key={m.userId}
+          profile={m.profile}
+          size="sm"
+          className={cn("rounded-full ring-2 ring-white", i > 0 && "-ml-2")}
+        />
+      ))}
+      {extra > 0 && (
+        <span className="tabular -ml-2.5 inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-sand-100 px-1 text-[11px] font-bold text-ink-700 ring-2 ring-white">
+          +{extra}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
- * 旅程頁的房間方塊（像 PicPet 的寵物卡）：上面方形大圖，下面連續天數＋房名＋今天每個人的小愛心。
- * - 「新」：別人在我上次點進來之後有新照片（上次點進來的時間存在 localStorage，點方塊時更新）
- * - 計時中：有人正在計時 → 圖片外框亮起＋左上角「⏱ n」
- * 整張是連結（stretched link）；action 是底部右側另外可點的小圓鈕（封存／取消封存）。
+ * 旅程頁的房間拍立得（v10）：像貼在牆上的拍立得照片，每張依房間 id 固定歪一點（-3°～3°）、頂端一條膠帶。
+ * - 照片：封面 → 房間最新一張照片 → 插畫；比例依 id 在方形與 4:5 間變化，兩欄錯開時更像手貼的
+ * - 「新」：別人在我上次點進來之後有新照片 → 會輕輕搖擺的黃色貼紙
+ * - 計時中：照片左下角的小碼錶貼紙（指針在轉）
+ * - 成員頭像從照片右下緣探出頭；下方白邊寫房名＋連續天數＋今天每個人的小愛心
+ * 整張是連結（stretched link）；action 是右下角另外可點的小圓鈕（封存／取消封存）。
  */
 export function RoomTile({
   state,
@@ -95,66 +150,74 @@ export function RoomTile({
   const runners = ended ? 0 : state.sessions.filter((x) => x.roomId === room.id && x.status === "running").length;
   const team = ended ? [] : teamToday(state, room.id);
 
+  const tilt = (seeded(room.id) * 6 - 3).toFixed(1);
+  const tapeTilt = (seeded(room.id, 7) * 16 - 8).toFixed(1);
+  const tape = TAPES[Math.floor(seeded(room.id, 3) * TAPES.length)];
+  const tall = seeded(room.id, 11) > 0.5;
+
   return (
     <li
+      style={{ rotate: `${tilt}deg` }}
       className={cn(
-        "relative rounded-[28px] bg-white p-1.5 shadow-[var(--shadow-card)] transition-[scale,box-shadow] duration-150 ease-[var(--ease-out-soft)]",
+        "relative rounded-[10px] bg-white p-2 pb-3 shadow-[var(--shadow-card)] transition-[scale,rotate,box-shadow] duration-200 ease-[var(--ease-out-soft)]",
         "has-[a:active]:scale-[0.96] has-[a:active]:shadow-[var(--shadow-press)] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-sea-500",
-        dimmed && "bg-white/70",
+        "hover:shadow-[var(--shadow-float)]",
+        dimmed && "bg-white/75",
       )}
     >
-      <div
-        className={cn(
-          "relative aspect-square overflow-hidden rounded-[22px] bg-sand-200",
-          runners > 0 && "ring-[3px] ring-coral-400 ring-offset-2 ring-offset-white",
-          dimmed && "opacity-55 grayscale-[0.5]",
-        )}
-      >
-        <TileImage room={room} latestPhoto={latestPhoto} />
+      {/* 膠帶 */}
+      <span
+        className={cn("absolute -top-2.5 left-1/2 z-10 h-5 w-16 -translate-x-1/2 rounded-[3px] shadow-[0_1px_2px_rgb(20_60_110/0.08)] backdrop-blur-[1px]", tape)}
+        style={{ rotate: `${tapeTilt}deg` }}
+        aria-hidden
+      />
+
+      <div className="relative">
+        <div
+          className={cn(
+            "relative overflow-hidden rounded-[6px] bg-sand-200",
+            tall ? "aspect-[4/5]" : "aspect-square",
+            dimmed && "opacity-55 grayscale-[0.5]",
+          )}
+        >
+          <TileImage room={room} latestPhoto={latestPhoto} />
+        </div>
+        {runners > 0 && <StopwatchSticker runners={runners} />}
+        {!dimmed && !ended && <PeekingHeads state={state} roomId={room.id} />}
       </div>
 
       {isNew && (
-        <span className="anim-in absolute top-0 right-0 z-10 inline-flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-white bg-coral-700 px-2 text-[13px] font-bold text-white shadow-[var(--shadow-float)]">
+        <span
+          className="pp-wiggle absolute -top-3 -right-3 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-white bg-sun-400 text-[15px] font-black text-ink-900 shadow-[var(--shadow-float)]"
+          aria-hidden
+        >
           新
         </span>
       )}
-      {runners > 0 && (
-        <span
-          className="absolute top-3.5 left-3.5 inline-flex h-7 items-center gap-1 rounded-full bg-white/90 pr-2.5 pl-2 text-[12px] font-bold text-coral-700 shadow-[var(--shadow-press)] backdrop-blur"
-          role="img"
-          aria-label={`${runners} 人正在計時`}
-        >
-          <span className="relative flex h-2 w-2" aria-hidden>
-            <span className="absolute inset-0 animate-ping rounded-full bg-coral-400 opacity-75" />
-            <span className="relative h-2 w-2 rounded-full bg-coral-400" />
-          </span>
-          <Timer size={14} strokeWidth={2.4} aria-hidden />
-          <span className="tabular">{runners}</span>
-        </span>
-      )}
 
-      <div className="px-1.5 pt-2 pb-1.5">
-        <div className="flex min-w-0 items-center gap-1.5">
+      <div className="px-1 pt-4">
+        <Link
+          href={href}
+          onClick={() => markRoomSeen(room.id)}
+          className={cn(
+            "line-clamp-2 text-[16px] leading-snug font-extrabold tracking-wide outline-none after:absolute after:inset-0 after:rounded-[10px]",
+            dimmed ? "text-ink-500" : "text-ink-900",
+          )}
+          aria-label={`${room.name}${isNew ? "，有新照片" : ""}${runners ? `，${runners} 人計時中` : ""}`}
+        >
+          {room.name}
+        </Link>
+        <div className="mt-1.5 flex min-h-5 items-center gap-2">
           {ended ? (
-            <Trophy size={16} className="shrink-0 text-leaf-600" aria-label="已抵達" />
+            <span className="inline-flex items-center gap-1 text-[13px] font-bold text-leaf-600">
+              <Trophy size={15} aria-hidden />
+              抵達了
+            </span>
           ) : (
             !dimmed && <StreakChip days={roomStreak(state, room.id)} lit={todayCounted(state, room.id)} className="shrink-0" />
           )}
-          <Link
-            href={href}
-            onClick={() => markRoomSeen(room.id)}
-            className={cn(
-              "min-w-0 flex-1 truncate text-[15px] font-bold outline-none after:absolute after:inset-0 after:rounded-[28px]",
-              dimmed ? "text-ink-500" : "text-ink-900",
-            )}
-            aria-label={`${room.name}${isNew ? "，有新照片" : ""}${runners ? `，${runners} 人計時中` : ""}`}
-          >
-            {room.name}
-          </Link>
-        </div>
-        <div className="mt-1.5 flex h-4 items-center justify-between gap-2">
-          {team.length > 0 ? <Hearts team={team} roomName={room.name} /> : <span className="text-[12px] font-medium text-ink-300">{ended ? "抵達了" : ""}</span>}
-          {action && <span className="relative z-10 -my-2.5 -mr-0.5 flex">{action}</span>}
+          {team.length > 0 && <Hearts team={team} roomName={room.name} />}
+          {action && <span className="relative z-10 -my-2 ml-auto flex">{action}</span>}
         </div>
       </div>
     </li>

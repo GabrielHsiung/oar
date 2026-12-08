@@ -1,6 +1,6 @@
 "use client";
 
-import { Logo, Mascot } from "@/components/brand/Mascot";
+import { Mascot } from "@/components/brand/Mascot";
 
 /* eslint-disable @next/next/no-img-element -- 拍好的照片是 object URL／data URL，不適合 next/image */
 import {
@@ -9,6 +9,7 @@ import {
   Minus,
   Plus,
   RefreshCcw,
+  RotateCw,
   Send,
   X,
 } from "lucide-react";
@@ -46,9 +47,10 @@ import {
   resolveDest,
   type SnapMode,
   storeDest,
+  stripTasks,
 } from "./destination";
-import { DestinationSheet } from "./DestinationSheet";
 import { RoomBubble } from "./RoomBubble";
+import { LockedStrip, type StripItem, TaskStrip } from "./TaskStrip";
 import { useCamera } from "./useCamera";
 import "./snap.css";
 
@@ -115,11 +117,9 @@ export function SnapScreen() {
   const [amount, setAmount] = useState(1);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState(0);
-  const [sheetOpen, setSheetOpen] = useState(false);
 
   const cam = useCamera(rooms.length > 0);
   const galleryRef = useRef<HTMLInputElement>(null);
-  const captureRef = useRef<HTMLInputElement>(null);
 
   // 拍好的照片 object URL 用完就釋放
   useEffect(() => {
@@ -138,10 +138,7 @@ export function SnapScreen() {
         toast("先拍一張抵達照，再換房間喔", "info");
       return;
     }
-    if (roomId === dest?.roomId) {
-      setSheetOpen(true);
-      return;
-    }
+    if (roomId === dest?.roomId) return;
     choose({ roomId, taskId: defaultTaskFor(state, roomId) });
   };
 
@@ -205,8 +202,9 @@ export function SnapScreen() {
 
   const shoot = async () => {
     const video = cam.videoRef.current;
+    // 相機沒開：直接切到文字卡，一樣可以出發／抵達／打卡（要照片就按左下角的相簿）
     if (cam.status !== "live" || !video) {
-      captureRef.current?.click();
+      setTextMode(true);
       return;
     }
     setFlash((n) => n + 1);
@@ -258,6 +256,8 @@ export function SnapScreen() {
           reset();
           return;
         }
+        // 抵達後停在剛剛計時的房間（從任務頁開始的計時也一樣）
+        if (session) choose({ roomId: session.roomId, taskId: session.taskId });
         celebrate("big", `抵達！這趟 ${formatMinutes(res.minutes ?? 0)} 🎉`);
         reset();
         return;
@@ -377,9 +377,15 @@ export function SnapScreen() {
   }
 
   const tone = MODE_TONE[mode];
-  const destLabel = session
-    ? `計時中 · ${task?.title ?? "任務"}`
-    : `${room.name} · ${task?.title ?? "只是分享"}`;
+  const stripItems: StripItem[] = [
+    ...stripTasks(state, dest.roomId).map(({ task: t, done }) => ({
+      taskId: t.id,
+      label: t.title,
+      done,
+    })),
+    { taskId: null, label: "分享" },
+  ];
+  const camFailed = cam.status === "denied" || cam.status === "unavailable";
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-3 pb-32">
@@ -416,22 +422,26 @@ export function SnapScreen() {
         </Link>
       </div>
 
-      {/* 目的地 */}
-      <div className="mt-1 flex justify-center">
-        <button
-          type="button"
-          onClick={() =>
-            session ? toast("抵達之後就能換任務囉", "info") : setSheetOpen(true)
-          }
-          className="snap-press flex h-9 max-w-full items-center gap-1.5 rounded-full bg-white px-4 text-[14px] font-medium text-ink-700 shadow-card"
-          aria-label={`記到：${destLabel}，點一下更換`}
-        >
-          <span aria-hidden>{session ? "⏱️" : "📍"}</span>
-          <span className="truncate">{destLabel}</span>
-          {!session && (
-            <ChevronDown size={16} className="shrink-0 text-ink-500" />
-          )}
-        </button>
+      {/* 要打卡哪一件：像相機切模式一樣左右滑 */}
+      <div className="mt-1">
+        {session ? (
+          <LockedStrip
+            label={task?.title ?? "任務"}
+            onTap={() => toast("抵達之後就能換任務囉", "info")}
+          />
+        ) : (
+          <TaskStrip
+            items={stripItems}
+            selected={Math.max(
+              0,
+              stripItems.findIndex((x) => x.taskId === dest.taskId)
+            )}
+            resetKey={dest.roomId}
+            onSelect={(i) =>
+              choose({ roomId: dest.roomId, taskId: stripItems[i].taskId })
+            }
+          />
+        )}
       </div>
 
       {/* 方框相機 */}
@@ -441,7 +451,7 @@ export function SnapScreen() {
         /* 方框大小跟著螢幕高度縮：上面的房間列＋下面浮起來的快門都要一眼看得到 */
         style={{
           maxWidth: `max(15rem, calc(100dvh - var(--app-nav-h) - ${
-            hasFriends ? 24 : 17.5
+            hasFriends ? 24.25 : 17.75
           }rem))`,
         }}
       >
@@ -478,7 +488,12 @@ export function SnapScreen() {
           </div>
         )}
 
-        {!composing && cam.status === "starting" && (
+        {/* 相機沒在播：計時中只留計時（深色底），不擺任何會跟計時數字疊在一起的東西 */}
+        {!composing && cam.status !== "live" && session && (
+          <div className="bg-snap absolute inset-0" aria-hidden />
+        )}
+
+        {!composing && cam.status === "starting" && !session && (
           <div className="absolute inset-0 flex items-center justify-center bg-sand-100">
             <span className="snap-breathe text-[44px]" aria-label="相機準備中">
               📷
@@ -486,47 +501,21 @@ export function SnapScreen() {
           </div>
         )}
 
-        {!composing &&
-          (cam.status === "denied" || cam.status === "unavailable") && (
-            <div
-              className={cn(
-                "absolute inset-0 flex flex-col items-center bg-sun-100 px-10 text-center",
-                session ? "justify-start pt-28" : "justify-center"
-              )}
-            >
-              {!session && (
-                <>
-                  <span className="text-[52px] leading-none" aria-hidden>
-                    🙈
-                  </span>
-                  <p className="mt-4 text-[17px] font-bold text-ink-900">
-                    {cam.status === "denied"
-                      ? "相機還沒打開"
-                      : "這台裝置找不到相機"}
-                  </p>
-                  <p className="mt-1 text-[13px] text-ink-500">
-                    沒關係，從相簿選一張也可以
-                  </p>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => captureRef.current?.click()}
-                className="snap-press mt-5 flex h-11 items-center gap-2 rounded-full bg-ink-900 px-5 text-[15px] font-semibold text-white"
-              >
-                <ImageIcon size={18} /> 選一張照片
-              </button>
-              {cam.status === "denied" && (
-                <button
-                  type="button"
-                  onClick={cam.retry}
-                  className="mt-3 text-[13px] text-ink-500 underline underline-offset-4"
-                >
-                  再試一次相機
-                </button>
-              )}
-            </div>
-          )}
+        {!composing && camFailed && !session && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-sun-100 px-8 pb-16 text-center">
+            <span className="text-[44px] leading-none" aria-hidden>
+              🙈
+            </span>
+            <p className="mt-3 text-[16px] font-bold text-ink-900">
+              {cam.status === "denied" ? "相機還沒打開" : "這台裝置找不到相機"}
+            </p>
+            <p className="mt-1 text-[13px] leading-snug text-ink-500">
+              按快門寫一句話，一樣能打卡
+              <br />
+              想再試相機，按右下角 ↻
+            </p>
+          </div>
+        )}
 
         {shot && (
           <img
@@ -541,7 +530,7 @@ export function SnapScreen() {
           <RunningOverlay
             session={session}
             title={task?.title ?? ""}
-            compact={!!shot}
+            compact={composing}
             onToggle={() => {
               const r =
                 session.status === "running"
@@ -583,7 +572,7 @@ export function SnapScreen() {
 
         {/* 一句話 */}
         {shot && (
-          <div className="absolute inset-x-0 bottom-16 flex justify-center px-6">
+          <div className="absolute inset-x-0 bottom-[5.5rem] flex justify-center px-6">
             <input
               value={caption}
               onChange={(e) => setCaption(e.target.value.slice(0, CAPTION_MAX))}
@@ -632,6 +621,11 @@ export function SnapScreen() {
             {!composing && cam.status === "live" && (
               <FrameButton label="換鏡頭" onClick={cam.flip}>
                 <RefreshCcw size={19} />
+              </FrameButton>
+            )}
+            {!composing && camFailed && (
+              <FrameButton label="重新開相機" onClick={cam.retry}>
+                <RotateCw size={19} />
               </FrameButton>
             )}
           </div>
@@ -730,17 +724,6 @@ export function SnapScreen() {
           e.target.value = "";
         }}
       />
-      <input
-        ref={captureRef}
-        type="file"
-        accept="image/*"
-        capture="user"
-        className="hidden"
-        onChange={(e) => {
-          void takeFile(e.target.files?.[0]);
-          e.target.value = "";
-        }}
-      />
 
       {/* 大家的瞬間 */}
       <div className="mt-6 flex flex-col items-center text-ink-300" aria-hidden>
@@ -756,30 +739,32 @@ export function SnapScreen() {
         <SnapFeed />
       </section>
 
-      <DestinationSheet
-        open={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-        state={state}
-        dest={dest}
-        onPick={(d, close) => {
-          choose(d);
-          if (close) setSheetOpen(false);
-        }}
-      />
     </main>
   );
 }
 
+const WEEKDAY = ["日", "一", "二", "三", "四", "五", "六"];
+
+/** 標頭：小寫字標＋一行淡淡的問候與日期 */
 function Header({ name }: { name: string }) {
+  const d = new Date();
   return (
-    <header className="flex h-10 items-center justify-between px-1">
-      <div className="flex min-w-0 items-center gap-2">
-        <Logo size={34} />
-        <p className="truncate text-[14px] font-semibold text-ink-500">
-          {greeting()}
-          {name ? `，${name}` : ""}
-        </p>
-      </div>
+    <header className="flex h-10 items-center justify-between gap-3 px-1">
+      <span
+        className="shrink-0 text-[20px] leading-none font-extrabold tracking-[-0.05em] text-ink-900"
+        aria-label="拍拍 paipai"
+      >
+        paipai<span className="text-sea-500">.</span>
+      </span>
+      <p
+        className="min-w-0 truncate text-right text-[13px] text-ink-500"
+        suppressHydrationWarning
+      >
+        {greeting(d)}
+        {name ? `，${name}` : ""}
+        <span className="text-ink-300"> · </span>
+        {d.getMonth() + 1}/{d.getDate()} 週{WEEKDAY[d.getDay()]}
+      </p>
     </header>
   );
 }
@@ -849,8 +834,8 @@ function RunningOverlay({
           "pointer-events-none absolute flex flex-col text-white",
           compact
             ? cn(
-                "top-6 items-start",
-                session.startPhoto ? "left-[108px]" : "left-5"
+                "top-5 items-start rounded-full bg-ink-900/45 px-3 py-1 backdrop-blur-md",
+                session.startPhoto ? "left-[104px]" : "left-4"
               )
             : "inset-0 items-center justify-center bg-ink-900/25 pb-10"
         )}
@@ -870,7 +855,7 @@ function RunningOverlay({
         <span
           className={cn(
             "tabular snap-shadow-text font-bold tracking-tight",
-            compact ? "text-[22px]" : "text-[56px] leading-none mt-1"
+            compact ? "text-[18px] leading-6" : "text-[56px] leading-none mt-1"
           )}
           aria-live="off"
         >

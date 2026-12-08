@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { JoinRequestBanner } from "@/components/explore/JoinRequestBanner";
 import { ActivityFeed } from "@/components/home/ActivityFeed";
-import { SnapFeed } from "@/components/feed/SnapFeed";
+import { SnapCarousel } from "@/components/feed/SnapCarousel";
 import { ReviewCard } from "@/components/review/ReviewCard";
 import { MissionSummary } from "@/components/home/MissionSummary";
 import { QuickStart } from "@/components/home/QuickStart";
@@ -17,7 +17,7 @@ import { NotifyToaster } from "@/components/notify/NotifyToaster";
 import { StreakButton } from "@/components/streak/StreakBadge";
 import { IconTile, Pill, SectionTitle } from "@/components/ui/App";
 import { Page } from "@/components/ui/Layout";
-import { getRoom, getRoomMembers, roomActivities, roomProgress, teamToday } from "@/lib/selectors";
+import { getRoom, getRoomMembers, roomActivities, roomProgress, snapFeed, teamToday } from "@/lib/selectors";
 import { useStreakCelebration } from "@/lib/streak-celebrate";
 import { usePrototype } from "@/lib/store/prototype-store";
 
@@ -36,6 +36,7 @@ export default function RoomHomePage() {
   const progress = roomProgress(state, roomId);
   const memberCount = getRoomMembers(state, roomId).length;
   const team = ended ? [] : teamToday(state, roomId);
+  const photoCount = snapFeed(state, roomId).length;
 
   return (
     <Page>
@@ -107,9 +108,19 @@ export default function RoomHomePage() {
         <SoloProgress room={room} />
       )}
 
-      <SectionTitle>大家的瞬間</SectionTitle>
-      <div className="mb-6">
-        <SnapFeed roomId={roomId} />
+      <SectionTitle
+        action={
+          photoCount > 1 ? (
+            <span className="text-[13px] font-medium text-ink-500">
+              <span className="tabular">{photoCount}</span> 張・左右滑 →
+            </span>
+          ) : undefined
+        }
+      >
+        大家的瞬間
+      </SectionTitle>
+      <div className="mb-4">
+        <SnapCarousel roomId={roomId} />
       </div>
       <SectionTitle>動態</SectionTitle>
       <ActivityFeed activities={roomActivities(state, roomId, 15)} />

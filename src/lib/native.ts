@@ -8,9 +8,12 @@
  * 全部都安全地在 SSR 回傳 false／no-op；@capacitor/* 外掛只在原生環境動態載入。
  */
 
+import nativeConfig from "../../native.config.json";
+
 type CapacitorGlobal = {
   isNativePlatform?: () => boolean;
   getPlatform?: () => string;
+  isPluginAvailable?: (name: string) => boolean;
 };
 
 function cap(): CapacitorGlobal | undefined {
@@ -57,4 +60,82 @@ export async function listenBackButton(onRoot?: () => void): Promise<() => void>
     else void App.minimizeApp();
   });
   return () => void handle.remove();
+}
+
+/* ───────────────────────── 原生 Google（OAuth）登入 ───────────────────────── */
+
+/**
+ * OAuth 完成後回到 App 的網址（自訂 URL scheme = appId）。
+ * Android 的 intent-filter（AndroidManifest.xml）與 iOS 的 CFBundleURLTypes（Info.plist）
+ * 都用 appId 當 scheme；Supabase → Authentication → URL Configuration 也要加入這個網址。
+ */
+export const NATIVE_AUTH_CALLBACK = `${nativeConfig.appId}://auth/callback`;
+
+/**
+ * App 內能不能走「系統瀏覽器 OAuth」：要在原生 App 裡，而且安裝的 App 版本已內建
+ * Browser 與 App 外掛（舊版 App 載入新網站時會回傳 false，就繼續隱藏 Google 按鈕）。
+ */
+export function nativeOAuthAvailable(): boolean {
+  const c = cap();
+  if (!c?.isNativePlatform?.()) return false;
+  const has = c.isPluginAvailable;
+  return typeof has === "function" && has("Browser") && has("App");
+}
+
+/** 用系統瀏覽器開網址（Android：Chrome Custom Tab；iOS：SFSafariViewController） */
+export async function openSystemBrowser(url: string): Promise<void> {
+  const { Browser } = await import("@capacitor/browser");
+  await Browser.open({ url });
+}
+
+/** 關掉 openSystemBrowser 開的瀏覽器（已經關了也不會出錯） */
+export async function closeSystemBrowser(): Promise<void> {
+  try {
+    const { Browser } = await import("@capacitor/browser");
+    await Browser.close();
+  } catch {
+    // 已經關閉／平台不支援
+  }
+}
+
+/** 使用者自己關掉系統瀏覽器（取消登入）時通知；回傳取消監聽的函式 */
+export async function onSystemBrowserClosed(cb: () => void): Promise<() => void> {
+  if (!isNativeApp()) return () => {};
+  const { Browser } = await import("@capacitor/browser");
+  const handle = await Browser.addListener("browserFinished", cb);
+  return () => void handle.remove();
+}
+
+/**
+ * 監聽「回到 App」的登入網址（app.paipai.social://auth/callback?...）。
+ * - App 在背景：appUrlOpen 事件（Capacitor 會保留到有人監聽為止，晚一點註冊也收得到）
+ * - App 被系統關掉後重新開啟：再用 getLaunchUrl() 補查一次
+ * 同一個網址只回呼一次。回傳取消監聽的函式。
+ */
+export async function listenNativeAuthCallback(cb: (url: URL) => void): Promise<() => void> {
+  if (!nativeOAuthAvailable()) return () => {};
+  const { App } = await import("@capacitor/app");
+  // getLaunchUrl() 在整個 App 執行期間都會回傳同一個網址，用 localStorage 記住處理過的，避免重複兌換
+  const KEY = "paipai:handled-auth-callback";
+  const handle = (raw: string | undefined) => {
+    if (!raw || !raw.startsWith(NATIVE_AUTH_CALLBACK)) return;
+    try {
+      if (localStorage.getItem(KEY) === raw) return;
+      localStorage.setItem(KEY, raw);
+    } catch {
+      // 無法存取 localStorage 時照常處理
+    }
+    try {
+      cb(new URL(raw));
+    } catch {
+      // 網址格式不對就忽略
+    }
+  };
+  const listener = await App.addListener("appUrlOpen", ({ url }) => handle(url));
+  try {
+    handle((await App.getLaunchUrl())?.url);
+  } catch {
+    // 沒有啟動網址
+  }
+  return () => void listener.remove();
 }

@@ -7,8 +7,9 @@ import { usePrototype } from "@/lib/store/prototype-store";
 import type { TaskSession } from "@/lib/types";
 import { POMO_PREFS_KEY, pomoKey, readLocal, useLocalRaw, writeLocal } from "./local";
 
-export const WORK_PRESETS = [15, 25, 50] as const;
-export const BREAK_PRESETS = [3, 5, 10] as const;
+/** 轉盤範圍（分鐘） */
+export const WORK_RANGE = { min: 5, max: 90 } as const;
+export const BREAK_RANGE = { min: 1, max: 30 } as const;
 
 export type PomoMode = "free" | "pomo";
 /** work：專注中；break：休息倒數（計時已暫停）；ready：休息結束，等使用者按「繼續下一輪」 */
@@ -26,6 +27,8 @@ export interface PomoState {
   workStart: number;
   /** 休息結束的時間（epoch ms） */
   breakEnd: number;
+  /** 這段計時已經開過番茄鐘（之後切來切去都沿用進度，不再重置） */
+  armed?: boolean;
 }
 
 const DEFAULT: PomoState = { mode: "free", work: 25, brk: 5, round: 1, phase: "work", workStart: 0, breakEnd: 0 };
@@ -61,7 +64,8 @@ export function usePomodoro(session: TaskSession | undefined, now: Date) {
   const state = useMemo<PomoState>(() => {
     if (raw) {
       try {
-        return { ...DEFAULT, ...(JSON.parse(raw) as Partial<PomoState>) };
+        const p = JSON.parse(raw) as Partial<PomoState>;
+        return { ...DEFAULT, ...p, armed: p.armed ?? p.mode === "pomo" };
       } catch {
         /* fallthrough */
       }
@@ -75,7 +79,8 @@ export function usePomodoro(session: TaskSession | undefined, now: Date) {
 
   const fresh = useCallback((): PomoState => {
     if (!key) return DEFAULT;
-    return { ...DEFAULT, ...prefs(), ...(readLocal<Partial<PomoState>>(key) ?? {}) };
+    const p = readLocal<Partial<PomoState>>(key) ?? {};
+    return { ...DEFAULT, ...prefs(), ...p, armed: p.armed ?? p.mode === "pomo" };
   }, [key]);
 
   const save = useCallback(
@@ -112,13 +117,36 @@ export function usePomodoro(session: TaskSession | undefined, now: Date) {
     }
   }, [session, key, fresh, actions, nowMs]);
 
+  /**
+   * 切換「自由計時 ⇄ 番茄鐘」只換顯示方式，**絕不**開始或暫停計時器（那只由開始／暫停／繼續按鈕決定）。
+   * - 第一次切到番茄鐘：從「現在」開始第 1 輪專注（不會因為自由計時已經跑了 40 分鐘就立刻跳去休息）。
+   * - 之後切回自由計時再切回來：沿用原本的輪數與這一輪的進度（倒數在自由計時期間照樣跟著計時器走）。
+   *   若回來時這一輪其實已經超過專注長度，就直接從現在開始下一輪，不會自動暫停。
+   * - 休息中切走再切回來：休息倒數照舊；計時器維持暫停，直到使用者自己按繼續。
+   */
   const setMode = (mode: PomoMode) => {
-    if (mode === state.mode) return;
-    if (mode === "pomo") save({ mode, round: 1, phase: "work", workStart: elapsed });
+    const s = fresh();
+    if (mode === s.mode) return;
+    if (mode === "free") {
+      save({ mode });
+      return;
+    }
+    const el = session ? sessionElapsedSeconds(session, new Date()) : 0;
+    const armed = s.armed ?? false;
+    if (!armed) save({ mode, armed: true, round: 1, phase: "work", workStart: el, breakEnd: 0 });
+    else if (s.phase === "work" && el - s.workStart >= s.work * 60) save({ mode, round: s.round + 1, workStart: el });
     else save({ mode });
   };
 
-  const setWork = (work: number) => save({ work });
+  /** 改專注長度：不能短於這一輪已經專注的時間（不然會立刻跳去休息、自動暫停） */
+  const setWork = (work: number) => {
+    const s = fresh();
+    if (s.mode === "pomo" && s.phase === "work" && session) {
+      const done = sessionElapsedSeconds(session, new Date()) - s.workStart;
+      work = Math.max(work, Math.floor(done / 60) + 1);
+    }
+    save({ work: Math.min(WORK_RANGE.max, work) });
+  };
   const setBreak = (brk: number) => {
     const s = fresh();
     save(s.phase === "break" ? { brk, breakEnd: s.breakEnd + (brk - s.brk) * 60_000 } : { brk });

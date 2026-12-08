@@ -1,6 +1,7 @@
 "use client";
 
 import { AccountSection } from "@/components/profile/AccountSection";
+import { NudgeSettings } from "@/components/profile/NudgeSettings";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
 import { PushSettings } from "@/components/settings/PushSettings";
 import { SectionTitle } from "@/components/ui/App";
@@ -31,6 +32,11 @@ export default function MePage() {
 
       <SectionTitle>通知</SectionTitle>
       <PushSettings />
+      {me && (
+        <div className="mt-3">
+          <NudgeSettings profile={me} />
+        </div>
+      )}
 
       <SectionTitle>帳號</SectionTitle>
       <AccountSection />
