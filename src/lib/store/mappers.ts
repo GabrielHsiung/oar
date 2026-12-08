@@ -92,6 +92,8 @@ export const fromProfile = (r: Row): Profile => ({
   avatarTone: (str(r.avatar_tone) || "sea") as Profile["avatarTone"],
   avatarPhoto: strOrNull(r.avatar_photo),
   bio: str(r.bio),
+  nudgeGapSeconds: r.nudge_gap_seconds == null ? 0 : num(r.nudge_gap_seconds),
+  nudgePush: r.nudge_push == null ? true : bool(r.nudge_push),
 });
 
 export const toProfile = (x: Profile): Row => ({
@@ -100,6 +102,8 @@ export const toProfile = (x: Profile): Row => ({
   avatar_tone: x.avatarTone,
   avatar_photo: x.avatarPhoto,
   bio: x.bio,
+  nudge_gap_seconds: x.nudgeGapSeconds ?? 0,
+  nudge_push: x.nudgePush ?? true,
 });
 
 export const fromRoom = (r: Row): Room => ({
@@ -162,6 +166,7 @@ export const fromTask = (r: Row): Task => ({
   countsTowardRoom: bool(r.counts_toward_room),
   ownerId: strOrNull(r.owner_id),
   inputMode: (str(r.input_mode) || "amount") as Task["inputMode"],
+  onlyDate: r.only_date == null ? null : dateKey(r.only_date),
   scheduleDays: intList(r.schedule_days),
   timesPerWeek: r.times_per_week == null ? null : num(r.times_per_week),
   simpleCheck: bool(r.simple_check),
@@ -387,6 +392,7 @@ export const toTask = (x: Task): Row => ({
   counts_toward_room: x.countsTowardRoom,
   owner_id: x.ownerId,
   input_mode: x.inputMode,
+  only_date: x.onlyDate ?? null,
   schedule_days: x.scheduleDays,
   times_per_week: x.timesPerWeek,
   simple_check: x.simpleCheck,

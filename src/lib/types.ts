@@ -17,6 +17,10 @@ export interface Profile {
   avatarPhoto: string | null;
   /** 一句話自我介紹 */
   bio: string;
+  /** 被敲一下的間隔：0＝隨時都能敲；>0＝同一個人每 N 秒只能敲我一次；-1＝不接受敲 */
+  nudgeGapSeconds?: number;
+  /** 被敲一下時要不要推播（關掉的話通知只留在 App 裡） */
+  nudgePush?: boolean;
 }
 
 export type AvatarTone = "sea" | "leaf" | "sun" | "coral" | "sand";
@@ -150,6 +154,8 @@ export interface Task {
   timesPerWeek: number | null;
   /** 打勾型：數量型、目標 1，畫面顯示成一個大勾勾 */
   simpleCheck: boolean;
+  /** 只在這一天出現（像課表：每天不一樣的任務）；null／不給＝照排程 */
+  onlyDate?: DateKey | null;
   createdBy: ID;
   createdAt: ISOTime;
 }

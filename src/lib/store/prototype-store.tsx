@@ -6,6 +6,7 @@
  * - 正式模式：登入後從 Supabase 讀取；動作先樂觀更新，再寫回資料庫（live-sync.ts）。
  * 頁面只透過 usePrototype() 取用，不分模式。
  */
+import { Mascot } from "@/components/brand/Mascot";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createSeed, SEED_VERSION } from "../mock/seed";
 import { isSupabaseConfigured } from "../supabase/config";
@@ -58,9 +59,10 @@ function load(): PrototypeState {
 }
 
 function Loading() {
+  // 只有第一次（沒有快取）會看到：跟 App 啟動畫面一樣的海豹，而不是一行「載入中」
   return (
-    <div className="flex min-h-dvh items-center justify-center text-sm text-ink-500" aria-busy="true">
-      載入中…
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-mist" aria-busy="true" aria-label="載入中">
+      <Mascot mood="happy" size={96} />
     </div>
   );
 }

@@ -69,6 +69,8 @@ export interface NewTaskInput {
   simpleCheck?: boolean;
   /** checklist 型：項目每天重新打勾（每日清單） */
   checklistDaily?: boolean;
+  /** 只在這一天（像課表） */
+  onlyDate?: DateKey | null;
 }
 
 /** 結束計時時一起留下的東西 */
@@ -118,6 +120,7 @@ export interface TaskPatch {
   scheduleDays?: number[];
   timesPerWeek?: number | null;
   simpleCheck?: boolean;
+  onlyDate?: DateKey | null;
 }
 
 export interface CreateRoomInput {
@@ -166,7 +169,14 @@ export interface PrototypeActions {
     source?: TaskRecord["recordSource"];
   }): Result & { added?: number; skipped?: DateKey[] };
   /** 修改自己的個人資料 */
-  updateProfile(patch: { displayName?: string; avatarTone?: Profile["avatarTone"]; avatarPhoto?: string | null; bio?: string }): Result;
+  updateProfile(patch: {
+    displayName?: string;
+    avatarTone?: Profile["avatarTone"];
+    avatarPhoto?: string | null;
+    bio?: string;
+    nudgeGapSeconds?: number;
+    nudgePush?: boolean;
+  }): Result;
   updateRecord(recordId: ID, patch: { value?: number; note?: string; photo?: string | null }): Result;
   deleteRecord(recordId: ID): Result;
   /* Checklist（PRD §6.3） */
@@ -273,10 +283,11 @@ export const localTz = () => {
 };
 
 /** 排程欄位正規化：一週 N 天時不用 scheduleDays；星期去重排序 */
-export function scheduleOf(x: { scheduleDays?: number[]; timesPerWeek?: number | null; simpleCheck?: boolean }) {
+export function scheduleOf(x: { scheduleDays?: number[]; timesPerWeek?: number | null; simpleCheck?: boolean; onlyDate?: DateKey | null }) {
+  if (x.onlyDate) return { scheduleDays: [], timesPerWeek: null, simpleCheck: !!x.simpleCheck, onlyDate: x.onlyDate };
   const timesPerWeek = x.timesPerWeek && x.timesPerWeek >= 1 && x.timesPerWeek <= 7 ? Math.round(x.timesPerWeek) : null;
   const days = timesPerWeek ? [] : [...new Set((x.scheduleDays ?? []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
-  return { scheduleDays: days.length === 7 ? [] : days, timesPerWeek, simpleCheck: !!x.simpleCheck };
+  return { scheduleDays: days.length === 7 ? [] : days, timesPerWeek, simpleCheck: !!x.simpleCheck, onlyDate: null };
 }
 
 export const demoBuildOptions: BuildOptions = {
@@ -1093,10 +1104,18 @@ export function buildBaseActions(
       const s = get();
       if (targetUserId === me()) return fail("不能敲自己喔。");
       if (!s.members.some((m) => m.roomId === roomId && m.userId === targetUserId)) return fail("對方不在這個房間。");
-      const recent = s.notifications.find(
-        (n) => n.kind === "nudge" && n.senderId === me() && n.targetUserId === targetUserId && Date.now() - new Date(n.createdAt).getTime() < 10 * 60_000,
-      );
-      if (recent) return fail("剛剛已經敲過了，過一會兒再試吧。");
+      // 收的人自己決定：多久能被同一個人敲一次（0＝隨時；-1＝不接受）
+      const gap = s.profiles.find((p) => p.id === targetUserId)?.nudgeGapSeconds ?? 0;
+      if (gap === -1) return fail("對方目前不接受敲一下。");
+      if (gap > 0) {
+        const recent = s.notifications.find(
+          (n) => n.kind === "nudge" && n.senderId === me() && n.targetUserId === targetUserId && Date.now() - new Date(n.createdAt).getTime() < gap * 1000,
+        );
+        if (recent) {
+          const label = gap >= 3600 ? `${Math.round(gap / 3600)} 小時` : gap >= 60 ? `${Math.round(gap / 60)} 分鐘` : `${gap} 秒`;
+          return fail(`對方設定每 ${label}只能被同一個人敲一次，等一下再敲吧。`);
+        }
+      }
       const n: AppNotification = {
         id: uid("n"),
         roomId,
@@ -1199,6 +1218,8 @@ export function buildBaseActions(
       const name = patch.displayName?.trim();
       if (patch.displayName !== undefined && (!name || name.length > 30)) return fail("名字要 1–30 個字。");
       if (patch.bio !== undefined && patch.bio.length > 80) return fail("自我介紹最多 80 個字。");
+      if (patch.nudgeGapSeconds !== undefined && !(patch.nudgeGapSeconds === -1 || (patch.nudgeGapSeconds >= 0 && patch.nudgeGapSeconds <= 86400)))
+        return fail("間隔設定不對。");
       const updated: Profile = { ...p, ...patch, displayName: name ?? p.displayName, bio: patch.bio?.trim() ?? p.bio };
       commit({ ...s, profiles: s.profiles.map((x) => (x.id === me() ? updated : x)) });
       return ok;

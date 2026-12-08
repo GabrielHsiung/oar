@@ -369,12 +369,17 @@ export const weekdayOf = (date: DateKey): number => fromDateKey(date).getDay();
 
 /** 那天有沒有排這個任務（一週 N 天的任務每天都可以做） */
 export function isScheduledOn(task: Task, date: DateKey): boolean {
+  if (task.onlyDate) return task.onlyDate === date;
   if (task.timesPerWeek) return true;
   return !task.scheduleDays.length || task.scheduleDays.includes(weekdayOf(date));
 }
 
 /** 排程的人話：「每天」「平日」「週一、三、五」「一週 3 天」 */
 export function scheduleLabel(task: Task): string {
+  if (task.onlyDate) {
+    const [, m, d] = task.onlyDate.split("-").map(Number);
+    return `只有 ${m}/${d}`;
+  }
   if (task.timesPerWeek) return `一週 ${task.timesPerWeek} 天`;
   const d = [...task.scheduleDays].sort();
   if (!d.length || d.length === 7) return "每天";
@@ -440,7 +445,7 @@ export function requiredTasksOn(s: PrototypeState, roomId: ID, userId: ID, date:
     if (t.trackingType === "checklist" && !isDailyChecklist(s, t)) return false;
     // 每日計畫：那天沒有項目就不算該做
     if (t.trackingType === "checklist" && checklistFor(s, t, userId, date).length === 0) return false;
-    if (t.createdAt && t.createdAt.slice(0, 10) > date) return false;
+    if (!t.onlyDate && t.createdAt && t.createdAt.slice(0, 10) > date) return false;
     if (t.trackingType !== "checklist" && !(personalTarget(s, t, userId) > 0)) return false;
     return isScheduledOn(t, date);
   });

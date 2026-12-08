@@ -296,10 +296,13 @@ end $$;
 -- 聊天
 insert into public.messages (room_id, user_id, content) values ((select v::uuid from pg_temp.ctx where k = 'room2'), auth.uid(), '大家加油');
 select pg_temp.expect_error($$insert into public.messages (room_id, user_id, content) values ((select v::uuid from pg_temp.ctx where k = 'room2'), 'aaaaaaaa-0000-0000-0000-000000000001', '冒名')$$, '冒名聊天');
--- 敲提醒
+-- 敲提醒（A 設定同一個人 10 分鐘只能敲一次）
+reset role;
+update public.profiles set nudge_gap_seconds = 600 where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+set role authenticated;
 insert into public.notifications (room_id, sender_id, target_user_id, kind, body)
   values ((select v::uuid from pg_temp.ctx where k = 'room2'), auth.uid(), 'aaaaaaaa-0000-0000-0000-000000000001', 'nudge', '該讀書囉');
-select pg_temp.expect_error($$insert into public.notifications (room_id, sender_id, target_user_id, kind, body) values ((select v::uuid from pg_temp.ctx where k = 'room2'), auth.uid(), 'aaaaaaaa-0000-0000-0000-000000000001', 'nudge', '再敲')$$, '10 分鐘內重複敲');
+select pg_temp.expect_error($$insert into public.notifications (room_id, sender_id, target_user_id, kind, body) values ((select v::uuid from pg_temp.ctx where k = 'room2'), auth.uid(), 'aaaaaaaa-0000-0000-0000-000000000001', 'nudge', '再敲')$$, '對方設定的間隔內重複敲');
 select pg_temp.expect_error($$insert into public.notifications (room_id, sender_id, target_user_id, kind, body) values ((select v::uuid from pg_temp.ctx where k = 'room2'), auth.uid(), 'aaaaaaaa-0000-0000-0000-000000000001', 'chat', '偽造')$$, '偽造系統通知');
 -- B 開始計時 → A 收到「開始」通知
 select public.start_timer((select v::uuid from pg_temp.ctx where k = 'task2'));
@@ -549,3 +552,19 @@ begin
 end $$;
 reset role;
 select 'v8 ok';
+
+-- ── 19. v10：不接受敲一下、只在某一天的任務
+reset role;
+update public.profiles set nudge_gap_seconds = -1 where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+update public.profiles set nudge_gap_seconds = 0 where id = 'cccccccc-0000-0000-0000-000000000003';
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare r uuid := (select id from public.rooms where name = '快門房');
+begin
+  insert into public.tasks (room_id, title, tracking_type, target_value, unit, created_by, only_date)
+    values (r, '12/31 跨年寫回顧', 'quantity', 1, '次', auth.uid(), '2026-12-31');
+  assert (select only_date from public.tasks where title = '12/31 跨年寫回顧') = '2026-12-31', '只在某一天';
+end $$;
+reset role;
+select 'v10 ok';

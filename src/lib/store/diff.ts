@@ -100,7 +100,7 @@ export const TABLE_SPECS: TableSpec[] = [
     key: "profiles",
     table: "profiles",
     toRow: (x) => toProfile(x as PrototypeState["profiles"][number]),
-    updatable: ["display_name", "avatar_tone", "avatar_photo", "bio"],
+    updatable: ["display_name", "avatar_tone", "avatar_photo", "bio", "nudge_gap_seconds", "nudge_push"],
     canDelete: false,
     noInsert: true,
   },
@@ -140,7 +140,7 @@ export const TABLE_SPECS: TableSpec[] = [
     key: "tasks",
     table: "tasks",
     toRow: (x) => toTask(x as PrototypeState["tasks"][number]),
-    updatable: ["title", "description", "target_value", "target_period", "unit", "counts_toward_room", "input_mode", "schedule_days", "times_per_week", "simple_check"],
+    updatable: ["title", "description", "target_value", "target_period", "unit", "counts_toward_room", "input_mode", "schedule_days", "times_per_week", "simple_check", "only_date"],
     canDelete: true,
   },
   {

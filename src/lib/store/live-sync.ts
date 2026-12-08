@@ -63,12 +63,15 @@ export class LiveSync {
     this.clearTimer();
     this.reloadWanted = false;
     if (!userId) {
+      clearCachedSnapshots();
       this.setState(emptyState());
       this.listeners.onStatus({ loading: false, signedIn: false });
       return;
     }
-    this.setState(null);
-    this.listeners.onStatus({ loading: true, signedIn: true });
+    // 先用上次的快照立刻畫出畫面（像一般 App 一樣秒開），背景再跟伺服器對一次
+    const cached = readCachedSnapshot(userId);
+    this.setState(cached);
+    this.listeners.onStatus({ loading: !cached, signedIn: true });
     void this.doReload(true);
     this.unsubscribe = subscribeChanges(this.client, userId, () => this.requestReload(REALTIME_DEBOUNCE_MS));
   }
@@ -179,7 +182,10 @@ export class LiveSync {
       if (epoch !== this.epoch) return;
       // 讀取期間有新的本地變更或寫入：這份快照可能少了它們，等佇列清空後再讀
       if (this.state && (gen !== this.gen || this.pending > 0)) this.reloadWanted = true;
-      else this.setState(snap);
+      else {
+        this.setState(snap);
+        writeCachedSnapshot(userId, snap);
+      }
     } catch (e) {
       if (epoch !== this.epoch) return;
       this.listeners.onError(errorMessage(e));
@@ -418,4 +424,49 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
       engine.requestReload(0);
     },
   };
+}
+
+/* ───────── 快照快取：開 App 先顯示上次的資料，不用等網路 ───────── */
+
+const CACHE_KEY = (userId: string) => `oar:snapshot:v1:${userId}`;
+
+function readCachedSnapshot(userId: string): PrototypeState | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY(userId));
+    if (!raw) return null;
+    const snap = JSON.parse(raw) as PrototypeState;
+    return snap && snap.currentUserId === userId ? { ...emptyState(userId), ...snap } : null;
+  } catch {
+    return null;
+  }
+}
+
+let cacheTimer: ReturnType<typeof setTimeout> | null = null;
+function writeCachedSnapshot(userId: string, snap: PrototypeState) {
+  if (cacheTimer) clearTimeout(cacheTimer);
+  cacheTimer = setTimeout(() => {
+    try {
+      // 只留最近的通知／動態，避免太大
+      const slim: PrototypeState = {
+        ...snap,
+        sessions: [],
+        activities: snap.activities.slice(-300),
+        notifications: snap.notifications.slice(-100),
+        messages: snap.messages.slice(-500),
+      };
+      const raw = JSON.stringify(slim);
+      if (raw.length < 3_500_000) localStorage.setItem(CACHE_KEY(userId), raw);
+    } catch {
+      /* 空間不夠就算了 */
+    }
+  }, 800);
+}
+
+/** 登出時清掉快取 */
+export function clearCachedSnapshots() {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith("oar:snapshot:")) localStorage.removeItem(k);
+  } catch {
+    /* ignore */
+  }
 }
