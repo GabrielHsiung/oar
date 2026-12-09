@@ -71,6 +71,8 @@ export interface NewTaskInput {
   checklistDaily?: boolean;
   /** 只在這一天（像課表） */
   onlyDate?: DateKey | null;
+  /** 私人小任務：只有自己看得到（只能用在個人任務） */
+  isPrivate?: boolean;
 }
 
 /** 結束計時時一起留下的東西 */
@@ -121,6 +123,7 @@ export interface TaskPatch {
   timesPerWeek?: number | null;
   simpleCheck?: boolean;
   onlyDate?: DateKey | null;
+  isPrivate?: boolean;
 }
 
 export interface CreateRoomInput {
@@ -305,6 +308,27 @@ export function buildBaseActions(
 ): BaseActions {
   const uid = opts.newId;
   const me = () => get().currentUserId;
+
+  // 私人小任務：不產生大家看得到的動態（新增的動態若是在講我的私人任務就拿掉）
+  const rawCommit = commit;
+  commit = (next: PrototypeState) => {
+    const prev = get();
+    if (next.activities === prev.activities || next.activities.length <= prev.activities.length) return rawCommit(next);
+    const privateTitles = new Map<string, Set<string>>();
+    for (const t of next.tasks) {
+      if (!t.isPrivate) continue;
+      if (!privateTitles.has(t.roomId)) privateTitles.set(t.roomId, new Set());
+      privateTitles.get(t.roomId)!.add(t.title);
+    }
+    if (!privateTitles.size) return rawCommit(next);
+    const known = new Set(prev.activities.map((a) => a.id));
+    const activities = next.activities.filter((a) => {
+      if (known.has(a.id)) return true;
+      const title = typeof a.metadata?.taskTitle === "string" ? a.metadata.taskTitle : null;
+      return !(title && privateTitles.get(a.roomId)?.has(title));
+    });
+    rawCommit(activities.length === next.activities.length ? next : { ...next, activities });
+  };
 
   /** 跨過 25/50/75/100% 時自動寫一筆里程碑動態 */
   const withMilestone = (prev: PrototypeState, next: PrototypeState, roomId: ID, userId: ID): PrototypeState => {
@@ -983,6 +1007,7 @@ export function buildBaseActions(
             unit: input.trackingType === "time" ? "分鐘" : input.unit,
             countsTowardRoom: personal ? false : input.countsTowardRoom,
             ownerId: personal ? me() : null,
+            isPrivate: personal ? !!input.isPrivate : false,
             inputMode: input.inputMode ?? "amount",
             ...scheduleOf(input),
             createdBy: me(),
@@ -1020,6 +1045,7 @@ export function buildBaseActions(
         title: patch.title?.trim() ?? t.title,
         unit: t.trackingType === "time" ? "分鐘" : (patch.unit ?? t.unit),
         countsTowardRoom: t.ownerId ? false : (patch.countsTowardRoom ?? t.countsTowardRoom),
+        isPrivate: t.ownerId ? (patch.isPrivate ?? t.isPrivate ?? false) : false,
         ...scheduleOf({ ...t, ...patch }),
       };
       commit({ ...s, tasks: s.tasks.map((x) => (x.id === taskId ? next : x)) });

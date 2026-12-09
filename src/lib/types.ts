@@ -156,6 +156,8 @@ export interface Task {
   simpleCheck: boolean;
   /** 只在這一天出現（像課表：每天不一樣的任務）；null／不給＝照排程 */
   onlyDate?: DateKey | null;
+  /** 私人小任務：只有自己看得到（任務、紀錄、清單都不給別人看，也不寫進動態） */
+  isPrivate?: boolean;
   createdBy: ID;
   createdAt: ISOTime;
 }

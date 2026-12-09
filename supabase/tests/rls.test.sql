@@ -568,3 +568,28 @@ begin
 end $$;
 reset role;
 select 'v10 ok';
+
+-- ── 20. v11：私人小任務別人看不到
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare r uuid := (select id from public.rooms where name = '快門房');
+begin
+  insert into public.tasks (room_id, title, tracking_type, target_value, unit, created_by, owner_id, is_private)
+    values (r, '私人日記', 'quantity', 1, '次', auth.uid(), auth.uid(), true);
+  insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
+    values (r, (select id from public.tasks where title = '私人日記'), auth.uid(), 1, current_date, 'input');
+  assert (select count(*) from public.tasks where title = '私人日記') = 1, '自己看得到';
+end $$;
+reset role;
+-- 讓 C 加入快門房，確認看不到 A 的私人任務
+insert into public.room_members (room_id, user_id, role) select id, 'cccccccc-0000-0000-0000-000000000003', 'member' from public.rooms where name = '快門房';
+select pg_temp.login(:C);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.tasks where title = '私人日記') = 0, '別人看不到私人任務';
+  assert (select count(*) from public.task_records r join public.rooms m on m.id = r.room_id where m.name = '快門房' and r.value = 1 and r.user_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 0, '別人看不到私人紀錄';
+  assert (select count(*) from public.tasks t join public.rooms m on m.id = t.room_id where m.name = '快門房') >= 1, '公開任務照樣看得到';
+end $$;
+reset role;
+select 'v11 ok';

@@ -22,6 +22,8 @@ export const useRoomDock = () => useContext(RoomDockContext);
 export function RoomShell({ roomId, children }: { roomId: string; children: React.ReactNode }) {
   const { state } = usePrototype();
   const pathname = usePathname();
+  const [pending, setPending] = useState<string | null>(null);
+  useEffect(() => setPending(null), [pathname]);
   const room = getRoom(state, roomId);
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const [bottom, setBottom] = useState<HTMLDivElement | null>(null);
@@ -71,11 +73,14 @@ export function RoomShell({ roomId, children }: { roomId: string; children: Reac
         <nav aria-label="房間導覽" className="pb-safe border-t border-line/60 bg-white/95 backdrop-blur">
           <ul className="mx-auto grid max-w-lg grid-cols-5 px-1">
             {tabs.map(({ href, label, Icon, match }) => {
-              const active = match(pathname);
+              // 點下去就先亮起來（不等頁面載完），感覺才不會卡
+              const active = pending ? pending === href : match(pathname);
               return (
                 <li key={href}>
                   <Link
                     href={href}
+                    prefetch
+                    onClick={() => setPending(href)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex min-h-12 flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium transition-colors active:scale-95",

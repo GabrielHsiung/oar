@@ -25,6 +25,21 @@ import type {
 
 /* ───────── 基本查詢 ───────── */
 
+
+/* ───────── 快取：state 是不可變的，同一份 state 算過的結果直接重用（切頁不卡） ───────── */
+const memoStore = new WeakMap<PrototypeState, Map<string, unknown>>();
+function memo<T>(s: PrototypeState, key: string, fn: () => T): T {
+  let m = memoStore.get(s);
+  if (!m) {
+    m = new Map();
+    memoStore.set(s, m);
+  }
+  if (m.has(key)) return m.get(key) as T;
+  const v = fn();
+  m.set(key, v);
+  return v;
+}
+
 export const getRoom = (s: PrototypeState, roomId: ID): Room | undefined => s.rooms.find((r) => r.id === roomId);
 
 export const getProfile = (s: PrototypeState, userId: ID): Profile | undefined =>
@@ -35,11 +50,11 @@ export const getRoomTasks = (s: PrototypeState, roomId: ID): Task[] => s.tasks.f
 
 /** 某人在房間裡要做的任務：共同任務＋自己的個人任務 */
 export const getMyTasks = (s: PrototypeState, roomId: ID, userId: ID = s.currentUserId): Task[] =>
-  s.tasks.filter((t) => t.roomId === roomId && (t.ownerId === null || t.ownerId === userId));
+  s.tasks.filter((t) => t.roomId === roomId && (t.ownerId === null || t.ownerId === userId) && !(t.isPrivate && t.ownerId !== s.currentUserId));
 
 /** 某人在房間的個人任務 */
 export const getPersonalTasks = (s: PrototypeState, roomId: ID, userId: ID): Task[] =>
-  s.tasks.filter((t) => t.roomId === roomId && t.ownerId === userId);
+  s.tasks.filter((t) => t.roomId === roomId && t.ownerId === userId && !(t.isPrivate && t.ownerId !== s.currentUserId));
 
 export const getTask = (s: PrototypeState, taskId: ID): Task | undefined => s.tasks.find((t) => t.id === taskId);
 
@@ -146,6 +161,7 @@ export function isPlanTask(s: PrototypeState, task: Task): boolean {
 }
 
 export function taskDayProgress(s: PrototypeState, task: Task, userId: ID, date: DateKey = todayKey()): TaskDayProgress {
+  return memo(s, `tdp:${task.id}:${userId}:${date}`, () => {
   if (task.trackingType === "checklist") {
     const items = checklistFor(s, task, userId, date);
     const completed = items.filter((i) => itemDoneOn(s, i, userId, date)).length;
@@ -165,6 +181,7 @@ export function taskDayProgress(s: PrototypeState, task: Task, userId: ID, date:
   const target = task.trackingType === "free" ? 0 : personalTarget(s, task, userId);
   const ratio = target > 0 ? value / target : 0;
   return { task, value, target, ratio, done: target > 0 ? value >= target : records.length > 0, records };
+  });
 }
 
 /* ───────── 共同船隻進度（PRD §8.2） ───────── */
@@ -465,6 +482,7 @@ export interface DayStatus {
 }
 
 export function dayStatus(s: PrototypeState, roomId: ID, userId: ID, date: DateKey = todayKey()): DayStatus {
+  return memo(s, `ds:${roomId}:${userId}:${date}`, () => {
   const tasks = requiredTasksOn(s, roomId, userId, date).map((t) => taskDayProgress(s, t, userId, date));
   const doneCount = tasks.filter((t) => t.done).length;
   const partial = tasks.reduce((a, t) => a + Math.min(1, t.ratio), 0);
@@ -482,6 +500,7 @@ export function dayStatus(s: PrototypeState, roomId: ID, userId: ID, date: DateK
     anyActivity,
     resting: !!member?.restDates.includes(date),
   };
+  });
 }
 
 /** 連續天數的慶祝點 */
@@ -494,6 +513,7 @@ export const STREAK_MILESTONES = [3, 7, 14, 21, 30, 50, 100, 200, 365];
  * - 今天還沒完成 → 不斷（從昨天往回數）
  */
 export function roomStreak(s: PrototypeState, roomId: ID, userId: ID = s.currentUserId, today: DateKey = todayKey()): number {
+  return memo(s, `rs:${roomId}:${userId}:${today}`, () => {
   const room = getRoom(s, roomId);
   if (!room) return 0;
   const last = room.endDate !== null && room.endDate < today ? room.endDate : today;
@@ -506,6 +526,7 @@ export function roomStreak(s: PrototypeState, roomId: ID, userId: ID = s.current
     else break;
   }
   return n;
+  });
 }
 
 /** 首頁用：所有進行中房間裡最長的連續天數 */
@@ -532,6 +553,7 @@ export interface TeamMemberToday {
 }
 
 export function teamToday(s: PrototypeState, roomId: ID, date: DateKey = todayKey()): TeamMemberToday[] {
+  return memo(s, `tt:${roomId}:${date}`, () => {
   return getRoomMembers(s, roomId)
     .map((member) => {
       const day = dayStatus(s, roomId, member.userId, date);
@@ -544,6 +566,7 @@ export function teamToday(s: PrototypeState, roomId: ID, date: DateKey = todayKe
       return { member, status, day, percent: Math.round(Math.min(1, day.ratio) * 100), session, streak: roomStreak(s, roomId, member.userId, date) };
     })
     .sort((a, b) => (a.member.userId === s.currentUserId ? -1 : b.member.userId === s.currentUserId ? 1 : b.percent - a.percent));
+  });
 }
 
 /** 航行背景：依時段（清晨／白天／夕陽／夜晚）＋快到終點時出現森林島 */
@@ -743,6 +766,7 @@ export function journeyWeeks(s: PrototypeState, roomId: ID): DateKey[] {
 
 /** 旅程中到昨天為止「該做的一項都沒完成」的天數（休息日不算），像讀經計畫的「錯過 n 天」；跟連續天數同一套標準 */
 export function missedDays(s: PrototypeState, roomId: ID, userId: ID = s.currentUserId, today: DateKey = todayKey()): DateKey[] {
+  return memo(s, `md:${roomId}:${userId}:${today}`, () => {
   const room = getRoom(s, roomId);
   if (!room) return [];
   const last = room.endDate !== null && room.endDate < today ? room.endDate : addDays(today, -1);
@@ -752,6 +776,7 @@ export function missedDays(s: PrototypeState, roomId: ID, userId: ID = s.current
     if (st.total > 0 && st.doneCount === 0 && !st.resting) out.push(d);
   }
   return out;
+  });
 }
 
 /* ───────── 快門動態（v8）：像 Locket 的照片串 ───────── */
@@ -776,12 +801,14 @@ export interface FeedPost {
 
 /** 照片動態：我所有房間（或指定房間）裡大家分享的照片，新到舊 */
 export function snapFeed(s: PrototypeState, roomId?: ID): FeedPost[] {
+  return memo(s, `sf:${roomId ?? ""}`, () => {
   const myRooms = new Set(s.members.filter((m) => m.userId === s.currentUserId).map((m) => m.roomId));
   const inScope = (rid: ID) => (roomId ? rid === roomId : myRooms.has(rid));
   const posts: FeedPost[] = [];
   for (const r of s.records) {
     if (!inScope(r.roomId) || !(r.photo || r.startPhoto)) continue;
     const task = s.tasks.find((t) => t.id === r.taskId) ?? null;
+    if (task?.isPrivate && task.ownerId !== s.currentUserId) continue;
     posts.push({
       kind: "record",
       id: r.id,
@@ -816,6 +843,7 @@ export function snapFeed(s: PrototypeState, roomId?: ID): FeedPost[] {
     });
   }
   return posts.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  });
 }
 
 /** 表情回應彙總：[{ emoji, count, mine }]，多的在前 */
