@@ -1,0 +1,30 @@
+import { useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
+
+/**
+ * 快門頁的固定版面（docs/RN-UX.md §5.1）：所有高度在第一次 render 前就用螢幕尺寸算好，
+ * 任何狀態（待機／預覽／文字模式／計時中）都不改變方框與快門的位置。頁面不捲動。
+ */
+export const TOP = 48;
+export const DIAL = 44;
+export const SHUTTER_ROW = 104;
+export const HANDLE = 50;
+export const FRAME_RADIUS = 36;
+
+export function useCameraLayout(measuredHeight?: number | null) {
+  const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
+  const width = win.width;
+  const height = measuredHeight ?? win.height;
+  const compact = height < 700;
+  const friendsH = compact ? 64 : 84;
+  const bottomBar = TAB_BAR_HEIGHT + insets.bottom;
+  /** 方框區（flex 區）的高度：扣掉其他固定列 */
+  const frameArea = height - insets.top - TOP - friendsH - DIAL - SHUTTER_ROW - HANDLE - bottomBar;
+  const frame = Math.round(Math.max(200, Math.min(width - 24, frameArea - 12)));
+  /** 方框下緣到螢幕底的距離（鍵盤彈出時，一句話膠囊要上移多少的基準） */
+  const belowFrame = (frameArea - frame) / 2 + DIAL + SHUTTER_ROW + HANDLE + bottomBar;
+  return { insets, width, height, compact, friendsH, frameArea, frame, bottomBar, belowFrame };
+}
+export type CameraLayout = ReturnType<typeof useCameraLayout>;

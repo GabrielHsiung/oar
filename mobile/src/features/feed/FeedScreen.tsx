@@ -1,0 +1,252 @@
+/**
+ * 大家的瞬間 `/feed`（RN-UX §5.5）：從相機的把手往上滑／點一下進來（slide_from_bottom）。
+ * 頂部：grabber＋標題＋「回相機」圓鈕（↓）；房間篩選膠囊；FlashList v2 卡片；下拉重整（海豹＋門檻觸感）。
+ * 狀態：載入＝3 張卡片骨架；空＝海豹 clap；離線＝頂部細條「先顯示上次的照片」；尾＝海豹 sleepy。
+ * 效能：卡片 memo＋穩定化資料（useFeedItems）；每頁 30 筆，onEndReachedThreshold 0.5；圖片 expo-image。
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { router } from "expo-router";
+import { FlashList } from "@shopify/flash-list";
+import { useNetInfo } from "@react-native-community/netinfo";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import { ChevronDown, CloudOff } from "lucide-react-native";
+import { getMyRooms } from "@paipai/core/selectors";
+import type { ID, Profile } from "@paipai/core/types";
+import { haptics } from "@/lib/haptics";
+import { storage } from "@/lib/storage";
+import { palette, radii, shadow, useTheme } from "@/theme";
+import { dur } from "@/theme/motion";
+import { Button } from "@/ui/Button";
+import { Mascot } from "@/ui/Mascot";
+import { PressableScale } from "@/ui/PressableScale";
+import { PullToRefresh } from "@/ui/PullToRefresh";
+import { Text } from "@/ui/Text";
+import { useToast } from "@/ui/Toast";
+import { useSocialStore } from "@/features/social/bridge";
+import { CommentsSheet, type CommentTarget } from "@/features/social/CommentsSheet";
+import { OwnPostSheet } from "@/features/social/OwnPostSheet";
+import { usePendingHidden } from "@/features/social/pendingDelete";
+import { ReactionPickerSheet } from "@/features/social/ReactionPickerSheet";
+import { ReactorsSheet } from "@/features/social/ReactorsSheet";
+import { SafetySheet } from "@/features/social/SafetySheet";
+import { UndoBar } from "@/features/social/UndoBar";
+import { useFriends } from "@/features/stories/useFriends";
+import { FeedSkeleton } from "./FeedSkeleton";
+import { PostCard, type PostCardHandlers } from "./PostCard";
+import { RoomChips } from "./RoomChips";
+import { useFeedItems, type FeedItem } from "./useFeedItems";
+
+const PAGE = 30;
+/** 和相機 MomentsHandle 約定的 key（數字，ms） */
+export const FEED_SEEN_KEY = "feed:seenAt";
+
+export function FeedScreen() {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const toast = useToast();
+  const net = useNetInfo();
+  const { state, actions, refresh, loading, pendingIds } = useSocialStore();
+  const hidden = usePendingHidden();
+  const [roomId, setRoomId] = useState<ID | null>(null);
+  const items = useFeedItems(state, roomId, hidden, pendingIds);
+
+  // 相機把手的「+5」新照片數用：打開 feed 就記下看到這裡（開著時每次有新內容也往後推）
+  useEffect(() => {
+    storage.set(FEED_SEEN_KEY, Date.now());
+  }, [items]);
+  const [limit, setLimit] = useState(PAGE);
+  const data = useMemo(() => items.slice(0, limit), [items, limit]);
+  const { me, friends } = useFriends(state);
+  const storyUsers = useMemo(() => {
+    const s = new Set<ID>();
+    for (const f of me ? [me, ...friends] : friends) if (f.stories.length || f.session) s.add(f.userId);
+    return s;
+  }, [me, friends]);
+  const rooms = useMemo(() => (state ? getMyRooms(state).filter((r) => r.status === "active") : []), [state]);
+  const profiles = useMemo(() => new Map<string, Profile>((state?.profiles ?? []).map((p) => [p.id, p])), [state?.profiles]);
+  const cardW = width - 32;
+
+  /* ───────── 面板 ───────── */
+  const [comments, setComments] = useState<CommentTarget | null>(null);
+  const [picker, setPicker] = useState<FeedItem | null>(null);
+  const [more, setMore] = useState<FeedItem | null>(null);
+  const [who, setWho] = useState<FeedItem | null>(null);
+
+  /* ───────── 卡片動作（穩定參考，卡片 memo 才有效） ───────── */
+  const latest = useRef({ actions, toast });
+  latest.current = { actions, toast };
+  const react = useCallback((item: FeedItem, emoji: string) => {
+    const { actions: a, toast: t } = latest.current;
+    const r = a.react(item.post.roomId, item.post.kind, item.post.id, emoji);
+    if (!r.ok) {
+      haptics.warning();
+      t(r.error);
+    }
+  }, []);
+  const handlers = useMemo<PostCardHandlers>(
+    () => ({
+      onReact: react,
+      onHeart: (item) => {
+        // 雙擊只會加 ❤️，不會取消（和 IG 一樣）
+        if (item.reactions.find((r) => r.mine)?.emoji === "❤️") return;
+        react(item, "❤️");
+      },
+      onMore: setMore,
+      onReply: (item) =>
+        setComments({ kind: item.post.kind, id: item.post.id, roomId: item.post.roomId, userId: item.post.userId, photo: item.post.photo, caption: item.post.caption }),
+      onPicker: setPicker,
+      onWho: setWho,
+      onAvatar: (item) => router.push({ pathname: "/story/[userId]", params: { userId: item.post.userId } }),
+    }),
+    [react],
+  );
+
+  /* ───────── 下拉重整：完成後若有新內容 Toast「有 3 張新照片」 ───────── */
+  const before = useRef<Set<ID> | null>(null);
+  const onRefresh = useCallback(async () => {
+    before.current = new Set(items.map((i) => i.id));
+    await refresh();
+    setTimeout(() => {
+      before.current = null;
+    }, 800);
+  }, [items, refresh]);
+  useEffect(() => {
+    const was = before.current;
+    if (!was) return;
+    const fresh = items.filter((i) => !was.has(i.id) && !i.mine).length;
+    if (fresh > 0) {
+      before.current = null;
+      toast(`有 ${fresh} 張新照片`);
+    }
+  }, [items, toast]);
+
+  // 換房間：回到第一頁
+  useEffect(() => setLimit(PAGE), [roomId]);
+
+  const close = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  }, []);
+
+  const offline = net.isConnected === false;
+  const empty = !loading && items.length === 0;
+  const moreAuthor = more ? (more.author?.displayName ?? "成員") : "";
+
+  return (
+    <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top }]}>
+      <StatusBar style="dark" />
+      {/* 頂部 */}
+      <View style={styles.top}>
+        <View style={[styles.grabber, { backgroundColor: c.line }]} />
+        <View style={styles.titleRow}>
+          <Text variant="headline" accessibilityRole="header">
+            大家的瞬間
+          </Text>
+          <PressableScale haptic="light" onPress={close} hitSlop={8} accessibilityLabel="回相機" style={[styles.down, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+            <ChevronDown size={22} strokeWidth={2.4} color={c.text} />
+          </PressableScale>
+        </View>
+      </View>
+      <RoomChips rooms={rooms} value={roomId} onChange={setRoomId} />
+      {offline && (
+        <Animated.View entering={FadeIn.duration(dur.fast)} exiting={FadeOut.duration(dur.fast)} style={[styles.offline, { backgroundColor: c.surfaceMuted }]}>
+          <CloudOff size={14} color={c.textMuted} />
+          <Text variant="caption" color="textMuted">
+            離線中，先顯示上次的照片
+          </Text>
+        </Animated.View>
+      )}
+
+      {loading ? (
+        <View style={styles.pad}>
+          <FeedSkeleton width={cardW} />
+        </View>
+      ) : (
+        <PullToRefresh onRefresh={onRefresh}>
+          {(scroll) => (
+            <FlashList
+              {...scroll}
+              data={data}
+              keyExtractor={(i) => i.id}
+              getItemType={(i) => i.type}
+              renderItem={({ item }) => <PostCard item={item} width={cardW} h={handlers} canStory={storyUsers.has(item.post.userId)} />}
+              extraData={storyUsers}
+              contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 40 }}
+              onEndReachedThreshold={0.5}
+              onEndReached={() => {
+                if (limit < items.length) setLimit((n) => n + PAGE);
+              }}
+              drawDistance={width * 2}
+              showsVerticalScrollIndicator={false}
+              ListEmptyComponent={empty ? <Empty onShoot={close} /> : null}
+              ListFooterComponent={!empty && limit >= items.length ? <End onShoot={close} /> : null}
+            />
+          )}
+        </PullToRefresh>
+      )}
+
+      <UndoBar />
+
+      <CommentsSheet target={comments} onClose={() => setComments(null)} />
+      <ReactionPickerSheet
+        open={!!picker}
+        onClose={() => setPicker(null)}
+        mine={picker?.reactions.find((r) => r.mine)?.emoji ?? null}
+        onPick={(e) => picker && react(picker, e)}
+      />
+      <ReactorsSheet reactions={who ? who.reactions : null} profiles={profiles} myId={state?.currentUserId ?? ""} onClose={() => setWho(null)} />
+      <OwnPostSheet post={more?.mine ? more.post : null} onClose={() => setMore(null)} />
+      {more && !more.mine && (
+        <SafetySheet open onClose={() => setMore(null)} userId={more.post.userId} name={moreAuthor} target={{ kind: "post", id: more.post.id, roomId: more.post.roomId }} />
+      )}
+    </View>
+  );
+}
+
+function Empty({ onShoot }: { onShoot: () => void }) {
+  return (
+    <View style={styles.state}>
+      <Mascot mood="clap" size={120} />
+      <Text variant="headline" align="center" style={{ marginTop: 14 }}>
+        還沒有人分享，拍第一張吧！
+      </Text>
+      <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 4 }}>
+        朋友拍的照片都會出現在這裡
+      </Text>
+      <Button title="去拍照" onPress={onShoot} style={{ marginTop: 20, alignSelf: "stretch" }} />
+    </View>
+  );
+}
+
+function End({ onShoot }: { onShoot: () => void }) {
+  return (
+    <View style={styles.end}>
+      <Mascot mood="sleepy" size={88} />
+      <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 8 }}>
+        都看完了，換你拍一張？
+      </Text>
+      <PressableScale haptic="light" onPress={onShoot} style={[styles.endBtn, { backgroundColor: palette.sun400 }]} accessibilityLabel="去拍照">
+        <Text variant="bodyStrong" style={{ color: palette.ink900, fontSize: 15 }}>
+          去拍照
+        </Text>
+      </PressableScale>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  top: { paddingHorizontal: 16, paddingBottom: 2 },
+  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, marginTop: 6, marginBottom: 8 },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  down: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  offline: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 28, marginHorizontal: 16, borderRadius: radii.pill, marginBottom: 4 },
+  pad: { paddingHorizontal: 16, paddingTop: 8 },
+  state: { alignItems: "center", paddingTop: 72, paddingHorizontal: 24 },
+  end: { alignItems: "center", paddingTop: 12, paddingBottom: 12 },
+  endBtn: { marginTop: 14, height: 44, paddingHorizontal: 22, borderRadius: radii.pill, alignItems: "center", justifyContent: "center" },
+});

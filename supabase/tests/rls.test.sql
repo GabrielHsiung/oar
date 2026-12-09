@@ -888,4 +888,20 @@ begin
 end $$;
 reset role;
 delete from public.task_sessions where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare t uuid := (select k.id from public.tasks k join public.rooms r on r.id = k.room_id where r.name = '快門房' and k.title = '專注');
+  s public.task_sessions;
+begin
+  s := public.start_timer_v3(gen_random_uuid(), t, null, '', now() - interval '30 minutes');
+  s := public.pause_timer_v2(now() - interval '20 minutes');
+  assert s.status = 'paused' and s.accumulated_seconds between 595 and 605, '離線暫停：算到按下暫停的那一刻（10 分鐘）';
+  s := public.resume_timer_v2(now() - interval '5 minutes');
+  assert s.status = 'running' and s.resumed_at < now() - interval '4 minutes', '離線繼續：從按下繼續的時間算';
+  s := public.pause_timer_v2(now() - interval '2 hours');
+  assert s.accumulated_seconds between 595 and 605, '暫停時間早於繼續時間 → 夾住，不會變負';
+end $$;
+reset role;
+delete from public.task_sessions where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select 'v15 ok';

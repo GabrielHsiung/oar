@@ -113,3 +113,71 @@ npx expo run:android                    # 需要 Android SDK；接手機或模�
 - gorhom bottom-sheet v5 與 Gesture Handler v3 的組合只驗證到能打包，請在第一支 APK 上實測 Sheet 拖曳。
 - iOS：設定都寫好了（bundleIdentifier、權限文案），要有 Apple 帳號＋macOS runner 或 EAS 才能建。
 - 正式簽章：之後加 `ANDROID_KEYSTORE_*` secrets（照 android.yml 的做法）再上 Google Play。
+
+---
+
+## M1 資料層（2026-12-09）
+
+> 範圍：App 的資料層變成**可寫入、離線優先**，語意和網頁正式模式（`src/lib/store/live-sync.ts`＋`outbox.ts`）相同。相機、動態、限時動態的畫面由其他工作完成，只透過下面的介面使用資料。
+
+### 對外介面（`mobile/src/data/store.tsx` 檔頭有完整說明）
+```ts
+const { state, actions, refresh, sync } = useStore();
+// state:   PrototypeState（沒資料時是 emptyState，不會是 null）
+// actions: PrototypeActions（和網頁同名同簽名；全部樂觀、同步回傳 Result）
+// refresh: () => Promise<void>（下拉重整：等佇列送完後整份重讀，最多 8 秒；離線直接結束）
+// sync:    { pending, online, syncing, lastError?, blocked, noData, pendingIds, clockOffsetMs, retry(), discard(key) }
+useData(selector)     // M0 的介面照舊；selector 收到 { state, status, syncedAt, sync, error }
+useActions() / useSync() / useRefresh() / useIsPending(id) / useOutboxJobs() / useSyncError(cb)
+
+import { savePendingPhoto, usePhotoUri, usePhotoSource, discardPendingPhoto, resolvePhotoUri } from "@/lib/photos";
+const ref = await savePendingPhoto(fileUri, roomId); // → "pending:<uuid>"，不碰網路
+actions.startTimer(roomId, taskId, { photo: ref, note });
+const uri = usePhotoUri(ref);                         // 本機 file:// 或簽名網址；拿不到時 null
+```
+- SyncDot：`useIsPending(record.id)`（或 `sync.pendingIds.has(id)`）＝這筆還沒送出；`sync.blocked && sync.lastError` ＝送失敗、等重試；`sync.retry()`＝點一下重試。
+- 「我」頁「3 筆還沒送出・重試」：`sync.pending`、`useOutboxJobs()`（每筆有 `key`、`job`、`attempts`、`lastError`），手動刪除 `sync.discard(key)`。
+- 同步錯誤 Toast：`app/_layout.tsx` 掛了 `<SyncErrorToast />`（`mobile/src/data/SyncErrorToast.tsx`，在 ToastProvider 裡），被丟掉的寫入、讀不到伺服器時跳 Toast＋Warning 觸感。
+
+### 結構
+| 檔案 | 內容 |
+|---|---|
+| `packages/core/src/store/outbox-core.ts` | **平台無關的佇列**：`Outbox`（排序、先存再送、退避 1s／3s／8s／30s／2m、每 30 秒定時重試、重新打開後重送、丟掉別人的工作、永久錯誤丟棄、手動 `discard`、`lastError`）、`KV` 介面、`prefixedKV`（同步 key-value→KV，MMKV 用）、`memoryKV`／`memorySyncKV`（測試）、`collectPendingRefs`／`replaceRefs`、`jobTargetIds`（SyncDot）、`classifyStorageError` |
+| `packages/core/src/store/live-engine.ts` | **平台無關的同步引擎** `LiveEngine`（`live-sync.ts` 的移植）＋ `buildEngineActions`（＝網頁 `buildLiveActions`）。平台能力用 `LiveAdapters` 注入：jobStore、snapshots、flags、photos、newId、isOnline、isForeground（選填：withLock、keepUserWhenSignedOut、backoff） |
+| `packages/core/src/store/pending-photos.ts` | **離線照片索引**（`createPendingPhotos`）：pending:→本機檔、上傳（同一張同時只傳一次、檔案不見→null）、上傳後 sb:→本機檔對照留 1 小時、清理 |
+| `packages/core/tests/live-engine.test.ts` | 單元測試（假 Supabase＋記憶體 MMKV／檔案） |
+| `mobile/src/data/store.tsx` | `DataProvider`＋hooks；把引擎接上 MMKV、NetInfo、AppState、expo-crypto |
+| `mobile/src/data/local.ts` | MMKV 轉接：佇列與照片索引放**獨立的 MMKV `paipai-outbox`**（登出 `clearAll` 主 MMKV 時不會被清掉），快照（v2；讀得到 M0 的 v1）與旗標放主 MMKV |
+| `mobile/src/data/net.ts` | NetInfo（`isConnected`）、AppState（`active`；`inactive` 不算背景） |
+| `mobile/src/lib/photos.ts` | `savePendingPhoto`（複製到 `Paths.document/outbox/<uuid>.jpg`）、上傳（`File.arrayBuffer()` → Storage）、`usePhotoUri`／`usePhotoSource`（本機檔優先；簽名網址 16ms 批次＋50 分鐘快取；cacheKey＝參照） |
+
+網頁**沒有改**：仍用自己的 `live-sync.ts`／`outbox.ts`。core 的新模組是同一套邏輯的平台無關版，之後網頁要共用時：IndexedDB 包成 `KV`、`navigator.onLine`→`isOnline`、`visibilitychange`→`setForeground`、Web Locks→`withLock`、cookie 判斷→`keepUserWhenSignedOut`，開始計時改用 v3。
+
+### 語意（和網頁相同的部分）
+- 每個動作：本地樂觀更新 → `diffStates` 差異（或 RPC）→ 先寫進 MMKV 再送；送完才刪。順序永遠照排進來的順序。
+- 佇列還有東西時，伺服器讀回來的資料不蓋掉畫面；佇列清空後才重讀（RPC、失敗、重新打開後重送 → 整份重讀）。
+- 錯誤：網路→無限重試（退避）；token 過期→最多 20 次；5xx／429→最多 6 次；RLS／constraint／RPC 驗證→丟掉＋Toast。重送時 insert 改 upsert（id 已存在略過）、`23505`／「已經做過了」當作成功，做到第幾步也存著。
+- 秒開：快照（含計時 sessions）同步讀出來先畫；動態類資料只留最近 90 天（紀錄全部留）。第一次打開就沒網路又沒快照 → `sync.noData`。
+- Realtime：所有表，1.2 秒內的變更合併、只重讀變動的表（房間／成員／任務／申請變了才整份）；**App 到背景時取消訂閱**，回前景重新訂閱＋整份重讀＋送佇列；網路恢復也一樣。
+- 照片：送出用到 `pending:` 的工作之前先上傳（路徑 `{roomId}/{userId}/{uuid}.jpg`，拍下時決定，重送同一個檔名，409＝已經傳過），所有待送工作與畫面上的參照換成 `sb:`；畫面繼續用本機檔（不閃、不重下載）。
+
+### 和網頁不同的地方（App 專屬）
+- **計時都帶「按下的時間」**：`start_timer_v3(p_id, p_task, p_photo, p_note, p_started_at)`、`pause_timer_v2(p_at)`、`resume_timer_v2(p_at)`（v16）。離線按、晚送都準；重送遇到「沒有進行中／暫停中的計時」當作成功。只有開始／繼續早於 12 小時前（伺服器會夾住）才把計時標成不準。
+- **伺服器時鐘**：supabase client 的 fetch 包一層（`mobile/src/data/clock.ts`），每個回應的 `Date` 標頭給一個區間樣本，最近 12 筆取交集的中點（`@paipai/core/clock` 的 `ClockEstimator`；交集變空＝裝置改時間 → 重來；往返 > 5 秒不用；變動 ≥ 100ms 才更新）→ `sync.clockOffsetMs`（server − device）。計時 RPC 的時間＝裝置時間＋偏差；**我的計時在本地 state 也存伺服器時鐘**（base actions 執行時先換回裝置時鐘再換回來），所以伺服器讀回來不會跳。畫面算經過時間：`sessionElapsedSeconds(s, new Date(Date.now() + sync.clockOffsetMs))` 或 `useServerNow()`。
+- 骨架畫面：`useData((s) => s.state === null)` 意思不變＝第一次登入、沒有快照、還在讀。第一次打開就沒網路時 state 是 emptyState＋`sync.noData`。
+- `finishTimer`：準時送 → `finish_timer_v3(p_id = 本地紀錄 id)`；晚送（排進去超過 20 秒才送）／之前失敗過／計時不準 → `cancel_timer`＋直接寫入手機算的紀錄（upsert）。
+- 退避照 RN-UX §5.11（1s／3s／8s／30s／2m），網頁是 1→30 秒倍增。
+- 離線時 `joinRoom`／`requestJoin`／`submitFeedback`／`deleteAccount` 直接回「需要網路」。
+- 登出：清快照、旗標；**待送佇列留著**（同一個人登入回來接著送，換人時丟掉別人的）。
+
+### 驗證（M1 資料層）
+- `npx tsx packages/core/tests/live-engine.test.ts`：79 項全過（離線三筆順序、MMKV 持久化與冷啟動重送、別人的工作丟掉、永久錯誤丟棄、回應遺失的冪等重送、1 秒退避、create_room 23505、start_timer_v3 參數、離線開始／離線結束／晚送暫停（pause_timer_v2 p_at）／resume 重送冪等／時鐘偏差換算／開始超過 12 小時、離線照片上傳一次且在 insert 之前、參照改寫、檔案不見、清理、背景停 Realtime、手動刪除、下拉重整、noData、登出保留佇列）。
+- 網頁不變：根目錄 `npx tsc --noEmit`、`npx eslint src`、`npm run build` 通過；`tools/e2e.py`（next start :3100）結果與 M0 相同、沒有 page error；舊的 `tools/qa/outbox.test.ts` 全過；`bash supabase/tests/run-local.sh` 通過；`npx tsc -p packages/core`（無 DOM）通過。
+- App：`npx expo export --platform android` 成功（bundle 裡有新資料層）；`npx tsc --noEmit` 對資料層／lib／app 沒有錯誤（同時進行中的相機畫面檔案另有型別錯誤，不屬於資料層）。
+- 新增依賴：`expo-file-system ~58.0.17`（SDK 58 指定版本；原生模組，下一支 APK 才會有）。
+
+### 已知缺口
+- 沒有在實機跑過（沒有 Android SDK）：MMKV、NetInfo、expo-file-system 的實際行為要在第一支 APK 上驗證（飛航模式拍照→關 App→開網路）。
+- `finish_timer_v3` 沒有時間參數：結束晚送（> 20 秒）時仍用 cancel_timer＋直接寫入手機算的紀錄。之後可加 `finish_timer_v4(p_at)` 讓這條路也走 RPC。
+- 照片上傳前不壓縮（交給呼叫端，RN-UX §5.1 用 expo-image-manipulator）；頭像、回饋截圖的上傳還沒做（M2）。
+- Realtime 斷線重連靠 supabase-js；背景時直接取消訂閱，回前景整份重讀。

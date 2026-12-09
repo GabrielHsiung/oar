@@ -8,6 +8,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { DataProvider } from "@/data/store";
+import { SyncErrorToast } from "@/data/SyncErrorToast";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ThemeProvider, useTheme } from "@/theme";
 import { ToastProvider } from "@/ui/Toast";
@@ -26,6 +27,7 @@ export default function RootLayout() {
               <DataProvider>
                 <BottomSheetModalProvider>
                   <ToastProvider>
+                    <SyncErrorToast />
                     <RootStack />
                   </ToastProvider>
                 </BottomSheetModalProvider>
@@ -53,6 +55,12 @@ function RootStack() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "fade" }}>
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="(tabs)" />
+        {/* 社交（RN-UX §2.2）：大家的瞬間從下往上推；限時動態是透明 modal（下滑跟手關閉時看得到相機） */}
+        <Stack.Screen name="feed" options={{ animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical", fullScreenGestureEnabled: false }} />
+        <Stack.Screen
+          name="story/[userId]"
+          options={{ presentation: "transparentModal", animation: "fade", animationDuration: 160, contentStyle: { backgroundColor: "transparent" }, gestureEnabled: false }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="(auth)" />

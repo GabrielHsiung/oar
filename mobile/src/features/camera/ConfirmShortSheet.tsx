@@ -1,0 +1,34 @@
+import { memo } from "react";
+import { View } from "react-native";
+import { Button } from "@/ui/Button";
+import { Sheet } from "@/ui/Sheet";
+import { Text } from "@/ui/Text";
+
+/**
+ * 抵達時不到 1 分鐘（docs/RN-UX.md §5.1）：先問。預設「繼續計時」；「取消這次出發」不留紀錄。
+ * （core 的 finishTimer 不到 60 秒會直接刪掉計時，所以一定要先問、不能直接呼叫。）
+ */
+export const ConfirmShortSheet = memo(function ConfirmShortSheet({
+  open,
+  onKeep,
+  onCancelTimer,
+}: {
+  open: boolean;
+  onKeep: () => void;
+  onCancelTimer: () => void;
+}) {
+  return (
+    <Sheet open={open} onClose={onKeep}>
+      <Text variant="headline" style={{ marginBottom: 6 }}>
+        才出發不到 1 分鐘，要怎麼辦？
+      </Text>
+      <Text variant="callout" color="textMuted" style={{ marginBottom: 18 }}>
+        不到 1 分鐘的計時不會存成紀錄。
+      </Text>
+      <View style={{ gap: 10 }}>
+        <Button title="繼續計時" onPress={onKeep} />
+        <Button title="取消這次出發" variant="secondary" onPress={onCancelTimer} />
+      </View>
+    </Sheet>
+  );
+});
