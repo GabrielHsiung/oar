@@ -9,6 +9,7 @@ import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
 import { buildRoomCards, type RoomCard } from "@/features/rooms/roomCards";
 import { RoomPolaroid, RoomPolaroidSkeleton } from "@/features/rooms/RoomPolaroid";
 import { haptics } from "@/lib/haptics";
+import { router, type Href } from "expo-router";
 import { openWeb } from "@/lib/web";
 import { palette, radii, space, useTheme } from "@/theme";
 import { Button } from "@/ui/Button";
@@ -21,7 +22,7 @@ import { Text } from "@/ui/Text";
 
 /**
  * 旅程牆：兩欄錯落的拍立得（FlashList v2 masonry）。資料來自 core selectors。
- * M0：點房間先用 App 內瀏覽器開網頁版房間（M2 換成原生房間頁）。
+ * 點房間 → 原生房間頁；建立／邀請碼 → 原生建房精靈與加入（公開房間還是網頁版）。
  */
 export default function RoomsScreen() {
   const { c } = useTheme();
@@ -51,7 +52,7 @@ export default function RoomsScreen() {
     return () => clearTimeout(t);
   }, [state === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const openRoom = useCallback((id: string) => openWeb(`/r/${id}`), []);
+  const openRoom = useCallback((id: string) => router.push({ pathname: "/room/[roomId]", params: { roomId: id } } as Href), []);
 
   const renderItem = useCallback(
     ({ item, index }: { item: RoomCard; index: number }) => (
@@ -119,7 +120,7 @@ export default function RoomsScreen() {
           renderItem={renderItem}
           ListHeaderComponent={header}
           ListFooterComponent={footer}
-          ListEmptyComponent={<Empty onCreate={() => openWeb("/rooms/new")} onJoin={() => openWeb("/join")} />}
+          ListEmptyComponent={<Empty onCreate={() => router.push("/room/new" as Href)} onJoin={() => router.push("/join" as Href)} />}
           contentContainerStyle={{ paddingHorizontal: space.md, paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 32 }}
           refreshControl={<RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={palette.sea500} colors={[palette.sea500]} progressBackgroundColor={c.surface} />}
           showsVerticalScrollIndicator={false}
@@ -138,8 +139,8 @@ export default function RoomsScreen() {
           新增旅程
         </Text>
         <View style={{ gap: 10 }}>
-          <ActionRow icon={Plus} tone="sea" title="建立新旅程" line="找幾個朋友，一起出發" onPress={() => (setActions(false), openWeb("/rooms/new"))} />
-          <ActionRow icon={Ticket} tone="sun" title="輸入邀請碼" line="朋友給你的 6 碼" onPress={() => (setActions(false), openWeb("/join"))} />
+          <ActionRow icon={Plus} tone="sea" title="建立新旅程" line="找幾個朋友，一起出發" onPress={() => (setActions(false), router.push("/room/new" as Href))} />
+          <ActionRow icon={Ticket} tone="sun" title="輸入邀請碼" line="朋友給你的 6 碼" onPress={() => (setActions(false), router.push("/join" as Href))} />
           <ActionRow icon={Compass} tone="leaf" title="逛逛公開房間" line="找新夥伴" onPress={() => (setActions(false), openWeb("/explore"))} />
         </View>
       </Sheet>

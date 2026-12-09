@@ -1,0 +1,369 @@
+/**
+ * 加入 `/join`（modal，RN-UX §6.7）：
+ * - 大標「輸入邀請碼」＋6 格（大寫英數、自動跳格、貼上整串自動填、退格回上一格）；第 6 格填完自動送出
+ * - 驗證中：格子依序上下跳（wave，每格延遲 40ms）；錯誤：格子左右抖＋Warning＋「找不到這個邀請碼，再確認一次？」
+ * - 成功：房間拍立得掉進畫面＋彩帶＋「歡迎加入「讀經小組」！」＋「去打個招呼」（→ 房間聊天）／「先去拍一張」
+ * - 公開房間（/join?room=<id>）：先看預覽，「申請加入」→「已送出申請，房主同意後就會出現在旅程裡」
+ * - 同時參加的旅程到上限：友善的 RoomLimitSheet（升級 Plus／先封存一個）
+ * 深連結：app.paipai.social://join?code=XXXXXX、app.paipai.social://join/XXXXXX、https://…/join?code=XXXXXX
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { StyleSheet, TextInput, View, type TextInputInstance } from "react-native";
+import { router, type Href } from "expo-router";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+  cancelAnimation,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { X } from "lucide-react-native";
+import { canJoinAnotherRoom } from "@paipai/core/plans";
+import { getRoom, getRoomMembers, myJoinRequests } from "@paipai/core/selectors";
+import type { PublicRoom } from "@paipai/core/types";
+import { selectState, useActions, useData } from "@/data/store";
+import { haptics } from "@/lib/haptics";
+import { palette, radii, shadow, useTheme } from "@/theme";
+import { spring } from "@/theme/motion";
+import { Avatar } from "@/ui/Avatar";
+import { Button } from "@/ui/Button";
+import { Mascot } from "@/ui/Mascot";
+import { PressableScale } from "@/ui/PressableScale";
+import { Skeleton } from "@/ui/Skeleton";
+import { Text } from "@/ui/Text";
+import { CoverArt } from "../CoverArt";
+import { Field } from "../form";
+import { CODE_LENGTH, normalizeCode } from "../invite";
+import { GOAL_MODE_INFO } from "../labels";
+import { Confetti } from "../motion";
+import { isRoomLimitError, RoomLimitSheet } from "../PlusSheets";
+import { snapInRoom } from "../RoomScreen";
+
+type Phase = "input" | "checking" | "joined" | "requested";
+
+function Box({ ch, i, focused, invalid, wave }: { ch: string; i: number; focused: boolean; invalid: boolean; wave: boolean }) {
+  const { c } = useTheme();
+  const reduce = useReducedMotion();
+  const y = useSharedValue(0);
+  useEffect(() => {
+    if (!wave || reduce) {
+      cancelAnimation(y);
+      y.value = withTiming(0, { duration: 120 });
+      return;
+    }
+    y.value = withDelay(i * 40, withRepeat(withSequence(withTiming(-8, { duration: 180 }), withTiming(0, { duration: 180 })), -1));
+    return () => cancelAnimation(y);
+  }, [wave, reduce, i, y]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  return (
+    <Animated.View
+      style={[
+        styles.box,
+        { backgroundColor: c.surface, borderColor: invalid ? c.danger : focused ? palette.sea500 : ch ? palette.sea200 : c.line },
+        shadow("press", c.shadow),
+        style,
+      ]}
+    >
+      <Text tabular style={{ fontSize: 28, fontWeight: "800", color: c.text }}>
+        {ch}
+      </Text>
+      {focused && !ch && <View style={[styles.caret, { backgroundColor: palette.sea500 }]} />}
+    </Animated.View>
+  );
+}
+
+export function JoinScreen({ initialCode, publicRoomId }: { initialCode?: string; publicRoomId?: string }) {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const reduce = useReducedMotion();
+  const actions = useActions();
+  const state = useData(selectState);
+  const [code, setCode] = useState(() => normalizeCode(initialCode ?? ""));
+  const [phase, setPhase] = useState<Phase>("input");
+  const [error, setError] = useState<string | null>(null);
+  const [joined, setJoined] = useState<{ roomId: string; name: string } | null>(null);
+  const [limit, setLimit] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const inputRef = useRef<TextInputInstance>(null);
+  const submitted = useRef<string | null>(null);
+  const shake = useSharedValue(0);
+  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
+
+  // 一進來就說明上限（加入成功、正在離開時不跳）
+  useEffect(() => {
+    if (state && !canJoinAnotherRoom(state).ok && phase === "input") setLimit(true);
+  }, [!!state]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const submit = useCallback(
+    async (value: string) => {
+      if (value.length !== CODE_LENGTH || phase === "checking") return;
+      submitted.current = value;
+      setError(null);
+      setPhase("checking");
+      const r = await actions.joinRoom(value);
+      if (!r.ok || !r.roomId) {
+        setPhase("input");
+        haptics.warning();
+        if (!r.ok && isRoomLimitError(r.error)) {
+          setLimit(true);
+          return;
+        }
+        const msg = !r.ok && /找不到/.test(r.error) ? "找不到這個邀請碼，再確認一次？" : r.ok ? "找不到這個邀請碼，再確認一次？" : r.error;
+        setError(msg);
+        if (!reduce) shake.value = withSequence(withTiming(-10, { duration: 50 }), withTiming(10, { duration: 50 }), withTiming(-8, { duration: 50 }), withTiming(8, { duration: 50 }), withTiming(0, { duration: 50 }));
+        return;
+      }
+      haptics.success();
+      setTimeout(() => haptics.heavy(), 300);
+      setJoined({ roomId: r.roomId, name: r.roomName ?? "旅程" });
+      setPhase("joined");
+    },
+    [actions, phase, reduce, shake],
+  );
+
+  // 深連結帶進來、或第 6 格填完：自動送出（同一串只送一次）
+  useEffect(() => {
+    if (code.length === CODE_LENGTH && submitted.current !== code && !publicRoomId) void submit(code);
+  }, [code, submit, publicRoomId]);
+
+  useEffect(() => {
+    if (!initialCode && !publicRoomId) setTimeout(() => inputRef.current?.focus(), 350);
+  }, [initialCode, publicRoomId]);
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace("/rooms" as Href));
+
+  if (phase === "joined" && joined) return <Joined roomId={joined.roomId} name={joined.name} />;
+
+  return (
+    <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16 }]}>
+      <View style={styles.top}>
+        <PressableScale haptic="light" onPress={close} accessibilityLabel="關閉" style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+          <X size={22} color={c.text} />
+        </PressableScale>
+      </View>
+
+      {publicRoomId ? (
+        <PublicPreview roomId={publicRoomId} onLimit={() => setLimit(true)} onDone={() => setPhase("requested")} requested={phase === "requested"} />
+      ) : (
+        <View style={styles.body}>
+          <Mascot mood={phase === "checking" ? "wow" : error ? "sleepy" : "wave"} size={96} />
+          <Text variant="title" style={{ marginTop: 12 }} accessibilityRole="header">
+            輸入邀請碼
+          </Text>
+          <Text variant="callout" color="textMuted" style={{ marginTop: 4 }}>
+            朋友給你的 6 個英文或數字
+          </Text>
+
+          <PressableScale haptic={false} scaleTo={1} onPress={() => inputRef.current?.focus()} accessibilityLabel={`邀請碼，已輸入 ${code.length} 碼`} style={{ marginTop: 28 }}>
+            <Animated.View style={[styles.boxes, shakeStyle]}>
+              {Array.from({ length: CODE_LENGTH }, (_, i) => (
+                <Box key={i} i={i} ch={code[i] ?? ""} focused={focused && i === Math.min(code.length, CODE_LENGTH - 1)} invalid={!!error} wave={phase === "checking"} />
+              ))}
+            </Animated.View>
+          </PressableScale>
+          {/* 真正的輸入框藏起來：貼上整串、退格、自動完成都交給系統 */}
+          <TextInput
+            ref={inputRef}
+            value={code}
+            onChangeText={(v) => {
+              const n = normalizeCode(v);
+              if (n.length > code.length) haptics.select();
+              setCode(n);
+              if (error) setError(null);
+              if (n.length < CODE_LENGTH) submitted.current = null;
+            }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            autoComplete="off"
+            keyboardType="default"
+            maxLength={CODE_LENGTH + 4}
+            editable={phase !== "checking"}
+            caretHidden
+            style={styles.hidden}
+            accessibilityLabel="邀請碼"
+          />
+          <Text variant="callout" style={{ color: c.danger, marginTop: 14, minHeight: 22 }} accessibilityLiveRegion="polite">
+            {error ?? ""}
+          </Text>
+          <View style={{ flex: 1 }} />
+          <Button title={phase === "checking" ? "找房間中…" : "加入"} busy={phase === "checking"} disabled={code.length !== CODE_LENGTH} onPress={() => void submit(code)} style={{ alignSelf: "stretch" }} />
+        </View>
+      )}
+      <RoomLimitSheet open={limit} onClose={() => setLimit(false)} onArchive={() => router.dismissTo("/rooms" as Href)} />
+    </View>
+  );
+}
+
+function PublicPreview({ roomId, onLimit, onDone, requested }: { roomId: string; onLimit: () => void; onDone: () => void; requested: boolean }) {
+  const { c } = useTheme();
+  const actions = useActions();
+  const state = useData(selectState);
+  const [room, setRoom] = useState<PublicRoom | null | undefined>(undefined);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pending = !!state && myJoinRequests(state).some((j) => j.roomId === roomId && j.status === "pending");
+
+  useEffect(() => {
+    let alive = true;
+    void actions.fetchPublicRooms().then((list) => alive && setRoom(list.find((r) => r.id === roomId) ?? null));
+    return () => {
+      alive = false;
+    };
+  }, [actions, roomId]);
+
+  if (room === undefined)
+    return (
+      <View style={styles.body}>
+        <Skeleton width="100%" height={180} radius={radii.card} />
+        <Skeleton width="60%" height={26} style={{ marginTop: 18 }} />
+        <Skeleton width="80%" height={16} style={{ marginTop: 10 }} />
+      </View>
+    );
+  if (!room)
+    return (
+      <View style={[styles.body, { justifyContent: "center" }]}>
+        <Mascot mood="sleepy" size={110} />
+        <Text variant="headline" style={{ marginTop: 12 }}>
+          這個房間現在看不到了
+        </Text>
+        <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 4 }}>
+          可能已經結束、滿員，或改成只能用邀請碼加入
+        </Text>
+      </View>
+    );
+
+  if (room.myStatus === "member" || (state && getRoom(state, roomId))) {
+    return (
+      <View style={[styles.body, { justifyContent: "center" }]}>
+        <Text variant="headline">你已經在「{room.name}」裡了</Text>
+        <Button title="進房間" onPress={() => router.replace({ pathname: "/room/[roomId]", params: { roomId } } as Href)} style={{ marginTop: 18, alignSelf: "stretch" }} />
+      </View>
+    );
+  }
+
+  const done = requested || pending || room.myStatus === "pending";
+  const mode = GOAL_MODE_INFO[room.goalMode];
+  return (
+    <View style={styles.body}>
+      <View style={[styles.preview, shadow("card", c.shadow)]}>
+        <CoverArt cover={room.cover} iconSize={56} />
+      </View>
+      <Text variant="title" align="center" style={{ marginTop: 16 }} numberOfLines={2}>
+        {room.name}
+      </Text>
+      <Text variant="caption" color="textMuted" style={{ marginTop: 4 }}>
+        {room.ownerName} 開的 · {room.memberCount} / {room.memberLimit} 人 · {mode.emoji} {mode.label}
+      </Text>
+      {!!(room.motivation || room.mission) && (
+        <Text variant="callout" align="center" style={{ marginTop: 12 }} numberOfLines={3}>
+          「{room.motivation || room.mission}」
+        </Text>
+      )}
+      <View style={{ flex: 1 }} />
+      {done ? (
+        <View style={[styles.sent, { backgroundColor: palette.leaf50 }]}>
+          <Text variant="bodyStrong" style={{ color: palette.leaf600 }} align="center">
+            已送出申請，房主同意後就會出現在旅程裡
+          </Text>
+        </View>
+      ) : (
+        <View style={{ alignSelf: "stretch", gap: 10 }}>
+          <Field value={message} onChangeText={setMessage} placeholder="跟房主打個招呼（選填）" maxLength={300} accessibilityLabel="申請訊息" />
+          {!!error && (
+            <Text variant="caption" style={{ color: c.danger }}>
+              {error}
+            </Text>
+          )}
+          <Button
+            title="申請加入"
+            busy={busy}
+            onPress={async () => {
+              if (state && !canJoinAnotherRoom(state).ok) return onLimit();
+              setBusy(true);
+              const r = await actions.requestJoin(roomId, message);
+              setBusy(false);
+              if (!r.ok) {
+                haptics.warning();
+                if (isRoomLimitError(r.error)) onLimit();
+                else setError(r.error);
+                return;
+              }
+              haptics.success();
+              onDone();
+            }}
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Joined({ roomId, name }: { roomId: string; name: string }) {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const reduce = useReducedMotion();
+  const state = useData(selectState);
+  const room = state ? getRoom(state, roomId) : undefined;
+  const members = state && room ? getRoomMembers(state, roomId) : [];
+  const y = useSharedValue(reduce ? 0 : -360);
+  const r = useSharedValue(reduce ? 2 : 12);
+  useEffect(() => {
+    if (reduce) return;
+    y.value = withSpring(0, spring.bouncy);
+    r.value = withSpring(2, spring.bouncy);
+  }, [reduce, r, y]);
+  const drop = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }, { rotate: `${r.value}deg` }] }));
+
+  const toChat = () => router.replace({ pathname: "/room/[roomId]", params: { roomId, tab: "chat" } } as Href);
+
+  return (
+    <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 40, paddingBottom: insets.bottom + 16, paddingHorizontal: 24, alignItems: "center" }]}>
+      <Animated.View style={[styles.polaroid, { backgroundColor: c.paper }, shadow("float", c.shadow), drop]}>
+        <View style={styles.polaroidPhoto}>
+          <CoverArt cover={room?.cover ?? "boat"} photo={room?.coverPhoto} theme={room?.theme} iconSize={56} />
+        </View>
+        <View style={styles.polaroidMembers}>
+          {members.slice(0, 5).map((m, i) => (
+            <Avatar key={m.userId} profile={m.profile} size={26} ring={c.paper} style={i ? { marginLeft: -8 } : undefined} />
+          ))}
+        </View>
+      </Animated.View>
+      <Text variant="title" align="center" style={{ marginTop: 28 }}>
+        歡迎加入「{name}」！
+      </Text>
+      <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 6 }}>
+        {members.length > 1 ? `${members.length} 個夥伴在這裡等你` : "一起出發吧"}
+      </Text>
+      <View style={{ flex: 1 }} />
+      <View style={{ gap: 10, alignSelf: "stretch" }}>
+        <Button title="去打個招呼 👋" onPress={toChat} />
+        <Button title="先去拍一張" variant="secondary" onPress={() => snapInRoom(roomId)} />
+      </View>
+      <Confetti />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  top: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: 14, height: 52, alignItems: "center" },
+  round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  body: { flex: 1, alignItems: "center", paddingHorizontal: 24, paddingTop: 8 },
+  boxes: { flexDirection: "row", gap: 8 },
+  box: { width: 48, height: 60, borderRadius: radii.md, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  caret: { position: "absolute", width: 2, height: 26, borderRadius: 1 },
+  hidden: { position: "absolute", opacity: 0, width: 1, height: 1 },
+  preview: { width: "100%", height: 180, borderRadius: radii.card, overflow: "hidden" },
+  sent: { alignSelf: "stretch", padding: 16, borderRadius: radii.lg },
+  polaroid: { width: 230, padding: 10, paddingBottom: 14, borderRadius: 8 },
+  polaroidPhoto: { height: 190, borderRadius: 4, overflow: "hidden" },
+  polaroidMembers: { flexDirection: "row", justifyContent: "center", marginTop: 10, minHeight: 26 },
+});

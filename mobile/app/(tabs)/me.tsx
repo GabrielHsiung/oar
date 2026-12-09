@@ -1,92 +1,200 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import Constants from "expo-constants";
-import Animated, { FadeIn } from "react-native-reanimated";
+import { router, type Href } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import Animated, { FadeIn, FadeInDown, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Bell, ChevronRight, Globe, LogOut, MessageCircleHeart, Pencil, type LucideIcon } from "lucide-react-native";
-import { bestStreak, getMyRooms, getProfile, snapFeed } from "@paipai/core/selectors";
-import { selectState, useData } from "@/data/store";
+import {
+  Ban,
+  Bell,
+  ChevronRight,
+  Clock3,
+  CloudOff,
+  Globe,
+  ImageIcon,
+  Info,
+  KeyRound,
+  LogOut,
+  MessageSquareHeart,
+  Pencil,
+  Quote,
+  Sparkles,
+  Star,
+  Vibrate,
+} from "lucide-react-native";
+import { getFrame } from "@paipai/core/frames";
+import { bestStreak, getMyRooms, getProfile, myBlockedPeople, snapFeed, type FeedPost } from "@paipai/core/selectors";
+import { selectState, useData, useSync } from "@/data/store";
 import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
+import { usePlan } from "@/features/settings/hooks";
+import { LANGUAGE_LABEL, nudgeSummary, timezoneSummary, useHapticsPref, useLanguagePref } from "@/features/settings/prefs";
+import { RatingSheet, SignOutSheet } from "@/features/settings/sheets";
+import { Group, ICON, Row, SwitchRow } from "@/features/settings/ui";
+import { OwnPostSheet } from "@/features/social/OwnPostSheet";
+import { PhotoImage } from "@/features/social/PhotoImage";
+import { StreakSheet } from "@/features/social/StreakSheet";
 import { useAuth } from "@/lib/auth";
 import { haptics } from "@/lib/haptics";
-import { openWeb } from "@/lib/web";
 import { palette, radii, shadow, space, useTheme } from "@/theme";
+import { dur } from "@/theme/motion";
 import { Avatar } from "@/ui/Avatar";
-import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
+import { useEncouragePrefs } from "@/ui/EncourageLine";
 import { Mascot } from "@/ui/Mascot";
-import { PhotoTile } from "@/ui/PhotoTile";
 import { PressableScale } from "@/ui/PressableScale";
 import { Screen } from "@/ui/Screen";
-import { Sheet } from "@/ui/Sheet";
 import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 
-/** 我：個人卡在上（頭像、名字、一句話）、我的數字、我的照片；設定在下（M0 先開網頁版） */
+const GRID_GAP = 6;
+const go = (href: string) => router.push(href as Href);
+
+/**
+ * 我（RN-UX §6.8）：先是個人頁（頭像、名字、一句話、數字、我的照片），設定在下面，
+ * 分組清單、iOS 風圓角群組，細節一律 push（右滑返回），會改到東西的動作先用面板確認。危險的動作放最下面。
+ */
 export default function MeScreen() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { session, signOut } = useAuth();
+  const reduce = useReducedMotion();
+  const { session } = useAuth();
   const state = useData(selectState);
-  const [confirm, setConfirm] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const sync = useSync();
+  const { isPlus, until } = usePlan();
+  const [lang] = useLanguagePref();
+  const [hapticsOn, setHapticsOn] = useHapticsPref();
+  const [encourage] = useEncouragePrefs();
+  const [sheet, setSheet] = useState<"signout" | "rating" | "streak" | null>(null);
+  const [post, setPost] = useState<FeedPost | null>(null);
+  const close = useCallback(() => setSheet(null), []);
 
   const view = useMemo(() => {
     if (!state) return null;
     const me = getProfile(state, state.currentUserId) ?? null;
     const mine = snapFeed(state).filter((p) => p.userId === state.currentUserId);
-    return { me, photos: mine.slice(0, 9), photoCount: mine.length, best: bestStreak(state).days, rooms: getMyRooms(state).length };
+    const best = bestStreak(state);
+    return {
+      me,
+      photos: mine.slice(0, 9),
+      photoCount: mine.length,
+      best,
+      rooms: getMyRooms(state).length,
+      blocked: myBlockedPeople(state).length,
+    };
   }, [state]);
 
-  const cell = (width - space.page * 2 - 8 * 2) / 3;
+  const cell = (width - space.page * 2 - GRID_GAP * 2) / 3;
+  const me = view?.me ?? null;
+  const name = me?.displayName || session?.user.email?.split("@")[0] || "我";
+  const frame = getFrame(me?.frame);
+  const email = session?.user.email ?? null;
+  const version = Constants.expoConfig?.version ?? "0.1.0";
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.page, paddingTop: 10, paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 32 }} showsVerticalScrollIndicator={false}>
-        <Text variant="title" accessibilityRole="header" style={{ marginBottom: 14 }}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: space.page, paddingTop: 10, paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 36 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text variant="title" accessibilityRole="header" style={{ marginBottom: 14, marginLeft: 4 }}>
           我
         </Text>
 
         {/* 個人卡 */}
-        <Card style={styles.profile}>
-          {view ? (
-            <Animated.View entering={FadeIn.duration(200)} style={styles.profileRow}>
-              <Avatar profile={view.me} size={80} />
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text variant="headline" numberOfLines={1}>
-                  {view.me?.displayName || session?.user.email?.split("@")[0] || "我"}
-                </Text>
-                <Text variant="caption" color="textMuted" numberOfLines={2}>
-                  {view.me?.bio || "寫一句話介紹自己"}
-                </Text>
+        <PressableScale onPress={() => go("/settings/profile")} scaleTo={0.98} haptic="light" accessibilityLabel={`${name}，編輯個人資料`}>
+          <Card style={styles.profile}>
+            {view ? (
+              <Animated.View entering={FadeIn.duration(dur.base)} style={styles.profileRow}>
+                <View>
+                  <Avatar profile={me} size={80} />
+                  {isPlus && (
+                    <View style={[styles.plusDot, { borderColor: c.surface }]}>
+                      <Sparkles size={11} color={palette.ink900} strokeWidth={2.8} />
+                    </View>
+                  )}
+                </View>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text variant="headline" numberOfLines={1}>
+                    {name}
+                  </Text>
+                  <Text variant="caption" color={me?.bio ? "textMuted" : "textFaint"} numberOfLines={2}>
+                    {me?.bio || "寫一句話介紹自己"}
+                  </Text>
+                </View>
+                <View style={[styles.edit, { backgroundColor: c.primarySoft }]}>
+                  <Pencil size={18} color={c.primaryPressed} />
+                </View>
+              </Animated.View>
+            ) : (
+              <View style={styles.profileRow}>
+                <Skeleton width={80} height={80} radius={40} />
+                <View style={{ flex: 1, gap: 8 }}>
+                  <Skeleton width="60%" height={20} />
+                  <Skeleton width="85%" height={14} />
+                </View>
               </View>
-              <PressableScale onPress={() => openWeb("/me")} accessibilityLabel="編輯個人資料" style={[styles.edit, { backgroundColor: c.primarySoft }]}>
-                <Pencil size={18} color={c.primaryPressed} />
-              </PressableScale>
-            </Animated.View>
-          ) : (
-            <View style={styles.profileRow}>
-              <Skeleton width={80} height={80} radius={40} />
-              <View style={{ flex: 1, gap: 8 }}>
-                <Skeleton width="60%" height={20} />
-                <Skeleton width="85%" height={14} />
-              </View>
-            </View>
-          )}
-        </Card>
+            )}
+          </Card>
+        </PressableScale>
 
         {/* 我的數字 */}
         <View style={styles.stats}>
-          <Stat emoji="🔥" value={view?.best} label="最長連續" unit="天" />
-          <Stat emoji="📷" value={view?.photoCount} label="照片" unit="張" />
-          <Stat emoji="⛵" value={view?.rooms} label="旅程" unit="個" />
+          <Stat
+            emoji="🔥"
+            value={view?.best.days}
+            label="最長連續"
+            unit="天"
+            onPress={view?.best.roomId ? () => setSheet("streak") : undefined}
+          />
+          <Stat emoji="📷" value={view?.photoCount} label="照片" unit="張" onPress={view?.photoCount ? () => go("/settings/photos") : undefined} />
+          <Stat emoji="⛵" value={view?.rooms} label="旅程" unit="個" onPress={view ? () => router.navigate("/rooms") : undefined} />
         </View>
 
+        {/* 還沒送出（有才出現） */}
+        {sync.pending > 0 && (
+          <Animated.View entering={FadeInDown.duration(dur.base)} style={{ marginTop: 14 }}>
+            <PressableScale
+              onPress={() => {
+                haptics.light();
+                sync.retry();
+              }}
+              scaleTo={0.98}
+              haptic={false}
+              accessibilityLabel={`${sync.pending} 筆還沒送出，點一下重試`}
+              style={[styles.pending, { backgroundColor: c.surface }, shadow("card", c.shadow)]}
+            >
+              <CloudOff size={20} color={c.textMuted} />
+              <View style={{ flex: 1 }}>
+                <Text variant="callout" style={{ fontWeight: "700" }}>
+                  {sync.pending} 筆還沒送出
+                </Text>
+                <Text variant="caption" color="textMuted" numberOfLines={1}>
+                  {!sync.online ? "離線中，連上網路就會自動送出" : sync.syncing ? "正在送出…" : "網路不太穩，先幫你存著"}
+                </Text>
+              </View>
+              <Text variant="callout" style={{ color: c.primary, fontWeight: "800" }}>
+                重試
+              </Text>
+            </PressableScale>
+          </Animated.View>
+        )}
+
         {/* 我的照片 */}
-        <Text variant="section" color="textMuted" style={styles.sectionTitle}>
-          我的照片
-        </Text>
+        <View style={styles.sectionHead}>
+          <Text variant="section" color="textMuted">
+            我的照片
+          </Text>
+          {view && view.photoCount > 9 ? (
+            <PressableScale onPress={() => go("/settings/photos")} haptic="select" hitSlop={8} style={styles.seeAll} accessibilityLabel="看全部照片">
+              <Text variant="caption" style={{ color: c.primaryPressed, fontWeight: "700" }}>
+                看全部
+              </Text>
+              <ChevronRight size={16} color={c.primaryPressed} />
+            </PressableScale>
+          ) : null}
+        </View>
         {view && view.photos.length === 0 ? (
           <Card style={styles.noPhotos}>
             <Mascot mood="sleepy" size={64} />
@@ -98,7 +206,11 @@ export default function MeScreen() {
           <View style={styles.grid}>
             {(view?.photos ?? Array.from({ length: 6 }, () => null)).map((p, i) =>
               p ? (
-                <PhotoTile key={p.id} id={p.id} photoRef={p.photo} style={{ width: cell, height: cell }} />
+                <Animated.View key={p.id} entering={reduce ? undefined : FadeIn.duration(dur.base).delay(Math.min(i, 5) * 30)}>
+                  <PressableScale onPress={() => setPost(p)} scaleTo={0.95} haptic="light" accessibilityLabel={p.caption || "我的照片"} style={[styles.tile, { width: cell, height: cell }]}>
+                    <PhotoImage photoRef={p.photo} recyclingKey={p.id} style={StyleSheet.absoluteFill} />
+                  </PressableScale>
+                </Animated.View>
               ) : (
                 <Skeleton key={i} width={cell} height={cell} radius={radii.md} />
               ),
@@ -106,63 +218,73 @@ export default function MeScreen() {
           </View>
         )}
 
-        {/* 設定（M0：先開網頁版；M2 搬成原生 push 頁） */}
-        <Text variant="section" color="textMuted" style={styles.sectionTitle}>
-          設定
-        </Text>
-        <View style={[styles.group, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
-          <Row icon={Bell} color={palette.sea500} title="通知與敲一下" onPress={() => openWeb("/me")} />
-          <Divider />
-          <Row icon={MessageCircleHeart} color={palette.coral400} title="意見回饋" onPress={() => openWeb("/me")} />
-          <Divider />
-          <Row icon={Globe} color={palette.leaf500} title="打開網頁版" onPress={() => openWeb("/rooms")} />
-        </View>
+        {/* Plus */}
+        {isPlus ? (
+          <Group>
+            <Row icon={Sparkles} iconColor={ICON.ink} title="拍拍 Plus" subtitle={until ? `會員到 ${until}・謝謝你支持拍拍 💛` : "謝謝你支持拍拍 💛"} onPress={() => go("/plus")} />
+          </Group>
+        ) : (
+          <PlusCard />
+        )}
 
-        <Button
-          title="登出"
-          variant="secondary"
-          icon={<LogOut size={20} color={c.text} />}
-          onPress={() => setConfirm(true)}
-          style={{ marginTop: 24 }}
-        />
-        <Text variant="micro" color="textFaint" align="center" style={{ marginTop: 18 }}>
-          拍拍 Paipai · {Constants.expoConfig?.version ?? "0.1.0"}
-          {session?.user.email ? ` · ${session.user.email}` : ""}
+        <Group title="通知">
+          <Row icon={Bell} iconColor={ICON.coral} title="通知與敲一下" value={me ? nudgeSummary(me.nudgeGapSeconds) : undefined} onPress={() => go("/settings/notifications")} />
+        </Group>
+
+        <Group title="外觀">
+          <Row
+            icon={ImageIcon}
+            iconColor={ICON.sun}
+            title="我的相框"
+            value={isPlus ? (frame?.name ?? "不使用") : undefined}
+            trailing={isPlus ? undefined : <PlusChip />}
+            onPress={() => go("/settings/frame")}
+          />
+          <Row icon={Quote} iconColor={ICON.leaf} title="每日一句" value={encourage.enabled ? "開啟" : "關閉"} onPress={() => go("/settings/encourage")} />
+          <SwitchRow icon={Vibrate} iconColor={ICON.sea} title="觸感回饋" subtitle={hapticsOn ? "按下去會輕輕震一下" : "已關閉震動"} on={hapticsOn}
+            onChange={(v) => {
+              setHapticsOn(v);
+              if (v) haptics.light();
+            }}
+          />
+          <Row icon={Globe} iconColor={ICON.sea} title="語言" value={LANGUAGE_LABEL[lang]} onPress={() => go("/settings/language")} />
+          <Row icon={Clock3} iconColor={ICON.sky} title="時區" value={timezoneSummary(me?.timezone)} onPress={() => go("/settings/timezone")} />
+        </Group>
+
+        <Group title="隱私與安全">
+          <Row icon={Ban} iconColor={ICON.gray} title="已封鎖的人" value={view ? (view.blocked ? `${view.blocked} 人` : "沒有") : undefined} onPress={() => go("/settings/blocked")} />
+        </Group>
+
+        <Group title="支援">
+          <Row icon={Star} iconColor={ICON.sun} title="給拍拍評分" onPress={() => setSheet("rating")} chevron={false} />
+          <Row icon={MessageSquareHeart} iconColor={ICON.leaf} title="意見回饋／回報問題" onPress={() => go("/settings/feedback")} />
+          <Row icon={Info} iconColor={ICON.gray} title="關於拍拍" value={`版本 ${version}`} onPress={() => go("/settings/about")} />
+        </Group>
+
+        <Group title="帳號">
+          <Row icon={KeyRound} iconColor={ICON.sea} title="登入方式" subtitle={email ?? undefined} onPress={() => go("/settings/account")} />
+          <Row icon={LogOut} iconColor={ICON.gray} title="登出" onPress={() => setSheet("signout")} chevron={false} />
+        </Group>
+
+        <Group footer="刪除後，你的資料會永久消失。">
+          <Row title="刪除帳號" tone="center-danger" onPress={() => go("/settings/delete-account")} />
+        </Group>
+
+        <Text variant="micro" color="textFaint" align="center" style={{ marginTop: 26 }}>
+          拍拍 Paipai · {version}
         </Text>
       </ScrollView>
 
-      <Sheet open={confirm} onClose={() => setConfirm(false)}>
-        <View style={{ alignItems: "center", gap: 6 }}>
-          <Mascot mood="sleepy" size={84} />
-          <Text variant="headline" align="center" style={{ marginTop: 6 }}>
-            要登出嗎？
-          </Text>
-          <Text variant="callout" color="textMuted" align="center">
-            照片和紀錄都在雲端，之後登入就回來了。
-          </Text>
-        </View>
-        <View style={{ gap: 10, marginTop: 22 }}>
-          <Button
-            title="登出"
-            variant="danger"
-            busy={leaving}
-            onPress={async () => {
-              setLeaving(true);
-              haptics.medium();
-              await signOut();
-              setLeaving(false);
-              setConfirm(false);
-            }}
-          />
-          <Button title="先不要" variant="ghost" onPress={() => setConfirm(false)} />
-        </View>
-      </Sheet>
+      <SignOutSheet open={sheet === "signout"} onClose={close} />
+      <RatingSheet open={sheet === "rating"} onClose={close} />
+      <StreakSheet roomId={view?.best.roomId ?? null} open={sheet === "streak"} onClose={close} />
+      <OwnPostSheet post={post} onClose={() => setPost(null)} />
     </Screen>
   );
 }
 
-function Stat({ emoji, value, label, unit }: { emoji: string; value: number | undefined; label: string; unit: string }) {
-  return (
+const Stat = memo(function Stat({ emoji, value, label, unit, onPress }: { emoji: string; value: number | undefined; label: string; unit: string; onPress?: () => void }) {
+  const body = (
     <Card style={styles.stat} padded={false}>
       <Text style={{ fontSize: 20 }}>{emoji}</Text>
       {value === undefined ? (
@@ -181,38 +303,63 @@ function Stat({ emoji, value, label, unit }: { emoji: string; value: number | un
       </Text>
     </Card>
   );
-}
-
-function Row({ icon: Icon, color, title, onPress, right }: { icon: LucideIcon; color: string; title: string; onPress: () => void; right?: ReactNode }) {
-  const { c } = useTheme();
+  if (!onPress) return <View style={{ flex: 1 }}>{body}</View>;
   return (
-    <PressableScale onPress={onPress} scaleTo={0.98} accessibilityLabel={title} style={styles.row}>
-      <View style={[styles.rowIcon, { backgroundColor: color }]}>
-        <Icon size={18} color="#fff" strokeWidth={2.4} />
-      </View>
-      <Text variant="body" style={{ flex: 1 }}>
-        {title}
-      </Text>
-      {right ?? <ChevronRight size={20} color={c.textFaint} />}
+    <PressableScale onPress={onPress} haptic="select" scaleTo={0.95} accessibilityLabel={`${label} ${value ?? ""} ${unit}`} style={{ flex: 1 }}>
+      {body}
     </PressableScale>
+  );
+});
+
+function PlusChip() {
+  return (
+    <View style={styles.plusChip}>
+      <Sparkles size={11} color={palette.ink900} strokeWidth={2.8} />
+      <Text variant="micro" style={{ color: palette.ink900 }}>
+        Plus
+      </Text>
+    </View>
   );
 }
 
-function Divider() {
-  const { c } = useTheme();
-  return <View style={{ height: StyleSheet.hairlineWidth * 2, backgroundColor: c.line, marginLeft: 58 }} />;
+/** 未訂閱：黃色漸層卡「拍拍 Plus：更多旅程、我的相框」 */
+function PlusCard() {
+  return (
+    <PressableScale onPress={() => go("/plus")} scaleTo={0.98} haptic="light" accessibilityLabel="拍拍 Plus：更多旅程、特別主題、我的相框" style={[styles.plusCard, shadow("card", palette.sun700)]}>
+      <LinearGradient colors={["#ffe066", palette.sun400, "#ffb800"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radii.card }]} />
+      <Mascot mood="happy" size={58} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text variant="bodyStrong" style={{ color: palette.ink900 }}>
+            拍拍 Plus
+          </Text>
+          <Sparkles size={15} color={palette.ink900} />
+        </View>
+        <Text variant="caption" style={{ color: "rgba(23,35,49,0.75)" }}>
+          更多旅程、特別主題、我的相框
+        </Text>
+      </View>
+      <View style={styles.plusGo}>
+        <ChevronRight size={18} color={palette.ink900} strokeWidth={2.6} />
+      </View>
+    </PressableScale>
+  );
 }
 
 const styles = StyleSheet.create({
   profile: { paddingVertical: 20 },
   profileRow: { flexDirection: "row", alignItems: "center", gap: 16 },
+  plusDot: { position: "absolute", right: -2, bottom: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: palette.sun400, borderWidth: 3, alignItems: "center", justifyContent: "center" },
   edit: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   stats: { flexDirection: "row", gap: 10, marginTop: 14 },
-  stat: { flex: 1, alignItems: "center", paddingVertical: 14, gap: 2 },
-  sectionTitle: { marginTop: 26, marginBottom: 10, marginLeft: 4 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  stat: { alignItems: "center", paddingVertical: 14, gap: 2 },
+  pending: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radii.lg, paddingHorizontal: 16, minHeight: 60, paddingVertical: 10 },
+  sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 26, marginBottom: 10, marginHorizontal: 4 },
+  seeAll: { flexDirection: "row", alignItems: "center", gap: 2 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: GRID_GAP },
+  tile: { borderRadius: radii.md, overflow: "hidden" },
   noPhotos: { flexDirection: "row", alignItems: "center", gap: 14 },
-  group: { borderRadius: radii.card, overflow: "hidden" },
-  row: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, height: 56 },
-  rowIcon: { width: 30, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  plusChip: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: palette.sun400, paddingHorizontal: 8, height: 20, borderRadius: 10 },
+  plusCard: { marginTop: 22, borderRadius: radii.card, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
+  plusGo: { width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(255,255,255,0.55)", alignItems: "center", justifyContent: "center" },
 });

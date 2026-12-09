@@ -35,6 +35,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: "./assets/adaptive-monochrome.png",
     },
     predictiveBackGestureEnabled: true,
+    // 邀請連結 https://<網頁>/join?code=… 用 App 打開（app.paipai.social://join?code=… 由 scheme 處理）。
+    // 沒有 autoVerify（網站還沒放 assetlinks.json）：第一次會問要用 App 還是瀏覽器開。
+    intentFilters: [
+      {
+        action: "VIEW",
+        category: ["BROWSABLE", "DEFAULT"],
+        data: [{ scheme: "https", host: new URL(native.serverUrl).host, pathPrefix: "/join" }],
+      },
+    ],
     permissions: ["android.permission.CAMERA", "android.permission.VIBRATE"],
     blockedPermissions: ["android.permission.RECORD_AUDIO"],
   },

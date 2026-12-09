@@ -569,6 +569,9 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
       const uid = me();
       if (!uid) return needLogin;
       if (isOffline()) return fail("刪除帳號需要網路，連上之後再試一次。");
+      // 伺服器還沒有 delete_my_account 時不要先刪照片（v17 delete_account_ready）
+      const ready = await engine.client.rpc("delete_account_ready");
+      if (ready.error || ready.data !== true) return fail("刪除帳號暫時無法使用，請稍後再試，或寫信給我們。");
       // 先刪自己的照片檔（storage 不能用 SQL 刪）；盡力就好，最多等 8 秒
       const snap = engine.get();
       const roomIds = [...new Set(snap.members.filter((m) => m.userId === uid).map((m) => m.roomId))];

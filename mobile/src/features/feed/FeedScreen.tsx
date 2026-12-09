@@ -43,7 +43,8 @@ const PAGE = 30;
 /** 和相機 MomentsHandle 約定的 key（數字，ms） */
 export const FEED_SEEN_KEY = "feed:seenAt";
 
-export function FeedScreen() {
+/** initialRoomId：從房間「看全部 ›」進來時先篩選那個房間 */
+export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null } = {}) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -51,7 +52,7 @@ export function FeedScreen() {
   const net = useNetInfo();
   const { state, actions, refresh, loading, pendingIds } = useSocialStore();
   const hidden = usePendingHidden();
-  const [roomId, setRoomId] = useState<ID | null>(null);
+  const [roomId, setRoomId] = useState<ID | null>(initialRoomId);
   const items = useFeedItems(state, roomId, hidden, pendingIds);
 
   // 相機把手的「+5」新照片數用：打開 feed 就記下看到這裡（開著時每次有新內容也往後推）

@@ -5,7 +5,7 @@ import { Check, Plus, Ticket } from "lucide-react-native";
 import { todayKey } from "@paipai/core/dates";
 import { getProfile, getRoomMembers, getRoomSessions, snapFeed } from "@paipai/core/selectors";
 import type { PrototypeState, Room } from "@paipai/core/types";
-import { openWeb } from "@/lib/web";
+import { router, type Href } from "expo-router";
 import { palette, radii, useTheme } from "@/theme";
 import { PressableScale } from "@/ui/PressableScale";
 import { Sheet } from "@/ui/Sheet";
@@ -105,7 +105,7 @@ export const RoomPickerSheet = memo(function RoomPickerSheet({
           title="建立新旅程"
           onPress={() => {
             onClose();
-            openWeb("/rooms/new");
+            router.push("/room/new" as Href);
           }}
         />
         <ActionRow
@@ -114,7 +114,7 @@ export const RoomPickerSheet = memo(function RoomPickerSheet({
           title="輸入邀請碼"
           onPress={() => {
             onClose();
-            openWeb("/join");
+            router.push("/join" as Href);
           }}
         />
       </View>
