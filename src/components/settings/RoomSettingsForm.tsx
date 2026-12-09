@@ -16,12 +16,15 @@ import {
   Users,
 } from "lucide-react";
 import { useState } from "react";
-import { RoomBanner } from "@/components/art";
+import { CoverArt, RoomBanner } from "@/components/art";
+import { MemberLimitLock } from "@/components/plus/PlusLockButton";
+import { ThemePicker } from "@/components/themes/ThemePicker";
 import { Card, IconTile, SectionTitle } from "@/components/ui/App";
 import { Input, Textarea } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 import { addDays, formatDateLong, journeyLength } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
+import { limitsOf } from "@/lib/plans";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { CoverKey, GoalMode, Room } from "@/lib/types";
 import { CoverPicker } from "./CoverPicker";
@@ -33,6 +36,7 @@ interface Draft {
   description: string;
   cover: CoverKey;
   coverPhoto: string | null;
+  theme: string | null;
   startDate: string;
   endDate: string;
   noEnd: boolean;
@@ -49,6 +53,7 @@ function fromRoom(room: Room): Draft {
     description: room.description,
     cover: room.cover,
     coverPhoto: room.coverPhoto,
+    theme: room.theme ?? null,
     startDate: room.startDate,
     endDate: room.endDate ?? addDays(room.startDate, 29),
     noEnd: room.endDate === null,
@@ -99,6 +104,10 @@ export function RoomSettingsForm({ room, memberCount }: { room: Room; memberCoun
   const [d, setD] = useState<Draft>(() => fromRoom(room));
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  // 人數上限與特別主題看房主（建立者）的方案，跟伺服器一致
+  const ownerLimits = limitsOf(state.profiles.find((p) => p.id === room.createdBy));
+  // 免費版：原本就超過上限的舊房間可以維持，但不能再往上加
+  const maxMembers = Math.max(ownerLimits.maxMembers, room.memberLimit);
 
   const checklist = room.goalType === "checklist";
   const usesTarget = !checklist && (d.goalMode === "total" || d.goalMode === "per_member");
@@ -110,6 +119,7 @@ export function RoomSettingsForm({ room, memberCount }: { room: Room; memberCoun
     d.description.trim() !== room.description ||
     d.cover !== room.cover ||
     d.coverPhoto !== room.coverPhoto ||
+    d.theme !== (room.theme ?? null) ||
     d.startDate !== room.startDate ||
     endDate !== room.endDate ||
     (d.goalMode === "none" ? false : d.endsOnGoal) !== room.endsOnGoal ||
@@ -140,6 +150,7 @@ export function RoomSettingsForm({ room, memberCount }: { room: Room; memberCoun
       description: d.description.trim(),
       cover: d.cover,
       coverPhoto: d.coverPhoto,
+      theme: d.theme,
       startDate: d.startDate,
       endDate,
       endsOnGoal: d.goalMode === "none" ? false : d.endsOnGoal,
@@ -161,7 +172,7 @@ export function RoomSettingsForm({ room, memberCount }: { room: Room; memberCoun
     <div>
       {/* 名稱與封面 */}
       <Card className="overflow-hidden p-0">
-        <RoomBanner room={{ name: d.name, cover: d.cover, coverPhoto: d.coverPhoto }} className="h-36 rounded-none" />
+        <RoomBanner room={{ name: d.name, cover: d.cover, coverPhoto: d.coverPhoto, theme: d.theme }} animated className="h-36 rounded-none" />
         <div className="space-y-3 p-4">
           <label className="block">
             <span className="mb-1.5 block text-[13px] font-medium text-ink-500">房間名稱</span>
@@ -184,11 +195,20 @@ export function RoomSettingsForm({ room, memberCount }: { room: Room; memberCoun
       <CoverPicker
         cover={d.cover}
         photo={d.coverPhoto}
-        onCover={(c) => set("cover", c)}
-        onPhoto={(p) => set("coverPhoto", p)}
+        themed={Boolean(d.theme)}
+        onCover={(c) => setD((x) => ({ ...x, cover: c, theme: null }))}
+        onPhoto={(p) => setD((x) => ({ ...x, coverPhoto: p, theme: p ? null : x.theme }))}
         roomId={room.id}
         userId={state.currentUserId}
       />
+      <Card className="mt-3 pb-2">
+        <ThemePicker
+          value={d.theme}
+          onChange={(t) => setD((x) => ({ ...x, theme: t, coverPhoto: t ? null : x.coverPhoto }))}
+          locked={!ownerLimits.premiumThemes}
+          plain={<CoverArt cover={d.cover} className="h-full w-full rounded-none" />}
+        />
+      </Card>
 
       <SectionTitle>期間</SectionTitle>
       <Card className="py-1.5">
@@ -305,7 +325,9 @@ export function RoomSettingsForm({ room, memberCount }: { room: Room; memberCoun
         <IconTile icon={Users} tone="sea" />
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold text-ink-900">最多幾人</span>
-          <span className="block text-[13px] text-ink-500">目前 {memberCount} 人</span>
+          <span className="block text-[13px] text-ink-500">
+            目前 {memberCount} 人{ownerLimits.maxMembers < MAX_MEMBERS ? `・免費版最多 ${ownerLimits.maxMembers} 人` : ""}
+          </span>
         </span>
         <div className="flex items-center gap-1.5">
           <button
@@ -320,15 +342,19 @@ export function RoomSettingsForm({ room, memberCount }: { room: Room; memberCoun
           <span className="tabular w-10 text-center text-[22px] font-bold text-ink-900" aria-live="polite">
             {d.memberLimit}
           </span>
-          <button
-            type="button"
-            aria-label="增加人數上限"
-            disabled={d.memberLimit >= MAX_MEMBERS}
-            onClick={() => set("memberLimit", d.memberLimit + 1)}
-            className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-sand-100 text-ink-700 transition-transform active:scale-95 disabled:opacity-40"
-          >
-            <Plus size={20} />
-          </button>
+          {d.memberLimit >= maxMembers && maxMembers < MAX_MEMBERS ? (
+            <MemberLimitLock max={ownerLimits.maxMembers} />
+          ) : (
+            <button
+              type="button"
+              aria-label="增加人數上限"
+              disabled={d.memberLimit >= MAX_MEMBERS}
+              onClick={() => set("memberLimit", d.memberLimit + 1)}
+              className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-sand-100 text-ink-700 transition-transform active:scale-95 disabled:opacity-40"
+            >
+              <Plus size={20} />
+            </button>
+          )}
         </div>
       </Card>
 

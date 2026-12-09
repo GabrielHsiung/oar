@@ -19,6 +19,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { CoverArt } from "@/components/art";
+import { ThemeArt } from "@/components/themes/ThemeArt";
+import { isThemeId } from "@/components/themes/themes";
 import { Card, CircleButton, IconTile, ListRow, Pill, SectionTitle, StatTile, type Tone } from "@/components/ui/App";
 import { formatDateLong } from "@/lib/dates";
 import { formatAmount } from "@/lib/format";
@@ -77,7 +79,11 @@ export function StepConfirm({ draft, onEdit }: { draft: RoomDraft; onEdit: (step
     <>
       <Card className="flex items-center gap-3.5">
         <span className="h-16 w-20 shrink-0 overflow-hidden rounded-2xl">
-          <CoverArt cover={draft.cover} className="h-full w-full rounded-none" />
+          {draft.theme && isThemeId(draft.theme) ? (
+            <ThemeArt theme={draft.theme} className="h-full w-full" />
+          ) : (
+            <CoverArt cover={draft.cover} className="h-full w-full rounded-none" />
+          )}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-bold text-ink-900">{draft.name}</p>

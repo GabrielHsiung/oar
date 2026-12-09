@@ -25,7 +25,10 @@ export function CoverPicker({
   onPhoto,
   roomId,
   userId,
+  themed = false,
 }: {
+  /** 有特別主題時，插畫都不算選中 */
+  themed?: boolean;
   cover: CoverKey;
   photo: string | null;
   onCover: (c: CoverKey) => void;
@@ -37,7 +40,7 @@ export function CoverPicker({
     <div>
       <div role="radiogroup" aria-label="封面插畫" className="grid grid-cols-3 gap-2.5">
         {KEYS.map((key) => {
-          const on = !photo && cover === key;
+          const on = !photo && !themed && cover === key;
           return (
             <button
               key={key}

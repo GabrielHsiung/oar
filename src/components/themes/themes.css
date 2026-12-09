@@ -1,0 +1,200 @@
+/*
+ * 特別房間主題的動態（只在 .th-anim 裡生效＝房間橫幅；縮圖不動）。
+ * 全部很慢、幅度很小；減少動態時全部停住。
+ */
+@keyframes th-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes th-aurora {
+  0%,
+  100% {
+    transform: translateX(0) scaleY(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateX(-18px) scaleY(1.12);
+    opacity: 1;
+  }
+}
+@keyframes th-petal {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-46px, 190px) rotate(320deg);
+    opacity: 0;
+  }
+}
+@keyframes th-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(1.2deg);
+  }
+}
+@keyframes th-kelp {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes th-shoot {
+  0%,
+  78% {
+    transform: translate(-40px, -16px);
+    opacity: 0;
+  }
+  82% {
+    opacity: 1;
+  }
+  92%,
+  100% {
+    transform: translate(150px, 60px);
+    opacity: 0;
+  }
+}
+@keyframes th-bubble {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-150px);
+    opacity: 0;
+  }
+}
+@keyframes th-ray {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes th-drift {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(14px);
+  }
+}
+@keyframes th-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(1.5px) rotate(-1.5deg);
+  }
+}
+@keyframes th-glow {
+  0%,
+  100% {
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.th-anim .th-twinkle {
+  animation: th-twinkle 3.6s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.th-anim .th-aurora-a {
+  animation: th-aurora 11s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.th-anim .th-aurora-b {
+  animation: th-aurora 14s ease-in-out infinite reverse;
+}
+.th-anim .th-petal {
+  animation: th-petal var(--t, 9s) linear infinite;
+  animation-delay: var(--d, 0s);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.th-anim .th-sway-branch {
+  animation: th-sway 7s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.th-anim .th-kelp {
+  animation: th-kelp 6s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.th-anim .th-shoot {
+  animation: th-shoot 9s ease-in infinite;
+  animation-delay: 2s;
+}
+/* 縮圖（不動）時流星不出現 */
+.th-shoot {
+  opacity: 0;
+}
+.th-anim .th-bubble {
+  animation: th-bubble var(--t, 8s) ease-in infinite;
+  animation-delay: var(--d, 0s);
+}
+.th-anim .th-ray {
+  animation: th-ray 6s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.th-anim .th-whale {
+  animation: th-drift 16s ease-in-out infinite;
+}
+.th-anim .th-fish {
+  animation: th-drift 7s ease-in-out infinite reverse;
+}
+.th-anim .th-cloud,
+.th-anim .th-birds {
+  animation: th-drift 18s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.th-anim .th-bob {
+  animation: th-bob 5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.th-anim .th-shimmer,
+.th-anim .th-glow {
+  animation: th-glow 3.2s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .th-anim *,
+  .th-anim {
+    animation: none !important;
+  }
+}
+
+/* 房間外框：主題背景＝很淡的主色光暈（不搶內容） */
+.room-themed {
+  background:
+    radial-gradient(120% 340px at 50% 0, color-mix(in srgb, var(--color-sea-200) 55%, transparent), transparent 75%),
+    radial-gradient(80% 260px at 100% 30%, color-mix(in srgb, var(--color-sea-100) 60%, transparent), transparent 80%),
+    var(--color-mist);
+}

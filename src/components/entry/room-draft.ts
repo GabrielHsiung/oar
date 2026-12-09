@@ -35,6 +35,8 @@ export interface RoomDraft {
   name: string;
   description: string;
   cover: CoverKey;
+  /** 特別主題（拍拍 Plus）；null／不給＝一般 */
+  theme?: string | null;
   memberLimit: string;
   /* 2 共同使命 */
   mission: string;
@@ -171,6 +173,7 @@ export function emptyDraft(): RoomDraft {
     name: "",
     description: "",
     cover: "boat",
+    theme: null,
     memberLimit: "8",
     mission: "",
     motivation: "",
@@ -487,6 +490,7 @@ export function toCreateInput(d: RoomDraft): CreateRoomInput {
     goalUnit: unit,
     goalTarget: goalTargetValue(d),
     memberLimit: Number(d.memberLimit),
+    theme: d.theme ?? null,
     tasks: [main, ...extras],
   };
 }

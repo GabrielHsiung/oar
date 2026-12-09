@@ -4,6 +4,8 @@ import { BookHeart, ChartNoAxesColumn, ChevronLeft, ListChecks, MessageCircle, S
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
+import { getTheme, themeStyle } from "@/components/themes/themes";
+import "@/components/themes/themes.css";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, Page } from "@/components/ui/Layout";
 import { cn } from "@/lib/cn";
@@ -77,16 +79,21 @@ export function RoomShell({ roomId, children }: { roomId: string; children: Reac
   ];
 
   const chatUnread = unreadCount(state, roomId, ["chat"]);
+  // 特別主題（Plus）：覆蓋這個房間裡的主色與背景
+  const theme = getTheme(room.theme);
 
   return (
     <div
+      data-room-theme={theme?.id}
       className={cn(
         "min-h-dvh",
+        theme && "room-themed",
         // 頁面裡 sticky 的標頭（例如聊天）往下讓出頂部列的高度
         tabRoot && !onHome && "[&_.sticky.top-0]:top-[var(--room-top)] [&_.sticky.top-14]:top-[calc(3.5rem+var(--room-top))]",
       )}
       style={
         {
+          ...(theme ? themeStyle(theme) : {}),
           paddingBottom: bottomH + 16,
           paddingTop: tabRoot && !onHome ? "var(--room-top)" : undefined,
           ["--room-bottom" as string]: `${bottomH}px`,

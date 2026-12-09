@@ -7,6 +7,8 @@
  * - 示範模式：壓縮後的 data URL（只存在這台瀏覽器）
  * - 正式模式：`sb:{room_id}/{user_id}/{uuid}.jpg`，存在 Supabase Storage 的私人 bucket `photos`，
  *   只有房間成員拿得到短期簽名網址（RLS 見 migration 20261202000000_v3_features.sql）
+ * - 正式模式離線（或上傳時斷線）：`pending:{uuid}`，照片先存在這台裝置的 IndexedDB，
+ *   待送佇列送出用到它的紀錄之前會先上傳、把參照換成 sb:（store/outbox.ts）
  *
  * 用法：
  *   const ref = await uploadPhoto(file, roomId, userId);   // 先上傳
@@ -14,6 +16,7 @@
  *   <Photo refValue={record.photo} />                      // 顯示
  */
 import { useEffect, useState } from "react";
+import { deletePendingPhoto, isOffline, isPendingRef, localPhotoUrl, readPendingPhoto, savePendingPhoto } from "./store/outbox";
 import { getSupabaseBrowserClient } from "./supabase/client";
 import { isSupabaseConfigured } from "./supabase/config";
 
@@ -76,9 +79,20 @@ export async function uploadPhoto(file: File, roomId: string, userId: string): P
   if (!client) throw new Error("尚未連線");
   const blob = await compress(file, 1600, 0.82);
   const path = `${roomId}/${userId}/${crypto.randomUUID()}.jpg`;
-  const { error } = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
-  if (error) throw new Error("照片上傳失敗，請再試一次");
-  return `sb:${path}`;
+  // 沒網路：先存在手機上，連上後由待送佇列上傳（畫面馬上看得到）
+  if (isOffline()) return savePendingPhoto(blob, path, userId);
+  let error: { name?: string; message: string; status?: number } | null;
+  try {
+    ({ error } = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false }));
+  } catch {
+    return savePendingPhoto(blob, path, userId);
+  }
+  if (!error) return `sb:${path}`;
+  // 傳到一半斷線、或伺服器暫時有問題：一樣先存在手機上
+  if (error.name === "StorageUnknownError" || /fetch|network|load failed/i.test(error.message) || (error.status ?? 0) >= 500) {
+    return savePendingPhoto(blob, path, userId);
+  }
+  throw new Error("照片上傳失敗，請再試一次");
 }
 
 /** 上傳頭像（正方形裁切、512px）。正式模式存在 photos bucket 的 avatars/{user_id}/ */
@@ -140,33 +154,45 @@ async function signedUrl(path: string): Promise<string | null> {
   }
 }
 
+/** pending: 參照 → 這台裝置上的 object URL；已經上傳了就改拿簽名網址 */
+async function pendingUrl(ref: string): Promise<string | null> {
+  const got = await readPendingPhoto(ref);
+  if (!got) return null;
+  return "url" in got ? got.url : signedUrl(got.uploaded.slice(3));
+}
+
 /** 照片參照 → 可以放進 <img src> 的網址（載入中回傳 null） */
 export function usePhotoUrl(ref: string | null | undefined): string | null {
-  const direct = ref && !ref.startsWith("sb:") ? ref : null;
-  const path = ref?.startsWith("sb:") ? ref.slice(3) : null;
+  const kind = !ref ? null : ref.startsWith("sb:") ? "sb" : isPendingRef(ref) ? "pending" : "direct";
+  // 這台裝置剛拍的（離線照片、或剛從離線照片上傳完）：直接用手上的檔案，不用等網路
+  const local = ref && kind !== "direct" ? localPhotoUrl(ref) : null;
   // 記住網址是哪一張的：換照片（例如限時動態翻下一張）時不能先閃出上一張
-  const [got, setGot] = useState<{ path: string; url: string | null } | null>(() =>
-    path ? { path, url: cache.get(path)?.url ?? null } : null,
+  const [got, setGot] = useState<{ ref: string; url: string | null } | null>(() =>
+    ref && kind === "sb" ? { ref, url: cache.get(ref.slice(3))?.url ?? null } : null,
   );
   useEffect(() => {
-    if (!path) return;
+    if (!ref || kind === "direct" || !kind || local) return;
     let alive = true;
-    void signedUrl(path).then((u) => {
-      if (alive) setGot({ path, url: u });
+    void (kind === "sb" ? signedUrl(ref.slice(3)) : pendingUrl(ref)).then((u) => {
+      if (alive) setGot({ ref, url: u });
     });
     return () => {
       alive = false;
     };
-  }, [path]);
-  if (direct) return direct;
-  if (!path) return null;
-  if (got?.path === path) return got.url;
-  const hit = cache.get(path);
+  }, [ref, kind, local]);
+  if (!ref || !kind) return null;
+  if (kind === "direct") return ref;
+  if (local) return local;
+  if (got?.ref === ref) return got.url;
+  if (kind === "pending") return null;
+  const hit = cache.get(ref.slice(3));
   return hit && hit.expires > Date.now() ? hit.url : null;
 }
 
 /** 刪除正式模式的照片檔（示範模式不需要） */
 export async function removePhoto(ref: string | null | undefined): Promise<void> {
+  // 還沒上傳的離線照片：刪掉手機上的檔案就好
+  if (ref && isPendingRef(ref)) return deletePendingPhoto(ref);
   if (!ref?.startsWith("sb:")) return;
   const client = getSupabaseBrowserClient();
   await client?.storage.from(BUCKET).remove([ref.slice(3)]);

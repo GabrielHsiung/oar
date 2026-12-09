@@ -1,7 +1,12 @@
 "use client";
 
-import { CalendarDays, CheckCircle2, Compass, Crown, Heart, Send, Target, Users, X } from "lucide-react";
+import { CalendarDays, CheckCircle2, Compass, Crown, Heart, Send, Sparkles, Target, Users, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
+import { Mascot } from "@/components/brand/Mascot";
+import { PlusBadge } from "@/components/plus/PlusBadge";
+import { isRoomLimitError } from "@/components/plus/RoomLimitSheet";
+import { usePlan } from "@/components/plus/usePlan";
 import { CoverArt } from "@/components/art";
 import { GOAL_TYPE_LABEL } from "@/components/home/labels";
 import { IconTile } from "@/components/ui/App";
@@ -52,6 +57,8 @@ function JoinArea({ room, onChanged }: { room: PublicRoom; onChanged: () => void
   // 送出後到清單重新抓好之前，先顯示「已送出」
   const [sent, setSent] = useState(false);
   const requestId = usePendingRequestId(room.id);
+  const { rooms } = usePlan();
+  const [limitHit, setLimitHit] = useState(false);
   const real = exploreStatus(room);
   const status = sent && (real === "open" || real === "rejected") ? "pending" : real;
 
@@ -61,6 +68,10 @@ function JoinArea({ room, onChanged }: { room: PublicRoom; onChanged: () => void
     try {
       const r = await actions.requestJoin(room.id, message.trim().slice(0, MAX_MESSAGE));
       if (!r.ok) {
+        if (isRoomLimitError(r.error)) {
+          setLimitHit(true);
+          return;
+        }
         setError(r.error);
         toast(r.error, "error");
         return;
@@ -128,6 +139,33 @@ function JoinArea({ room, onChanged }: { room: PublicRoom; onChanged: () => void
         <Users size={26} className="mx-auto text-ink-500" aria-hidden />
         <p className="mt-1.5 text-[15px] font-semibold text-ink-700">這個房間已經滿員了</p>
         <p className="mt-0.5 text-[13px] text-ink-500">有空位時再來看看，或找找其他房間</p>
+      </div>
+    );
+  }
+
+  // 同時進行的旅程已滿：先說明，不讓人填完才被擋
+  if (!rooms.ok || limitHit) {
+    return (
+      <div className="rounded-3xl bg-white p-4 text-center shadow-[var(--shadow-card)]">
+        <Mascot mood="wow" size={72} className="mx-auto" />
+        <p className="mt-1 flex items-center justify-center gap-1.5 text-[15px] font-bold text-ink-900">
+          同時進行的旅程滿了 <PlusBadge />
+        </p>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-ink-700">
+          免費版可以同時參加 {rooms.max} 個進行中的旅程，你現在有 {rooms.used} 個。結束、退出一個，或升級 Plus。
+        </p>
+        <div className="mt-4 flex gap-2.5">
+          <Link href="/rooms" className="press inline-flex h-12 flex-1 items-center justify-center rounded-2xl bg-sand-100 text-[15px] font-bold text-ink-700">
+            看看我的旅程
+          </Link>
+          <Link
+            href="/plus"
+            className="press inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink-900 text-[15px] font-bold text-white"
+          >
+            <Sparkles size={16} className="text-sun-400" aria-hidden />
+            了解 Plus
+          </Link>
+        </div>
       </div>
     );
   }

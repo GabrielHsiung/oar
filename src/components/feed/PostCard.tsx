@@ -4,7 +4,6 @@
 import { Ellipsis, ImageIcon, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CommentSheet } from "@/components/social/CommentThread";
-import { useLongPress } from "@/components/social/useLongPress";
 import { ProfileAvatar } from "@/components/ui/Avatar";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
@@ -113,7 +112,6 @@ export function PostCard({ post, showRoom = true }: { post: FeedPost; showRoom?:
   const [replyOpen, setReplyOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const lastTap = useRef(0);
-  const suppressClick = useRef(false);
   const photoRef = useRef<HTMLDivElement>(null);
 
   const hasStart = !!post.startPhoto;
@@ -122,10 +120,7 @@ export function PostCard({ post, showRoom = true }: { post: FeedPost; showRoom?:
   const small = isSwapped ? post.photo : post.startPhoto;
   const caption = (isSwapped ? post.startCaption : post.caption).trim();
 
-  const press = useLongPress(() => {
-    suppressClick.current = true;
-    setMenuOpen(true);
-  });
+  // 刪除只走「⋯」→ 確認面板；照片本身不做長按（長按很容易誤觸，大家滑動態時不該一按就跳出刪除）
 
   const heart = useCallback(
     (x: number, y: number) => {
@@ -141,10 +136,6 @@ export function PostCard({ post, showRoom = true }: { post: FeedPost; showRoom?:
   );
 
   const onPhotoClick = (e: React.MouseEvent) => {
-    if (suppressClick.current) {
-      suppressClick.current = false;
-      return;
-    }
     const now = Date.now();
     if (now - lastTap.current < 320) {
       lastTap.current = 0;
@@ -173,7 +164,6 @@ export function PostCard({ post, showRoom = true }: { post: FeedPost; showRoom?:
       <div
         ref={photoRef}
         onClick={onPhotoClick}
-        {...(mine ? press : {})}
         style={{ WebkitTouchCallout: "none" }}
         className="relative aspect-square w-full touch-manipulation overflow-hidden rounded-[32px] bg-sand-200 shadow-card select-none"
       >
@@ -201,10 +191,6 @@ export function PostCard({ post, showRoom = true }: { post: FeedPost; showRoom?:
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (suppressClick.current) {
-                  suppressClick.current = false;
-                  return;
-                }
                 setSwapped((v) => !v);
               }}
               aria-label={isSwapped ? "看抵達照" : "看出發照"}

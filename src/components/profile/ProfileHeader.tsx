@@ -2,9 +2,11 @@
 
 import { Pencil } from "lucide-react";
 import { useState } from "react";
+import { PlusBadge } from "@/components/plus/PlusBadge";
 import { StreakSheet } from "@/components/streak/StreakSheet";
 import { Sheet } from "@/components/ui/Sheet";
 import { cn } from "@/lib/cn";
+import { planOf } from "@/lib/plans";
 import { bestStreak, getMyRooms } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { Profile } from "@/lib/types";
@@ -43,7 +45,10 @@ export function ProfileHeader({ profile }: { profile: Profile }) {
   return (
     <section className="flex flex-col items-center pt-4 text-center">
       <AvatarEditor profile={profile} name={profile.displayName} tone={profile.avatarTone} compact />
-      <h1 className="mt-4 max-w-full truncate text-[28px] leading-tight font-black text-ink-900">{profile.displayName}</h1>
+      <div className="mt-4 flex max-w-full items-center gap-2">
+        <h1 className="min-w-0 truncate text-[28px] leading-tight font-black text-ink-900">{profile.displayName}</h1>
+        {planOf(profile) === "plus" && <PlusBadge />}
+      </div>
       {profile.bio ? (
         <p className="mt-1 max-w-xs text-[15px] leading-relaxed text-ink-500">{profile.bio}</p>
       ) : (

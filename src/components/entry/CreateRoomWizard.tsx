@@ -1,7 +1,10 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Sailboat } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { RoomLimitSheet } from "@/components/plus/RoomLimitSheet";
+import { usePlan } from "@/components/plus/usePlan";
 import { AppBar } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
@@ -25,6 +28,10 @@ export function CreateRoomWizard() {
   const [draft, setDraft] = useState<RoomDraft>(emptyDraft);
   const [errors, setErrors] = useState<DraftErrors>({});
   const [createdId, setCreatedId] = useState<string | null>(null);
+  const router = useRouter();
+  const { rooms, limits } = usePlan();
+  // 同時進行的旅程已滿：一進來就說明（不要等填完五步才擋）
+  const blocked = !rooms.ok && !createdId;
 
   const set = (patch: Partial<RoomDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -53,13 +60,24 @@ export function CreateRoomWizard() {
   const applyTemplate = (id: string) => {
     const t = TEMPLATES.find((x) => x.id === id);
     if (!t) return;
-    setDraft((d) => fromTemplate(t, d.startDate));
+    setDraft((d) => {
+      const next = fromTemplate(t, d.startDate);
+      // 保留已選的主題；範本人數超過方案上限時降到上限
+      return { ...next, theme: d.theme ?? null, memberLimit: String(Math.min(Number(next.memberLimit), limits.maxMembers)) };
+    });
     setErrors({});
     toast(`已帶入「${t.label}」，後面的步驟都填好了`, "info");
   };
 
+  /** 每一步的驗證＋方案限制（人數上限） */
+  const check = (i: number): DraftErrors => {
+    const e = validateStep(i, draft);
+    if (i === 0 && !e.memberLimit && Number(draft.memberLimit) > limits.maxMembers) e.memberLimit = `免費版房間最多 ${limits.maxMembers} 人。`;
+    return e;
+  };
+
   const next = () => {
-    const e = validateStep(step, draft);
+    const e = check(step);
     if (Object.keys(e).length) {
       setErrors(e);
       return;
@@ -70,7 +88,7 @@ export function CreateRoomWizard() {
   const create = () => {
     // 送出前再把每一步驗證一次
     for (let i = 0; i < STEPS.length - 1; i++) {
-      const e = validateStep(i, draft);
+      const e = check(i);
       if (Object.keys(e).length) {
         go(i);
         setErrors(e);
@@ -119,6 +137,7 @@ export function CreateRoomWizard() {
         {step === 3 && <StepGoal {...props} />}
         {step === 4 && <StepConfirm draft={draft} onEdit={go} />}
       </Page>
+      <RoomLimitSheet open={blocked} onClose={() => router.push("/rooms")} />
 
       <BottomBar>
         <BigButton variant="soft" icon={ChevronLeft} aria-label="上一步" title="上一步" square disabled={step === 0} onClick={() => go(step - 1)} />

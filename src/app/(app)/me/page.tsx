@@ -1,6 +1,7 @@
 "use client";
 
 import { AccountSection } from "@/components/profile/AccountSection";
+import { PlusEntryRow } from "@/components/plus/PlusEntryRow";
 import { NudgeSettings } from "@/components/profile/NudgeSettings";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
 import { PushSettings } from "@/components/settings/PushSettings";
@@ -29,6 +30,10 @@ export default function MePage() {
           <div className="h-11 w-64 animate-pulse rounded-full bg-sand-100" />
         </div>
       )}
+
+      <div className="mt-6">
+        <PlusEntryRow />
+      </div>
 
       <SectionTitle>通知</SectionTitle>
       <PushSettings />

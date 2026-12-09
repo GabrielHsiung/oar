@@ -4,6 +4,7 @@
  * - 正式模式：commit 先樂觀更新，再由 live-sync 把差異寫回 Supabase；RPC 動作另外包裝（見 live-sync.ts）。
  */
 import { todayKey } from "../dates";
+import { activeRoomCount, canJoinAnotherRoom, limitsOf, myLimits, ROOM_LIMIT_MESSAGE } from "../plans";
 import { checklistFor, getRoom, getTask, isAdmin, itemDoneOn, personalTarget, recordsFor, roomProgress, sessionElapsedSeconds } from "../selectors";
 import { DEFAULT_NUDGE } from "./nudge-text";
 import type {
@@ -124,6 +125,8 @@ export interface RoomSettingsPatch {
   goalUnit?: string;
   goalTarget?: number;
   memberLimit?: number;
+  /** 特別房間主題（拍拍 Plus）；null＝一般 */
+  theme?: string | null;
   /** public：會出現在「探索」，別人可以申請加入（房主核可） */
   visibility?: Visibility;
 }
@@ -171,6 +174,8 @@ export interface CreateRoomInput {
   goalUnit: string;
   goalTarget: number;
   memberLimit: number;
+  /** 特別房間主題（拍拍 Plus）；null／不給＝一般 */
+  theme?: string | null;
   tasks: NewTaskInput[];
 }
 
@@ -918,6 +923,9 @@ export function buildBaseActions(
     createRoom(input) {
       const s = get();
       if (!input.name.trim()) return fail("請輸入房間名稱。");
+      const plan = canJoinAnotherRoom(s);
+      if (!plan.ok) return fail(ROOM_LIMIT_MESSAGE(plan.max));
+      if (input.theme && !myLimits(s).premiumThemes) return fail("特別房間主題是拍拍 Plus 的功能。");
       if (input.tasks.some((t) => !t.title.trim() || t.title.trim().length > LIMITS.taskTitle)) return fail(`任務名稱要 1–${LIMITS.taskTitle} 個字。`);
       if (!input.mission.trim() || !input.motivation.trim()) return fail("請寫下共同目標與出發初衷。");
       if (input.endDate !== null && input.endDate < input.startDate) return fail("結束日期不能早於開始日期。");
@@ -970,7 +978,8 @@ export function buildBaseActions(
         goalTarget,
         inviteCode: code,
         visibility: "private",
-        memberLimit: input.memberLimit,
+        memberLimit: Math.min(input.memberLimit, myLimits(s).maxMembers),
+        theme: input.theme || null,
         status: "active",
         createdBy: me(),
         createdAt: time,
@@ -993,6 +1002,8 @@ export function buildBaseActions(
       if (s.members.some((m) => m.roomId === room.id && m.userId === me())) return { ok: true, roomId: room.id };
       const count = s.members.filter((m) => m.roomId === room.id).length;
       if (count >= room.memberLimit) return fail("這個房間已經滿員了。");
+      const plan = canJoinAnotherRoom(s);
+      if (!plan.ok) return fail(ROOM_LIMIT_MESSAGE(plan.max));
       const time = nowIso();
       commit({
         ...s,
@@ -1142,6 +1153,11 @@ export function buildBaseActions(
       if (patch.goalTarget !== undefined && !(patch.goalTarget > 0)) return fail("目標量要大於 0。");
       const members = s.members.filter((m) => m.roomId === roomId).length;
       if (patch.memberLimit !== undefined && patch.memberLimit < members) return fail(`房間已有 ${members} 人，上限不能更少。`);
+      // 人數上限與特別主題看房主（建立者）的方案，跟伺服器一致
+      const ownerLimits = limitsOf(s.profiles.find((p) => p.id === room.createdBy));
+      if (patch.memberLimit !== undefined && patch.memberLimit !== room.memberLimit && patch.memberLimit > ownerLimits.maxMembers)
+        return fail(`免費版房間最多 ${ownerLimits.maxMembers} 人，升級拍拍 Plus 可以到 50 人。`);
+      if (patch.theme && patch.theme !== room.theme && !ownerLimits.premiumThemes) return fail("特別房間主題是拍拍 Plus 的功能。");
       const updated: Room = { ...room, ...patch, name: patch.name?.trim() ?? room.name, startDate, endDate };
       commit({ ...s, rooms: s.rooms.map((r) => (r.id === roomId ? updated : r)) });
       return ok;
@@ -1364,6 +1380,8 @@ export function buildBaseActions(
       if (room.status !== "active") return fail("這段旅程已經結束了。");
       if (s.members.some((m) => m.roomId === roomId && m.userId === me())) return fail("你已經在這個房間裡了。");
       if (s.members.filter((m) => m.roomId === roomId).length >= room.memberLimit) return fail("這個房間已經滿員了。");
+      const plan = canJoinAnotherRoom(s);
+      if (!plan.ok) return fail(ROOM_LIMIT_MESSAGE(plan.max));
       const time = nowIso();
       const existing = s.joinRequests.find((j) => j.roomId === roomId && j.userId === me());
       const req = { id: existing?.id ?? uid("jr"), roomId, userId: me(), message: message.trim().slice(0, 300), status: "pending" as const, createdAt: time, decidedAt: null };
@@ -1397,6 +1415,9 @@ export function buildBaseActions(
       if (approve) {
         if (room.status !== "active") return fail("這段旅程已經結束了。");
         if (s.members.filter((m) => m.roomId === j.roomId).length >= room.memberLimit) return fail("房間已經滿員，先調高人數上限。");
+        // 申請人那邊同時進行中的旅程數（本地只看得到一部分＝下限，不會誤擋；其餘由伺服器檢查）
+        const cap = limitsOf(s.profiles.find((p) => p.id === j.userId)).maxActiveRooms;
+        if (activeRoomCount(s, j.userId) >= cap) return fail(`對方已經同時參加 ${cap} 個進行中的旅程，要等他結束或退出一個才能加入。`);
       }
       commit(approveLocally(s, requestId, approve));
       return ok;

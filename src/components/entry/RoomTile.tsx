@@ -6,6 +6,8 @@ import Link from "next/link";
 import { CoverArt } from "@/components/art";
 import { seeded } from "@/components/social/fun-motion";
 import { StreakChip } from "@/components/streak/StreakBadge";
+import { ThemeArt } from "@/components/themes/ThemeArt";
+import { getTheme } from "@/components/themes/themes";
 import { ProfileAvatar } from "@/components/ui/Avatar";
 import { cn } from "@/lib/cn";
 import { usePhotoUrl } from "@/lib/photos";
@@ -19,10 +21,12 @@ const FRESH_MS = 24 * 60 * 60 * 1000;
 /** 愛心最多顯示幾顆，其餘用 +n */
 const MAX_HEARTS = 5;
 
-/** 方塊上半部：封面照片 → 房間最新一張照片 → 插畫 */
+/** 方塊上半部：封面照片 → 特別主題 → 房間最新一張照片 → 插畫 */
 function TileImage({ room, latestPhoto }: { room: Room; latestPhoto: string | null }) {
-  const ref = room.coverPhoto || latestPhoto;
+  const theme = getTheme(room.theme);
+  const ref = room.coverPhoto || (theme ? null : latestPhoto);
   const url = usePhotoUrl(ref);
+  if (!ref && theme) return <ThemeArt theme={theme.id} className="h-full w-full" />;
   if (!ref) return <CoverArt cover={room.cover} className="h-full w-full rounded-none" />;
   if (!url) return <span className="block h-full w-full animate-pulse bg-sand-200" aria-hidden />;
   return <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" draggable={false} />;
@@ -152,7 +156,8 @@ export function RoomTile({
 
   const tilt = (seeded(room.id) * 6 - 3).toFixed(1);
   const tapeTilt = (seeded(room.id, 7) * 16 - 8).toFixed(1);
-  const tape = TAPES[Math.floor(seeded(room.id, 3) * TAPES.length)];
+  const theme = getTheme(room.theme);
+  const tape = theme ? "" : TAPES[Math.floor(seeded(room.id, 3) * TAPES.length)];
   const tall = seeded(room.id, 11) > 0.5;
 
   return (
@@ -168,7 +173,7 @@ export function RoomTile({
       {/* 膠帶 */}
       <span
         className={cn("absolute -top-2.5 left-1/2 z-10 h-5 w-16 -translate-x-1/2 rounded-[3px] shadow-[0_1px_2px_rgb(20_60_110/0.08)] backdrop-blur-[1px]", tape)}
-        style={{ rotate: `${tapeTilt}deg` }}
+        style={{ rotate: `${tapeTilt}deg`, ...(theme ? { backgroundColor: theme.tape } : {}) }}
         aria-hidden
       />
 

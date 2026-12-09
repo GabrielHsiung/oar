@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CodeBoxes } from "@/components/entry/CodeBoxes";
 import { BigButton, ErrorText, Hero } from "@/components/entry/ui";
+import { isRoomLimitError, RoomLimitSheet } from "@/components/plus/RoomLimitSheet";
+import { usePlan } from "@/components/plus/usePlan";
 import { CircleButton } from "@/components/ui/App";
 import { Page, PrototypeBadge } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
@@ -26,6 +28,10 @@ export default function JoinPage() {
   );
   const [error, setError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
+  const { rooms } = usePlan();
+  // 同時進行的旅程已滿：一進來就說明（送出成功、正在離開時不跳）
+  const [limitHit, setLimitHit] = useState(false);
+  const blocked = (!rooms.ok && !submitting) || limitHit;
   // 示範模式是瞬間完成，不顯示「加入中」以維持原本的樣子
   const busy = submitting && mode === "live";
 
@@ -46,6 +52,10 @@ export default function JoinPage() {
     const res = await actions.joinRoom(code);
     if (!res.ok || !res.roomId) {
       setSubmitting(false);
+      if (!res.ok && isRoomLimitError(res.error)) {
+        setLimitHit(true);
+        return;
+      }
       setError(res.ok ? "找不到這個房間。" : res.error);
       return;
     }
@@ -98,6 +108,7 @@ export default function JoinPage() {
           </div>
         </div>
       )}
+      <RoomLimitSheet open={blocked} onClose={() => router.push("/rooms")} />
     </Page>
   );
 }

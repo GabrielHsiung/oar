@@ -31,12 +31,24 @@ import {
   type Row,
 } from "./mappers";
 
+/**
+ * 錯誤的種類（決定待送佇列要不要重試）：
+ * - network：連不上（沒網路、換網路、睡眠中）→ 留著重試；伺服器可能其實收到了
+ * - auth：token 過期（剛連上網、還沒換新 token）→ 留著重試
+ * - server：伺服器 5xx／429 → 留著重試幾次
+ * - permanent：RLS、constraint、RPC 自己 raise 的驗證錯誤 → 丟掉，不然後面的寫入會永遠卡住
+ */
+export type SyncErrorKind = "network" | "auth" | "server" | "permanent";
+
 /** Supabase 回來的錯誤（PostgREST／RPC）。message 是可以直接給使用者看的文字 */
 export class SyncError extends Error {
   constructor(
     message: string,
     /** RPC 內 raise exception 的訊息（中文，直接顯示） */
     readonly userFacing = false,
+    readonly kind: SyncErrorKind = "permanent",
+    /** Postgres／PostgREST 的錯誤碼（23505 之類） */
+    readonly code = "",
   ) {
     super(message);
     this.name = "SyncError";
@@ -47,8 +59,10 @@ type PgError = { message: string; code?: string } | null;
 
 /** 連不上伺服器（沒網路、換網路、睡眠中）：postgrest-js 回 code ""、message 以 TypeError／FetchError 開頭 */
 export function isNetworkError(error: PgError): boolean {
-  return !!error && !error.code && /fetch|network|load failed|TypeError/i.test(error.message);
+  return !!error && !error.code && /fetch|network|load failed|TypeError|abort/i.test(error.message);
 }
+
+export const NETWORK_MESSAGE = "網路好像斷了，這個動作沒有存到，等連上再試一次。";
 
 /** 常見的資料庫錯誤翻成看得懂的話（原本只會顯示英文原文） */
 const FRIENDLY: Record<string, string> = {
@@ -59,12 +73,18 @@ const FRIENDLY: Record<string, string> = {
   "23502": "有欄位沒填到，沒有存到。",
 };
 
-function toSyncError(error: NonNullable<PgError>): SyncError {
+/** JWT 過期／無效（PostgREST）：重新連上網路時 token 還沒換新，稍後重試就會好 */
+const AUTH_CODES = new Set(["PGRST301", "PGRST302", "PGRST303"]);
+
+export function toSyncError(error: NonNullable<PgError>, status?: number): SyncError {
+  const code = error.code ?? "";
   // P0001 = plpgsql raise exception：訊息是我們自己寫的中文
-  if (error.code === "P0001") return new SyncError(error.message, true);
-  if (error.code && FRIENDLY[error.code]) return new SyncError(FRIENDLY[error.code], true);
-  if (isNetworkError(error)) return new SyncError("網路好像斷了，這個動作沒有存到，等連上再試一次。", true);
-  return new SyncError(error.message, false);
+  if (code === "P0001") return new SyncError(error.message, true, "permanent", code);
+  if (code && FRIENDLY[code]) return new SyncError(FRIENDLY[code], true, "permanent", code);
+  if (isNetworkError(error)) return new SyncError(NETWORK_MESSAGE, true, "network", code);
+  if (AUTH_CODES.has(code) || (status === 401 && /jwt/i.test(error.message))) return new SyncError(error.message, false, "auth", code);
+  if (status !== undefined && (status >= 500 || status === 429 || status === 408)) return new SyncError(error.message, false, "server", code);
+  return new SyncError(error.message, false, "permanent", code);
 }
 
 /** 沒登入時給頁面的空資料 */
@@ -212,52 +232,54 @@ export function batchOps(ops: SyncOp[]): (SyncOp | { kind: "updateMany"; table: 
   return out;
 }
 
-/** 依序執行差異（diffStates 已排好外鍵順序）；任何一步失敗就丟出 */
 /** id 清單放在網址上（?id=in.(…)），一次最多 100 個，避免網址太長被擋 */
 const ID_CHUNK = 100;
 const chunks = <T,>(xs: T[]) => Array.from({ length: Math.ceil(xs.length / ID_CHUNK) }, (_, i) => xs.slice(i * ID_CHUNK, (i + 1) * ID_CHUNK));
 
-/** 網路斷掉時重試的間隔（毫秒）：在捷運裡按了愛心，出隧道後還是會存到 */
-export const RETRY_DELAYS = [1000, 3000, 8000];
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/**
- * 執行一個請求；連不上就照 RETRY_DELAYS 重試（佇列會等它，後面的寫入順序不變）。
- * attempt > 0 時 insert 改成「id 已經有了就略過」：第一次其實送到了、只是回應沒收到。
- */
-async function withRetry<T extends { error: PgError }>(run: (attempt: number) => PromiseLike<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    const res = await run(attempt);
-    if (!isNetworkError(res.error) || attempt >= RETRY_DELAYS.length) return res;
-    await wait(RETRY_DELAYS[attempt]);
-  }
+export interface ApplyOptions {
+  /**
+   * 重送（之前失敗過，伺服器可能已經收到一部分）：insert 改成「id 已經有了就略過」，
+   * 其他唯一鍵衝突（23505）也當作已經做過了。
+   */
+  retry?: boolean;
+  /** 從第幾步（batchOps 之後的索引）接著做 */
+  from?: number;
+  /** 每完成一步回報（待送佇列存進度，重送時不用從頭來） */
+  onProgress?: (done: number) => void;
 }
 
-export async function applyOps(client: SupabaseClient, ops: SyncOp[]): Promise<void> {
-  for (const op of batchOps(ops)) {
+/**
+ * 依序執行差異（diffStates 已排好外鍵順序）；任何一步失敗就丟出 SyncError（kind 決定要不要重試）。
+ * 連不上不在這裡重試：交給待送佇列（outbox.ts）留著、連上再送。
+ */
+export async function applyOps(client: SupabaseClient, ops: SyncOp[], opts: ApplyOptions = {}): Promise<void> {
+  const steps = batchOps(ops);
+  for (let i = opts.from ?? 0; i < steps.length; i++) {
+    const op = steps[i];
     if (op.kind === "insert") {
-      const { error } = await withRetry((attempt) =>
-        attempt === 0 ? client.from(op.table).insert(op.rows) : client.from(op.table).upsert(op.rows, { onConflict: "id", ignoreDuplicates: true }),
-      );
-      if (error) throw toSyncError(error);
-      continue;
-    }
-    for (const ids of chunks(op.kind === "update" ? [op.id] : op.ids)) {
-      if (op.kind === "delete") {
-        const { error } = await withRetry(() => client.from(op.table).delete().in("id", ids));
-        if (error) throw toSyncError(error);
-        continue;
+      const { error, status } = opts.retry
+        ? await client.from(op.table).upsert(op.rows, { onConflict: "id", ignoreDuplicates: true })
+        : await client.from(op.table).insert(op.rows);
+      if (error && !(opts.retry && error.code === "23505")) throw toSyncError(error, status);
+    } else {
+      for (const ids of chunks(op.kind === "update" ? [op.id] : op.ids)) {
+        if (op.kind === "delete") {
+          const { error, status } = await client.from(op.table).delete().in("id", ids);
+          if (error) throw toSyncError(error, status);
+          continue;
+        }
+        const { data, error, status } = await client.from(op.table).update(op.patch).in("id", ids).select("id");
+        if (error) throw toSyncError(error, status);
+        if ((data?.length ?? 0) < ids.length) throw new SyncError(NOT_SAVED, true);
       }
-      const { data, error } = await withRetry(() => client.from(op.table).update(op.patch).in("id", ids).select("id"));
-      if (error) throw toSyncError(error);
-      if ((data?.length ?? 0) < ids.length) throw new SyncError(NOT_SAVED, true);
     }
+    opts.onProgress?.(i + 1);
   }
 }
 
 export async function callRpc<T = unknown>(client: SupabaseClient, fn: string, args?: Record<string, unknown>): Promise<T> {
-  const { data, error } = await client.rpc(fn, args);
-  if (error) throw toSyncError(error);
+  const { data, error, status } = await client.rpc(fn, args);
+  if (error) throw toSyncError(error, status);
   return data as T;
 }
 
@@ -284,6 +306,7 @@ export function createRoomPayload(room: Room, tasks: Task[], items: ChecklistIte
     goalUnit: room.goalUnit,
     goalTarget: room.goalTarget,
     memberLimit: room.memberLimit,
+    theme: room.theme ?? null,
     tasks: tasks.map((t) => ({
       id: t.id,
       title: t.title,

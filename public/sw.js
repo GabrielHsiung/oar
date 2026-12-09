@@ -1,6 +1,78 @@
-/* 同航 OAR service worker：只負責通知：推播、計時中的常駐「前進中」通知（不做離線快取） */
+/*
+ * 拍拍 service worker：
+ * 1. 通知：推播、計時中的常駐「前進中」通知。
+ * 2. 沒網路也打得開（離線優先）：
+ *    - /_next/static/*、圖示：先用快取（檔名有 hash，不會過期）。
+ *    - 頁面（導覽）：先走網路，成功就存一份；連不上時用上次存的那一頁（沒有就用 /snap）。
+ *    - API（Supabase）不經過這裡，資料的離線由 App 自己的待送佇列處理（src/lib/store/outbox.ts）。
+ */
+const STATIC_CACHE = "paipai-static-v1";
+const PAGE_CACHE = "paipai-pages-v1";
+const KEEP = [STATIC_CACHE, PAGE_CACHE];
+const MAX_PAGES = 40;
+const MAX_STATIC = 300;
+/** 這些頁面才存（需要登入的 App 頁；登入頁、callback 不存） */
+const APP_PAGES = /^\/(snap|rooms|me|explore|welcome|r\/)/;
+
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys()) if (key.startsWith("paipai-") && !KEEP.includes(key)) await caches.delete(key);
+      await self.clients.claim();
+    })(),
+  ),
+);
+
+async function trim(cacheName, max) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
+}
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+    event.respondWith(
+      caches.open(STATIC_CACHE).then(async (cache) => {
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok && res.type === "basic") {
+          event.waitUntil(cache.put(req, res.clone()).then(() => trim(STATIC_CACHE, MAX_STATIC)));
+        }
+        return res;
+      }),
+    );
+    return;
+  }
+
+  if (req.mode === "navigate") {
+    const key = url.origin + url.pathname;
+    event.respondWith(
+      (async () => {
+        try {
+          const res = await fetch(req);
+          // 被導去登入頁（redirected）的不要存
+          if (res.ok && !res.redirected && res.type === "basic" && APP_PAGES.test(url.pathname)) {
+            const copy = res.clone();
+            event.waitUntil(caches.open(PAGE_CACHE).then((c) => c.put(key, copy)).then(() => trim(PAGE_CACHE, MAX_PAGES)));
+          }
+          return res;
+        } catch (err) {
+          const cache = await caches.open(PAGE_CACHE);
+          const hit = (await cache.match(key)) || (await cache.match(url.origin + "/snap")) || (await cache.match(url.origin + "/rooms"));
+          if (hit) return hit;
+          throw err;
+        }
+      })(),
+    );
+  }
+});
 
 self.addEventListener("push", (event) => {
   let data = {};

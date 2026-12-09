@@ -51,7 +51,7 @@ export function RoomHeader({ room, badge }: { room: Room; /** 倒數旁的額外
   return (
     <>
       <header className="relative -mx-5 mb-3 overflow-hidden rounded-b-[2rem] sm:mx-0 sm:mt-4 sm:rounded-3xl">
-        <RoomBanner room={room} className="h-60 rounded-none" />
+        <RoomBanner room={room} animated className="h-60 rounded-none" />
         {/* 讓文字讀得清楚的漸層 */}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-ink-900/25 via-transparent to-ink-900/70" aria-hidden />
 
