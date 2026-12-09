@@ -21,8 +21,15 @@ export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const next = safeNextPath(searchParams.get("next"));
   const viaGoogle = searchParams.get("via") === "google";
+  // 設定 › 登入方式「連結 Google」回來：失敗回設定頁顯示原因，不要丟去登入頁
+  const linking = searchParams.get("link") === "google";
 
   const fail = (code: string) => {
+    if (linking) {
+      const back = new URL("/me/account", origin);
+      back.searchParams.set("error", code);
+      return NextResponse.redirect(back, { headers: NO_STORE });
+    }
     const url = new URL("/login", origin);
     url.searchParams.set("error", code);
     if (next !== DEFAULT_AFTER_LOGIN) url.searchParams.set("next", next);
@@ -35,6 +42,7 @@ export async function GET(request: NextRequest) {
   // Supabase 在連結失效時會帶 error / error_code 回來
   if (searchParams.get("error") || searchParams.get("error_code")) {
     const desc = searchParams.get("error_description") ?? "";
+    if (linking && /already|exists/i.test(desc)) return fail("already");
     if (/provider is not enabled|unsupported provider/i.test(desc)) return fail("google_off");
     if (viaGoogle) return fail("google_failed");
     return fail(searchParams.get("error_code") === "otp_expired" ? "link_expired" : "link_invalid");

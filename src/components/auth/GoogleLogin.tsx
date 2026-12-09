@@ -18,7 +18,7 @@ export const NATIVE_GOOGLE_ERRORS: Record<NativeOAuthError, string> = {
 };
 
 /** Google 官方四色 G 標誌 */
-function GoogleG({ size = 22 }: { size?: number }) {
+export function GoogleG({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden>
       <path

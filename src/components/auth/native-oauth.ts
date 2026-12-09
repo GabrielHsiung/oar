@@ -66,6 +66,37 @@ export async function startNativeGoogleLogin(next: string): Promise<NativeOAuthE
   }
 }
 
+/**
+ * App 內「連結 Google」（設定 › 登入方式）：跟登入一樣走系統瀏覽器，
+ * 回來後同一個 completeNativeOAuth 換 session，再回到 next。
+ * 回傳 null＝已開啟瀏覽器；字串＝錯誤訊息代碼。
+ */
+export async function startNativeGoogleLink(next: string): Promise<NativeOAuthError | "manual_off" | "already" | null> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase || !nativeOAuthAvailable()) return "google_failed";
+  const { data, error } = await supabase.auth.linkIdentity({
+    provider: "google",
+    options: { redirectTo: NATIVE_AUTH_CALLBACK, skipBrowserRedirect: true },
+  });
+  if (error || !data?.url) return linkErrorKind(error?.message);
+  savePending({ next });
+  try {
+    await openSystemBrowser(data.url);
+    return null;
+  } catch {
+    return "google_failed";
+  }
+}
+
+/** linkIdentity 錯誤分類 */
+export function linkErrorKind(message?: string): NativeOAuthError | "manual_off" | "already" {
+  const m = message ?? "";
+  if (/manual linking/i.test(m)) return "manual_off";
+  if (/already|exists/i.test(m)) return "already";
+  if (/provider is not enabled|unsupported provider/i.test(m)) return "google_off";
+  return "google_failed";
+}
+
 /** 處理 app.paipai.social://auth/callback?...，成功時整頁導向登入後的頁面 */
 async function completeNativeOAuth(url: URL): Promise<NativeOAuthError | null> {
   await closeSystemBrowser();

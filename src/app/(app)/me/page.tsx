@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Bell, Clock3, Globe, ImageIcon, Info, LogOut, Mail, MessageSquareHeart, RotateCcw, Sparkles, Star } from "lucide-react";
+import { Ban, Bell, Clock3, Globe, ImageIcon, Info, KeyRound, LogOut, MessageSquareHeart, RotateCcw, Sparkles, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PlusBadge } from "@/components/plus/PlusBadge";
 import { usePlan } from "@/components/plus/usePlan";
@@ -119,7 +119,7 @@ export default function MePage() {
 
       {live ? (
         <SettingsGroup title="帳號">
-          <SettingsRow icon={Mail} color="sea" title={email ?? "…"} subtitle="登入帳號" />
+          <SettingsRow icon={KeyRound} color="sea" href="/me/account" title="登入方式" subtitle={email ?? "…"} />
           <SettingsRow icon={LogOut} color="gray" title="登出" onClick={() => setSheet("signout")} chevron={false} />
         </SettingsGroup>
       ) : (
