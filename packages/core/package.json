@@ -1,0 +1,12 @@
+{
+  "name": "@paipai/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "拍拍共用純邏輯（types、selectors、actions、diff、mappers、plans、frames、dates）。網頁與 App 共用；不依賴 DOM／RN。",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "sideEffects": false,
+  "peerDependencies": {
+    "@supabase/supabase-js": "^2"
+  }
+}

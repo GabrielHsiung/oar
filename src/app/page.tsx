@@ -74,7 +74,7 @@ function Hero() {
       />
       <Snap
         cover="book"
-        who="以約"
+        who="小安"
         tone="bg-coral-100 text-coral-700"
         caption="讀經第 12 天 ☕"
         className="top-24 right-0 z-10 w-[62%] rotate-[5deg]"

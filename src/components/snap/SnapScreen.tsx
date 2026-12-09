@@ -52,6 +52,7 @@ import { RoomBubble } from "./RoomBubble";
 import { LockedStrip, type StripItem, TaskStrip } from "./TaskStrip";
 import { useCamera } from "./useCamera";
 import { pruneTimerLocal } from "@/components/timer/local";
+import { EncourageLine, encourageText } from "@/components/encourage/Encourage";
 import "./snap.css";
 
 const CAPTION_MAX = 40;
@@ -223,7 +224,7 @@ export function SnapScreen() {
         }
         // 抵達後停在剛剛計時的房間（從任務頁開始的計時也一樣）
         if (session) choose({ roomId: session.roomId, taskId: session.taskId });
-        celebrate("big", `抵達！這趟 ${formatMinutes(res.minutes ?? 0)} 🎉`);
+        celebrate("big", `抵達！這趟 ${formatMinutes(res.minutes ?? 0)} 🎉`, encourageText("finish", state.currentUserId ?? "", session?.id));
         reset();
         return;
       }
@@ -850,6 +851,7 @@ function RunningOverlay({
         >
           {formatElapsed(elapsed)}
         </span>
+        {!compact && <EncourageLine ctx="focus" salt={session.id} tone="onPhoto" className="mt-3 px-6" />}
       </div>
     </>
   );

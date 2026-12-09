@@ -45,6 +45,7 @@ interface Msg {
   id: number;
   size: CelebrationSize;
   text: string;
+  sub?: string;
   reduced: boolean;
   leaving: boolean;
 }
@@ -211,17 +212,17 @@ export function CelebrationLayer() {
       }
     };
 
-    const off = onCelebrate(({ size, message }) => {
+    const off = onCelebrate(({ size, message, sub }) => {
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       haptics.success();
 
       const text = message ?? (size === "big" ? "一起抵達了！" : reduced ? "完成了！" : "");
-      const hold = size === "big" ? 2400 : 1600;
+      const hold = size === "big" ? (sub ? 3400 : 2400) : 1600;
       msgUntil = performance.now() + hold + 200;
       show();
       if (text) {
         const id = Date.now() + Math.random();
-        setMsg({ id, size, text, reduced, leaving: false });
+        setMsg({ id, size, text, sub, reduced, leaving: false });
         timers.push(window.setTimeout(() => setMsg((m) => (m && m.id === id ? { ...m, leaving: true } : m)), hold));
         timers.push(
           window.setTimeout(() => {
@@ -290,6 +291,7 @@ export function CelebrationLayer() {
                 <Mascot mood={msg.reduced ? "happy" : "clap"} size={96} />
               </span>
               <p className="mt-3 text-[22px] leading-snug font-bold text-ink-900">{msg.text}</p>
+              {msg.sub && <p className="mt-1.5 text-[13px] leading-snug text-ink-500">{msg.sub}</p>}
             </div>
           </div>
         )}

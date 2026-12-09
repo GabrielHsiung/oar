@@ -12,13 +12,15 @@ export interface CelebrationDetail {
   size: CelebrationSize;
   /** 畫面上方的一句話，例如「今天的目標完成了！」 */
   message?: string;
+  /** big 時訊息下面的一行小字（例如每日一句） */
+  sub?: string;
 }
 
 const EVENT = "oar:celebrate";
 
-export function celebrate(size: CelebrationSize = "small", message?: string): void {
+export function celebrate(size: CelebrationSize = "small", message?: string, sub?: string): void {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent<CelebrationDetail>(EVENT, { detail: { size, message } }));
+  window.dispatchEvent(new CustomEvent<CelebrationDetail>(EVENT, { detail: { size, message, sub } }));
 }
 
 export function onCelebrate(handler: (d: CelebrationDetail) => void): () => void {

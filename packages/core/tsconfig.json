@@ -1,0 +1,16 @@
+{
+  "$comment": "只用來單獨檢查 core 沒有偷用 DOM：lib 不含 dom。從 repo 根目錄跑 npx tsc -p packages/core",
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2022"],
+    "types": [],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "esModuleInterop": true
+  },
+  "include": ["src/**/*.ts"]
+}

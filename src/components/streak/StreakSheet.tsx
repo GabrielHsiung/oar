@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { addDays, fromDateKey, todayKey } from "@/lib/dates";
 import { dayStatus, getRoom, roomStreak } from "@/lib/selectors";
 import { dayCounts } from "@/lib/streak-celebrate";
+import { EncourageLine } from "@/components/encourage/Encourage";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { DateKey, ID, PrototypeState } from "@/lib/types";
 import { Flame } from "./Flame";
@@ -109,6 +110,7 @@ export function StreakSheet({ roomId, open, onClose }: { roomId: ID | null; open
             ))}
           </ul>
           <p className="mt-3 text-[13px] text-ink-500">每個房間各自計算；每個人只看自己的連續天數，不排名。</p>
+          <EncourageLine ctx="daily" className="mx-auto mt-6 block" />
         </div>
       )}
     </Sheet>

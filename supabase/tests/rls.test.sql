@@ -858,3 +858,34 @@ begin
   assert (select count(*) from public.reports where target_user_id is null) = 1, '檢舉紀錄保留，作者欄位清空';
 end $$;
 select 'v14 ok';
+
+-- ── 23. v15：start_timer_v3（前端 id、重送安全、離線開始時間夾在 12 小時內）
+delete from public.task_sessions where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare t uuid := (select k.id from public.tasks k join public.rooms r on r.id = k.room_id where r.name = '快門房' and k.title = '專注');
+  sid uuid := 'abababab-0000-0000-0000-0000000000a1';
+  s public.task_sessions;
+begin
+  s := public.start_timer_v3(sid, t, null, '離線出發', now() - interval '20 minutes');
+  assert s.id = sid, '用前端的 id';
+  assert s.start_time < now() - interval '19 minutes', '開始時間用離線按快門的時間';
+  s := public.start_timer_v3(sid, t, null, '離線出發', now());
+  assert s.id = sid, '重送同一個 id 不報錯、回傳原本那筆';
+  assert (select count(*) from public.task_sessions where user_id = auth.uid()) = 1, '只有一筆計時';
+end $$;
+reset role;
+delete from public.task_sessions where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare t uuid := (select k.id from public.tasks k join public.rooms r on r.id = k.room_id where r.name = '快門房' and k.title = '專注');
+  s public.task_sessions;
+begin
+  s := public.start_timer_v3(gen_random_uuid(), t, null, '', now() - interval '3 days');
+  assert s.start_time >= now() - interval '12 hours 1 minute', '太久以前的時間夾到 12 小時';
+end $$;
+reset role;
+delete from public.task_sessions where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select 'v15 ok';

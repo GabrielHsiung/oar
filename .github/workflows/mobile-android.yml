@@ -1,0 +1,114 @@
+name: Mobile Android APK (React Native)
+
+# 原生 App（mobile/，Expo）的 Android 安裝檔。不需要 Expo 帳號：
+# expo prebuild 產生 android/ → Gradle assembleRelease（先用 debug 金鑰簽章）。
+# 每次成功都更新 GitHub Release「mobile-android-latest」的 paipai-android.apk：
+# https://github.com/GabrielHsiung/oar/releases/tag/mobile-android-latest
+#
+# 舊的 Capacitor 版（android.yml → android-latest）先保留，兩個 App 的 appId 相同，
+# 手機上同時只能裝一個（裝新版前先把舊版刪掉；簽章不同會無法覆蓋安裝）。
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - "packages/**"
+      - "native.config.json"
+      - ".github/workflows/mobile-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck (App + packages/core)
+        run: npx tsc --noEmit
+
+      - name: Read app config
+        id: cfg
+        working-directory: .
+        run: |
+          echo "name=$(node -p "require('./native.config.json').appName")" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p "require('./native.config.json').versionName")" >> "$GITHUB_OUTPUT"
+
+      - name: Expo prebuild (android/)
+        env:
+          CI: "1"
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+        run: npx expo prebuild --platform android --no-install --clean
+
+      # 只建手機（arm64／armv7）與模擬器（x86_64）用的架構，省一半建置時間
+      - name: Build release APK
+        working-directory: mobile/android
+        env:
+          NODE_ENV: production
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+
+      - name: Collect APK
+        run: |
+          mkdir -p ../dist-mobile
+          cp android/app/build/outputs/apk/release/app-release.apk ../dist-mobile/paipai-android.apk
+          ls -la ../dist-mobile
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paipai-android-apk
+          path: dist-mobile/*
+          retention-days: 30
+
+      # 固定 tag「mobile-android-latest」：每次都把 tag 移到這次的 commit，並覆蓋附件
+      - name: Move mobile-android-latest tag
+        working-directory: .
+        run: |
+          git tag -f mobile-android-latest "$GITHUB_SHA"
+          git push -f origin refs/tags/mobile-android-latest
+
+      - name: Publish GitHub Release (mobile-android-latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobile-android-latest
+          name: "${{ steps.cfg.outputs.name }} 原生 App Android（最新測試版）"
+          prerelease: true
+          make_latest: false
+          files: dist-mobile/paipai-android.apk
+          body: |
+            **${{ steps.cfg.outputs.name }}** 原生 App（React Native）Android 測試版 v${{ steps.cfg.outputs.version }}（build ${{ github.run_number }}，commit ${{ github.sha }}）
+
+            ### 安裝方式
+            1. 如果手機上有舊的「拍拍」（網頁殼版），先長按圖示 → 解除安裝（兩個版本簽章不同，不能直接覆蓋）。
+            2. 用 Android 手機開這個頁面，點下方的 **paipai-android.apk** 下載。
+            3. 開啟下載的檔案；第一次會問「允許安裝不明來源的應用程式」→ 允許瀏覽器（Chrome）安裝。
+            4. 打開 App，用 Google 或 Email 驗證碼登入；第一次到快門頁時允許相機權限。
+
+            之後有新版本，回到這頁重新下載安裝即可（同一個測試簽章，可以直接覆蓋更新）。

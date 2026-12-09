@@ -1,0 +1,15 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "@/*": ["./src/*"],
+      "@paipai/core": ["../packages/core/src/index.ts"],
+      "@paipai/core/*": ["../packages/core/src/*"],
+      "@supabase/supabase-js": ["./node_modules/@supabase/supabase-js"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts", "../packages/core/src/**/*.ts"],
+  "exclude": ["node_modules", "../packages/core/src/env.d.ts"]
+}

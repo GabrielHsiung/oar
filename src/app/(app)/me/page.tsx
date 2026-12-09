@@ -1,10 +1,11 @@
 "use client";
 
-import { Ban, Bell, Clock3, Globe, ImageIcon, Info, KeyRound, LogOut, MessageSquareHeart, RotateCcw, Sparkles, Star } from "lucide-react";
+import { Ban, Bell, Quote, Clock3, Globe, ImageIcon, Info, KeyRound, LogOut, MessageSquareHeart, RotateCcw, Sparkles, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PlusBadge } from "@/components/plus/PlusBadge";
 import { usePlan } from "@/components/plus/usePlan";
 import { ProfileCard } from "@/components/profile/ProfileCard";
+import { useEncouragePrefs } from "@/components/encourage/Encourage";
 import { DeleteAccountSheet, SignOutSheet } from "@/components/settings/AccountSheets";
 import { SettingsGroup, SettingsRow } from "@/components/settings/Grouped";
 import { LANGUAGE_LABEL, timezoneSummary, useLanguagePref } from "@/components/settings/prefs";
@@ -50,6 +51,7 @@ export default function MePage() {
   const { isPlus, until } = usePlan();
   const lang = useLanguagePref();
   const email = useSignedInEmail();
+  const encourage = useEncouragePrefs();
   const [sheet, setSheet] = useState<SheetId>(null);
   const close = () => setSheet(null);
 
@@ -105,6 +107,7 @@ export default function MePage() {
       <SettingsGroup title="一般">
         <SettingsRow icon={Globe} color="sea" href="/me/language" title="語言" value={LANGUAGE_LABEL[lang]} />
         <SettingsRow icon={Clock3} color="sky" href="/me/timezone" title="時區" value={timezoneSummary(me?.timezone)} />
+        <SettingsRow icon={Quote} color="leaf" href="/me/encourage" title="每日一句" value={encourage.enabled ? "開啟" : "關閉"} />
       </SettingsGroup>
 
       <SettingsGroup title="隱私與安全">
