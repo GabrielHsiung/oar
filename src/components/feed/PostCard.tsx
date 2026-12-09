@@ -30,8 +30,8 @@ function Img({ refValue, alt, className }: { refValue: string; alt: string; clas
   );
 }
 
-/** 雙擊愛心：大愛心彈出＋幾顆小愛心散開（減少動態時只淡入淡出） */
-function HeartBurst({ x, y, onDone }: { x: number; y: number; onDone: () => void }) {
+/** 雙擊愛心：大愛心彈出＋幾顆小愛心散開（減少動態時只淡入淡出）；compact＝小格子用的小一號 */
+export function HeartBurst({ x, y, onDone, compact = false }: { x: number; y: number; onDone: () => void; compact?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
   useEffect(() => {
@@ -59,7 +59,7 @@ function HeartBurst({ x, y, onDone }: { x: number; y: number; onDone: () => void
       ),
       ...[...el.querySelectorAll<HTMLElement>("[data-p]")].map((p, i, all) => {
         const angle = (i / all.length) * Math.PI * 2 - Math.PI / 2;
-        const dist = 70 + (i % 2) * 22;
+        const dist = (70 + (i % 2) * 22) * (compact ? 0.6 : 1);
         return p.animate(
           [
             { transform: "translate(-50%, -50%) scale(0.3)", opacity: 0 },
@@ -75,16 +75,24 @@ function HeartBurst({ x, y, onDone }: { x: number; y: number; onDone: () => void
     ];
     anims[0].onfinish = () => done.current();
     return () => anims.forEach((a) => a.cancel());
-  }, []);
+  }, [compact]);
 
   return (
     <div ref={ref} className="pointer-events-none absolute z-10" style={{ left: x, top: y }} aria-hidden>
       {["💖", "✨", "❤️", "✨", "💗", "✨"].map((e, i) => (
-        <span key={i} data-p className="absolute top-0 left-0 text-[22px] opacity-0">
+        <span key={i} data-p className={cn("absolute top-0 left-0 opacity-0", compact ? "text-[15px]" : "text-[22px]")}>
           {e}
         </span>
       ))}
-      <span data-main className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 text-[96px] leading-none opacity-0 drop-shadow-lg">
+      <span
+        data-main
+        className={cn(
+          "absolute top-0 left-0 leading-none opacity-0 drop-shadow-lg",
+          compact ? "text-[60px]" : "text-[96px]",
+        )}
+        // 用 transform（不是 Tailwind 的 translate 屬性），動畫的 transform 才會取代它而不是疊加（以前愛心會偏左上）
+        style={{ transform: "translate(-50%, -50%)" }}
+      >
         ❤️
       </span>
     </div>

@@ -120,7 +120,7 @@ export function ChecklistTask({
     setDraft("");
   };
 
-  const addLabel = daily ? `加一項（只有${isToday ? "今天" : "這天"}）` : shared ? "新增共同項目" : "新增項目";
+  const addLabel = daily ? `${isToday ? "今天" : "這天"}多加一項` : shared ? "新增共同項目" : "新增項目";
 
   return (
     <TaskCard
@@ -417,7 +417,7 @@ function ItemSheetBody({
           <p className="text-sm font-medium text-ink-900">
             日期
             <span className="ml-2 text-[13px] font-normal text-ink-500">
-              現在：{item.planDate ? `只有 ${formatDateShort(item.planDate)}` : "每天都有"}
+              現在：{item.planDate ? `排在 ${formatDateShort(item.planDate)}` : "每天都有"}
             </span>
           </p>
           <div className="flex items-center gap-2">

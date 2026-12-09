@@ -20,6 +20,7 @@ export function SimpleCheckTask({ room, task, readOnly, date = todayKey() }: { r
   const arm = useCelebrateArm();
   const p = taskDayProgress(state, task, state.currentUserId, date);
   const isToday = date === todayKey();
+  const future = date > todayKey();
   const dayWord = isToday ? "今天" : formatDateShort(date);
   const done = p.records.length > 0;
 
@@ -35,7 +36,7 @@ export function SimpleCheckTask({ room, task, readOnly, date = todayKey() }: { r
 
   const subtitle = (
     <span className={cn("font-semibold", done ? "text-leaf-600" : "text-ink-500")}>
-      {done ? `${dayWord}完成了` : readOnly ? `${dayWord}沒有打勾` : isToday ? "做了就打勾" : `${dayWord}有做的話補勾`}
+      {done ? `${dayWord}完成了` : future ? "到那天再打勾" : readOnly ? "沒有紀錄" : isToday ? "做了就打勾" : `${dayWord}有做的話也能勾`}
     </span>
   );
 

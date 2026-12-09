@@ -745,26 +745,18 @@ export function SnapScreen() {
 
 const WEEKDAY = ["日", "一", "二", "三", "四", "五", "六"];
 
-/** 標頭：小寫字標＋一行淡淡的問候與日期 */
+/** 標頭：只有一行淡淡的問候與日期（不放品牌字） */
 function Header({ name }: { name: string }) {
   const d = new Date();
   return (
-    <header className="flex h-10 items-center justify-between gap-3 px-1">
-      <span
-        className="shrink-0 text-[20px] leading-none font-extrabold tracking-[-0.05em] text-ink-900"
-        aria-label="拍拍 paipai"
-      >
-        paipai<span className="text-sea-500">.</span>
-      </span>
-      <p
-        className="min-w-0 truncate text-right text-[13px] text-ink-500"
-        suppressHydrationWarning
-      >
+    <header className="flex h-10 items-center gap-2 px-1">
+      <p className="min-w-0 truncate text-[15px] font-semibold text-ink-700" suppressHydrationWarning>
         {greeting(d)}
         {name ? `，${name}` : ""}
-        <span className="text-ink-300"> · </span>
-        {d.getMonth() + 1}/{d.getDate()} 週{WEEKDAY[d.getDay()]}
       </p>
+      <span className="tabular ml-auto shrink-0 text-[13px] text-ink-500" suppressHydrationWarning>
+        {d.getMonth() + 1}/{d.getDate()} 週{WEEKDAY[d.getDay()]}
+      </span>
     </header>
   );
 }

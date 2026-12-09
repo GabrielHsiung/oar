@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, CircleAlert, Moon } from "lucide-react";
+import { Check, Moon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { addDays, diffDays, eachDay, fromDateKey } from "@/lib/dates";
-import { dayStatus, missedDays } from "@/lib/selectors";
+import { dayStatus } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { DateKey, Room } from "@/lib/types";
 
@@ -155,30 +155,16 @@ export function DayStrip({
 }
 
 /**
- * 日期列下方的標題：「30 日中之第 12 日」（沒有結束日：「第 12 天」）＋「錯過 n 天」小標籤，
- * 點小標籤跳到最早錯過的那天。
+ * 日期列下方的標題：「30 日中之第 12 日」（沒有結束日：「第 12 天」）＋日期。
+ * v10.1：拿掉「錯過 n 天」——不提醒沒做的日子，只看做了的。
  */
-export function DayHeading({
-  room,
-  today,
-  value,
-  onJump,
-}: {
-  room: Room;
-  today: DateKey;
-  value: DateKey;
-  onJump: (d: DateKey) => void;
-}) {
-  const { state } = usePrototype();
-  const missed = useMemo(() => missedDays(state, room.id, state.currentUserId, today), [state, room.id, today]);
+export function DayHeading({ room, value }: { room: Room; today?: DateKey; value: DateKey }) {
   const n = dayNumber(room, value);
   const total = room.endDate ? diffDays(room.startDate, room.endDate) + 1 : null;
-  const future = value > today;
   const date = fromDateKey(value);
-  const missedIdx = missed.indexOf(value);
 
   return (
-    <div className="mb-3 flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1.5 px-1">
+    <div className="mb-3 flex min-h-9 items-center px-1">
       <h2 className="text-[17px] font-bold text-ink-900">
         {total ? (
           <>
@@ -190,20 +176,9 @@ export function DayHeading({
           </>
         )}
         <span className="ml-2 text-[13px] font-medium text-ink-500">
-          {date.getMonth() + 1}/{date.getDate()}（{WEEKDAYS[date.getDay()]}）{future ? "・預覽" : ""}
+          {date.getMonth() + 1}/{date.getDate()}（{WEEKDAYS[date.getDay()]}）
         </span>
       </h2>
-      {missed.length > 0 && (
-        <button
-          type="button"
-          onClick={() => onJump(missedIdx >= 0 && missedIdx < missed.length - 1 ? missed[missedIdx + 1] : missed[0])}
-          aria-label={`錯過 ${missed.length} 天，點一下跳到${missedIdx >= 0 && missedIdx < missed.length - 1 ? "下一個" : "最早"}錯過的那天`}
-          className="relative inline-flex h-8 items-center gap-1 rounded-full bg-coral-100 px-3 text-[13px] font-semibold text-coral-700 transition-transform after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] active:scale-95"
-        >
-          <CircleAlert size={14} aria-hidden />
-          錯過 <span className="tabular">{missed.length}</span> 天
-        </button>
-      )}
     </div>
   );
 }

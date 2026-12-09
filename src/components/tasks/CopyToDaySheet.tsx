@@ -15,7 +15,7 @@ import { shortDate } from "./SchedulePicker";
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
 /**
- * 「複製到另一天」：用同樣的設定，新增一個「只有那天」的任務（課表式排一週）。
+ * 「複製到另一天」：用同樣的設定，在那天新增一個一樣的任務（排在那天，像課表排一週）。
  * from：目前看的那天（清單會帶那天看得到的項目）
  */
 export function CopyToDaySheet({ open, onClose, room, task, from }: { open: boolean; onClose: () => void; room: Room; task: Task; from: DateKey }) {
@@ -54,6 +54,7 @@ function CopyForm({ room, task, from, onDone }: { room: Room; task: Task; from: 
         checklist: items,
         checklistDaily: task.trackingType === "checklist" ? isDailyChecklist(state, task) : undefined,
         onlyDate: date,
+        isPrivate: personal ? task.isPrivate : undefined,
       },
       personal,
     );
@@ -68,7 +69,7 @@ function CopyForm({ room, task, from, onDone }: { room: Room; task: Task; from: 
   return (
     <div className="space-y-4">
       <p className="text-[14px] leading-relaxed text-ink-700">
-        用一樣的設定，在選的那天新增一個<b className="font-semibold">只有那天</b>的「{task.title}」。原本的任務不會變。
+        在選的那天放一個一樣的「{task.title}」，原本的任務不會變。
       </p>
       <div role="radiogroup" aria-label="複製到哪一天" className="-mx-1 -my-1 flex gap-1.5 overflow-x-auto px-1 py-2 [scrollbar-width:none]">
         {quick.map((d) => {

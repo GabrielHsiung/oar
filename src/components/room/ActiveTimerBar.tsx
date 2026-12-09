@@ -12,23 +12,35 @@ import { formatStopwatch } from "@/lib/format";
 import { useNow } from "@/lib/hooks/useNow";
 import { getActiveSession, getRoom, getTask, sessionElapsedSeconds } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
+import type { TaskSession } from "@/lib/types";
 
 /**
  * 我有進行中的計時時，固定在底部導覽上方。在任何房間頁面都能暫停／結束（結束會打開「記一下這段」）。
  * 重新整理後仍會恢復（狀態存的是時間戳記）。也負責番茄鐘自動暫停與常駐通知（不在任務頁時也有效）。
  */
 export function ActiveTimerBar({ roomId }: { roomId: string }) {
+  const { state } = usePrototype();
+  const session = getActiveSession(state);
+  // 沒有進行中的計時就不要每秒重畫（以前沒計時也每秒 tick 一次）
+  // 常駐通知放固定位置：計時結束時它才看得到「從有到沒有」並關掉通知
+  return (
+    <>
+      <OngoingNotification />
+      {session && <TickingBar key={session.id} roomId={roomId} session={session} />}
+    </>
+  );
+}
+
+function TickingBar({ roomId, session }: { roomId: string; session: TaskSession }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
   const now = useNow(1000);
   const pathname = usePathname();
-  const session = getActiveSession(state);
   const pomo = usePomodoro(session, now);
   const [sheet, setSheet] = useState<"finish" | "note" | null>(null);
-  const hidden = !session || (session.roomId === roomId && pathname.endsWith("/tasks"));
+  const hidden = session.roomId === roomId && pathname.endsWith("/tasks");
 
-  const ongoing = <OngoingNotification />;
-  if (hidden) return ongoing;
+  if (hidden) return null;
 
   const task = getTask(state, session.taskId);
   const room = getRoom(state, session.roomId);
@@ -45,7 +57,6 @@ export function ActiveTimerBar({ roomId }: { roomId: string }) {
 
   return (
     <div className="mx-auto max-w-lg px-3 pb-2">
-      {ongoing}
       <div className="flex items-center gap-2 rounded-2xl bg-sea-600 py-2.5 pr-2.5 pl-4 text-white shadow-lg">
         <Link href={`/r/${session.roomId}/tasks`} className="min-w-0 flex-1">
           <div className="flex items-center gap-1 truncate text-xs text-sea-100">

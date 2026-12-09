@@ -1,6 +1,6 @@
 "use client";
 
-import { BookHeart, ChartNoAxesColumn, ListChecks, MessageCircle, Sailboat } from "lucide-react";
+import { BookHeart, ChartNoAxesColumn, ChevronLeft, ListChecks, MessageCircle, Sailboat } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -18,7 +18,20 @@ import { ActiveTimerBar } from "./ActiveTimerBar";
 const RoomDockContext = createContext<HTMLDivElement | null>(null);
 export const useRoomDock = () => useContext(RoomDockContext);
 
-/** 房間內的共用外框：底部五個主要頁面（PRD §12）＋進行中計時列 */
+/** 捲動超過 px 時回傳 true（只在 active 時監聽；值沒變不會重畫） */
+function useScrolledPast(px: number, active: boolean) {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const on = () => setPast(window.scrollY > px);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, [px, active]);
+  return active && past;
+}
+
+/** 房間內的共用外框：頂部「‹ 旅程」返回列（五個主分頁）＋底部五個主要頁面（PRD §12）＋進行中計時列 */
 export function RoomShell({ roomId, children }: { roomId: string; children: React.ReactNode }) {
   const { state } = usePrototype();
   const pathname = usePathname();
@@ -28,6 +41,11 @@ export function RoomShell({ roomId, children }: { roomId: string; children: Reac
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const [bottom, setBottom] = useState<HTMLDivElement | null>(null);
   const [bottomH, setBottomH] = useState(128);
+  const base = `/r/${roomId}`;
+  const onHome = pathname === base;
+  // 頂部「‹ 旅程」列只放在五個主分頁；子頁（設定、初衷、回顧…）有自己回上一層的返回鈕
+  const tabRoot = onHome || ["tasks", "chat", "journal", "progress"].some((t) => pathname === `${base}/${t}`);
+  const solid = useScrolledPast(onHome ? 170 : 4, tabRoot);
 
   // 量測底部固定區（插槽＋計時列＋導覽）的高度，內容底部留同樣的空間
   useEffect(() => {
@@ -50,7 +68,6 @@ export function RoomShell({ roomId, children }: { roomId: string; children: Reac
     );
   }
 
-  const base = `/r/${roomId}`;
   const tabs = [
     { href: base, label: "房間", Icon: Sailboat, match: (p: string) => p === base || p.startsWith(`${base}/mission`) || p.startsWith(`${base}/settings`) || p.startsWith(`${base}/summary`) },
     { href: `${base}/tasks`, label: "任務", Icon: ListChecks, match: (p: string) => p.startsWith(`${base}/tasks`) },
@@ -63,9 +80,43 @@ export function RoomShell({ roomId, children }: { roomId: string; children: Reac
 
   return (
     <div
-      className="min-h-dvh"
-      style={{ paddingBottom: bottomH + 16, ["--room-bottom" as string]: `${bottomH}px` } as React.CSSProperties}
+      className={cn(
+        "min-h-dvh",
+        // 頁面裡 sticky 的標頭（例如聊天）往下讓出頂部列的高度
+        tabRoot && !onHome && "[&_.sticky.top-0]:top-[var(--room-top)] [&_.sticky.top-14]:top-[calc(3.5rem+var(--room-top))]",
+      )}
+      style={
+        {
+          paddingBottom: bottomH + 16,
+          paddingTop: tabRoot && !onHome ? "var(--room-top)" : undefined,
+          ["--room-bottom" as string]: `${bottomH}px`,
+          ["--room-top" as string]: tabRoot && !onHome ? "calc(3rem + env(safe-area-inset-top))" : "0px",
+        } as React.CSSProperties
+      }
     >
+      {tabRoot && (
+        <div
+          className={cn(
+            "pointer-events-none fixed inset-x-0 top-0 z-30 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow,backdrop-filter] duration-200",
+            solid ? "bg-mist/95 backdrop-blur-md" : "bg-transparent",
+            // 聊天自己有 sticky 標頭接在下面，接成一整塊，不畫分隔線
+            solid && !pathname.endsWith("/chat") && "shadow-[0_1px_0_var(--color-line)]",
+          )}
+        >
+          <div className={cn("mx-auto flex max-w-lg items-center gap-2 px-3", onHome ? "h-16" : "h-12")}>
+            <Link
+              href="/rooms"
+              prefetch
+              aria-label="回到旅程（我的房間）"
+              className="press pointer-events-auto inline-flex h-9 shrink-0 items-center gap-0.5 rounded-full bg-white pr-3.5 pl-1.5 text-[14px] font-semibold text-ink-700 shadow-[var(--shadow-card)]"
+            >
+              <ChevronLeft size={20} strokeWidth={2.4} aria-hidden />
+              旅程
+            </Link>
+            {solid && onHome && <span className="anim-in min-w-0 truncate text-[14px] font-semibold text-ink-900">{room.name}</span>}
+          </div>
+        </div>
+      )}
       <RoomDockContext.Provider value={dock}>{children}</RoomDockContext.Provider>
       <div ref={setBottom} className="fixed inset-x-0 bottom-0 z-30">
         <div ref={setDock} />

@@ -1,14 +1,14 @@
 "use client";
 
-import { CalendarDays, CalendarRange, CalendarClock, Briefcase, Minus, Plus, Repeat, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarDays, CalendarRange, Briefcase, Minus, Plus, Repeat, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { addDays, fromDateKey, todayKey } from "@/lib/dates";
 import type { DateKey, Task } from "@/lib/types";
 
 /**
- * 「什麼時候做」：每天／平日／指定星期／一週 N 天／只有這天（像課表）。
+ * 「什麼時候做」：這天就好／每天／平日／指定星期／一週 N 天。
  * 任務表單與建房精靈共用；轉成 NewTaskInput 的 scheduleDays / timesPerWeek / onlyDate。
- * 「只有這天」只在 allowOnce 時出現（建房精靈不用）。
+ * 「這天就好」（onlyDate）只在 allowOnce 時出現（建房精靈不用），放第一個。
  */
 export type ScheduleKind = "daily" | "weekdays" | "days" | "perWeek" | "once";
 
@@ -78,7 +78,7 @@ export function scheduleWords(v: ScheduleValue): string {
     case "perWeek":
       return `一週任選 ${v.perWeek} 天`;
     case "once":
-      return v.date ? `只有 ${shortDate(v.date)} 這天` : "還沒選日期";
+      return v.date ? (v.date === todayKey() ? "今天" : `${shortDate(v.date)} 這天`) : "還沒選日期";
   }
 }
 
@@ -91,11 +91,11 @@ export function scheduleSummary(v: ScheduleValue, how: string): string {
 }
 
 const OPTIONS: { kind: ScheduleKind; icon: LucideIcon; label: string; hint: string }[] = [
+  { kind: "once", icon: CalendarCheck, label: "這天就好", hint: "做一次就好" },
   { kind: "daily", icon: Repeat, label: "每天", hint: "天天都做" },
   { kind: "weekdays", icon: Briefcase, label: "平日", hint: "週一到週五" },
   { kind: "days", icon: CalendarDays, label: "指定星期", hint: "例：一、三、五" },
   { kind: "perWeek", icon: CalendarRange, label: "一週 N 天", hint: "哪天做都可以" },
-  { kind: "once", icon: CalendarClock, label: "只有這天", hint: "像課表，只排一天" },
 ];
 
 const WEEKDAY_NAMES = ["日", "一", "二", "三", "四", "五", "六"];
@@ -112,7 +112,7 @@ export function SchedulePicker({
   idPrefix?: string;
   /** 放在白色卡片裡：選項用沙色底、不加陰影 */
   onCard?: boolean;
-  /** 顯示「只有這天」 */
+  /** 顯示「這天就好」 */
   allowOnce?: boolean;
 }) {
   const idle = onCard ? "bg-sand-50 text-ink-700" : "bg-white text-ink-700 shadow-[var(--shadow-card)]";
@@ -125,6 +125,7 @@ export function SchedulePicker({
         {OPTIONS.filter((o) => allowOnce || o.kind !== "once").map((o) => {
           const active = value.kind === o.kind;
           const Icon = o.icon;
+          const hint = o.kind === "once" && value.date ? `${dayWord(value.date)}，${o.hint}` : o.hint;
           return (
             <button
               key={o.kind}
@@ -141,7 +142,7 @@ export function SchedulePicker({
               <Icon size={20} aria-hidden className="shrink-0" />
               <span className="min-w-0">
                 <span className="block text-[14px] leading-tight font-semibold">{o.label}</span>
-                <span className={cn("block text-[11px] leading-tight", active ? "text-sea-100" : "text-ink-500")}>{o.hint}</span>
+                <span className={cn("block text-[11px] leading-tight", active ? "text-sea-100" : "text-ink-500")}>{hint}</span>
               </span>
             </button>
           );
@@ -207,7 +208,15 @@ export function SchedulePicker({
   );
 }
 
-/** 「只有這天」的日期：日期欄位＋今天／明天／後天快選 */
+/** 「今天」「明天」「12/10（週三）」 */
+function dayWord(d: DateKey): string {
+  const today = todayKey();
+  if (d === today) return "今天";
+  if (d === addDays(today, 1)) return "明天";
+  return `${shortDate(d)}（週${WEEKDAY_NAMES[fromDateKey(d).getDay()]}）`;
+}
+
+/** 「這天就好」的日期：日期欄位＋今天／明天／後天快選 */
 function OnceDate({ value, onChange, id, onCard }: { value: DateKey; onChange: (d: DateKey) => void; id: string; onCard: boolean }) {
   const today = todayKey();
   const quick = [

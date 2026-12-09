@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { JoinRequestBanner } from "@/components/explore/JoinRequestBanner";
 import { ActivityFeed } from "@/components/home/ActivityFeed";
-import { SnapCarousel } from "@/components/feed/SnapCarousel";
+import { SnapGrid } from "@/components/feed/SnapGrid";
 import { ReviewCard } from "@/components/review/ReviewCard";
 import { MissionSummary } from "@/components/home/MissionSummary";
 import { QuickStart } from "@/components/home/QuickStart";
@@ -110,9 +110,9 @@ export default function RoomHomePage() {
 
       <SectionTitle
         action={
-          photoCount > 1 ? (
+          photoCount > 0 ? (
             <span className="text-[13px] font-medium text-ink-500">
-              <span className="tabular">{photoCount}</span> 張・左右滑 →
+              <span className="tabular">{photoCount}</span> 張・點兩下 ❤️
             </span>
           ) : undefined
         }
@@ -120,7 +120,7 @@ export default function RoomHomePage() {
         大家的瞬間
       </SectionTitle>
       <div className="mb-4">
-        <SnapCarousel roomId={roomId} />
+        <SnapGrid roomId={roomId} />
       </div>
       <SectionTitle>動態</SectionTitle>
       <ActivityFeed activities={roomActivities(state, roomId, 15)} />

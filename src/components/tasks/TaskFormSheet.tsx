@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkCheck, CalendarCheck, CalendarRange, Check, ListChecks, CircleCheck, Plus, PlusCircle, Sailboat, Target, X, type LucideIcon } from "lucide-react";
+import { BookmarkCheck, CalendarCheck, CalendarRange, Check, ChevronDown, Eye, ListChecks, CircleCheck, Lock, Plus, PlusCircle, Sailboat, Target, Users, X, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
@@ -8,7 +8,8 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { formatAmount, formatMinutes } from "@/lib/format";
-import { checklistFor, isDailyChecklist, isPlanTask } from "@/lib/selectors";
+import { todayKey } from "@/lib/dates";
+import { checklistFor, isAdmin, isDailyChecklist, isPlanTask } from "@/lib/selectors";
 import { usePrototype, type NewTaskInput } from "@/lib/store/prototype-store";
 import type { DateKey, InputMode, Room, Task, TrackingType } from "@/lib/types";
 import { TYPE_ICON } from "./meta";
@@ -26,7 +27,7 @@ import {
 
 /** 表單上的類型：check＝打勾型（數量型、目標 1 次） */
 type FormKind = TrackingType | "check";
-const KINDS: FormKind[] = ["time", "quantity", "check", "checklist", "free"];
+const KINDS: FormKind[] = ["check", "time", "quantity", "checklist", "free"];
 const KIND_META: Record<FormKind, { icon: LucideIcon; label: string; hint: string }> = {
   time: { icon: TYPE_ICON.time.icon, label: "時間", hint: "計時或補登分鐘數，例如讀書、練琴" },
   quantity: { icon: TYPE_ICON.quantity.icon, label: "數量", hint: "記下做了多少，例如頁數、題數、公里" },
@@ -52,10 +53,19 @@ function canCount(room: Room, kind: FormKind, daily: boolean): boolean {
   return kind === "quantity";
 }
 
+/** 誰的任務、誰看得到：公開＝我的（房間看得到）、私人＝只有我、room＝共同任務（房主） */
+type Audience = "public" | "private" | "room";
+const AUDIENCE: Record<Audience, { icon: LucideIcon; label: string; line: string }> = {
+  public: { icon: Eye, label: "公開", line: "房間的夥伴看得到你在做這件事，完成會出現在動態" },
+  private: { icon: Lock, label: "私人", line: "只有你看得到，不會出現在動態，也不會通知別人" },
+  room: { icon: Users, label: "給大家", line: "共同任務：房間每個人的清單都會出現" },
+};
+
 /**
- * 新增／編輯任務。
- * - task 沒給：新增；personal = true 加「我的小任務」，false 加共同任務（房主）
- * - task 有給：編輯名稱、說明、目標、單位、是否計入共同船（個人任務沒有這個選項）
+ * 新增／編輯任務（v10.1：一個入口「＋ 加任務」）。
+ * - 新增：預設打勾型、公開、「這天就好」（排在 presetDate）；房主多一個「給大家（共同任務）」。
+ * - 編輯：類型不能改；個人任務可以切公開／私人。
+ * - 目標、說明、記錄方式、清單模式、推動船都收在「更多設定」。
  */
 export function TaskFormSheet({
   open,
@@ -70,21 +80,15 @@ export function TaskFormSheet({
   onClose: () => void;
   room: Room;
   task?: Task;
+  /** 新增時一開始選「我的」（true）或「給大家」（false，房主） */
   personal: boolean;
-  /** 新增時預設「只有這天」（課表式：替某一天加任務） */
+  /** 新增時「這天就好」的日期（目前看的那天） */
   presetDate?: DateKey;
   /** 新建了「每日計畫」清單（給任務名稱），讓外面接著打開排計畫 */
   onPlanCreated?: (title: string) => void;
 }) {
-  const title = task
-    ? "編輯任務"
-    : presetDate
-      ? `${shortDate(presetDate)} 這天的${personal ? "小任務" : "共同任務"}`
-      : personal
-        ? "加我的小任務"
-        : "新增共同任務";
   return (
-    <Sheet open={open} onClose={onClose} title={title}>
+    <Sheet open={open} onClose={onClose} title={task ? "編輯任務" : "加任務"}>
       {open && <TaskForm room={room} task={task} personal={personal} presetDate={presetDate} onDone={onClose} onPlanCreated={onPlanCreated} />}
     </Sheet>
   );
@@ -93,7 +97,7 @@ export function TaskFormSheet({
 function TaskForm({
   room,
   task,
-  personal,
+  personal: startPersonal,
   presetDate,
   onDone,
   onPlanCreated,
@@ -108,19 +112,38 @@ function TaskForm({
   const { state, actions } = usePrototype();
   const toast = useToast();
   const editing = Boolean(task);
-  const [kind, setKind] = useState<FormKind>(task ? (task.simpleCheck && task.trackingType === "quantity" ? "check" : task.trackingType) : "time");
+  const admin = isAdmin(state, room.id, state.currentUserId);
+  const [audience, setAudienceRaw] = useState<Audience>(
+    task ? (task.ownerId === null ? "room" : task.isPrivate ? "private" : "public") : startPersonal || !admin ? "public" : "room",
+  );
+  const personal = audience !== "room";
+  const isPrivate = audience === "private";
+  const [more, setMore] = useState(false);
+  const [kind, setKind] = useState<FormKind>(task ? (task.simpleCheck && task.trackingType === "quantity" ? "check" : task.trackingType) : "check");
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
   const [target, setTarget] = useState(task && task.targetValue > 0 ? String(task.targetValue) : "");
   const [unit, setUnit] = useState(task?.trackingType === "quantity" && !task.simpleCheck ? task.unit : "");
   const [counts, setCounts] = useState(task?.countsTowardRoom ?? false);
   const [inputMode, setInputMode] = useState<InputMode>(task?.inputMode ?? "amount");
-  const [schedule, setSchedule] = useState<ScheduleValue>(() =>
-    task ? scheduleFromTask(task) : presetDate ? { ...DEFAULT_SCHEDULE, kind: "once", date: presetDate } : { ...DEFAULT_SCHEDULE },
+  const onceAt = (d?: DateKey): ScheduleValue => ({ ...DEFAULT_SCHEDULE, kind: "once", date: d ?? todayKey() });
+  const [schedule, setScheduleRaw] = useState<ScheduleValue>(() =>
+    task ? scheduleFromTask(task) : startPersonal || !admin ? onceAt(presetDate) : { ...DEFAULT_SCHEDULE },
   );
+  /** 使用者自己動過「什麼時候」：切換給大家／我的時就不再自動換預設 */
+  const [touched, setTouched] = useState(false);
+  const setSchedule = (v: ScheduleValue) => {
+    setTouched(true);
+    setScheduleRaw(v);
+  };
+  const setAudience = (a: Audience) => {
+    setAudienceRaw(a);
+    // 小任務預設「這天就好」，共同任務預設「每天」
+    if (!editing && !touched) setScheduleRaw(a === "room" ? { ...DEFAULT_SCHEDULE } : onceAt(presetDate));
+  };
   const wasDaily = task ? isDailyChecklist(state, task) : false;
   const wasPlan = task ? isPlanTask(state, task) : false;
-  const [listMode, setListMode] = useState<ListMode>(wasPlan ? "plan" : (task ? wasDaily : personal || Boolean(presetDate)) ? "daily" : "list");
+  const [listMode, setListMode] = useState<ListMode>(wasPlan ? "plan" : (task ? wasDaily : personal) ? "daily" : "list");
   const daily = listMode !== "list";
   const isPlan = listMode === "plan";
   const [items, setItems] = useState<string[]>([]);
@@ -180,6 +203,7 @@ function TaskForm({
         ...(hasTarget || simple ? { targetValue: targetNum } : {}),
         ...(type === "quantity" ? { unit: finalUnit, inputMode: simple ? "amount" : inputMode, simpleCheck: simple } : {}),
         ...(countable || task.countsTowardRoom ? { countsTowardRoom: countsOn } : {}),
+        ...(task.ownerId !== null ? { isPrivate } : {}),
         ...sched,
       });
       if (!r.ok) {
@@ -211,6 +235,7 @@ function TaskForm({
       checklist: type === "checklist" ? (pending ? [...items, pending] : items) : undefined,
       simpleCheck: simple,
       checklistDaily: isDaily,
+      isPrivate: personal && isPrivate,
       ...sched,
     };
     const r = actions.addTask(room.id, input, personal);
@@ -218,12 +243,11 @@ function TaskForm({
       toast(r.error, "error");
       return;
     }
+    const where = sched.onlyDate ? (sched.onlyDate === todayKey() ? "今天" : shortDate(sched.onlyDate)) : null;
     toast(
-      sched.onlyDate
-        ? `已排到 ${shortDate(sched.onlyDate)}：「${title.trim()}」`
-        : personal
-          ? `已加入「${title.trim()}」`
-          : `已新增共同任務「${title.trim()}」`,
+      !personal
+        ? `已新增共同任務「${title.trim()}」`
+        : `${where ? `${where}多了` : "已加入"}「${title.trim()}」${isPrivate ? "（只有你看得到）" : ""}`,
       "success",
     );
     onDone();
@@ -233,122 +257,102 @@ function TaskForm({
     }
   };
 
+  /** 「更多設定」裡有哪些東西（收起來時顯示在按鈕上） */
+  const moreParts = [
+    "說明",
+    type === "time" ? "目標" : null,
+    type === "quantity" && !simple ? "記錄方式" : null,
+    type === "checklist" && !wasPlan ? "清單模式" : null,
+    countable ? "推動船" : null,
+  ].filter(Boolean);
+  const audiences: Audience[] = editing ? (task?.ownerId === null ? [] : ["public", "private"]) : admin ? ["public", "private", "room"] : ["public", "private"];
+
+  const segBtn = (active: boolean) =>
+    cn(
+      "flex items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold transition-[transform,background-color] active:scale-95",
+      active ? "bg-white text-ink-900 shadow-[var(--shadow-card)]" : "text-ink-500",
+    );
+
+  const targetRow = (
+    <div className="flex items-center gap-2">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sun-100 text-sun-700" aria-hidden>
+        <Target size={20} />
+      </span>
+      <Input
+        id="task-target"
+        type="number"
+        inputMode="decimal"
+        min={0}
+        step="any"
+        placeholder="0"
+        value={target}
+        onChange={(e) => setTarget(e.target.value)}
+        className="tabular h-12 w-24 text-center text-[17px] font-semibold"
+      />
+      {type === "time" ? (
+        <span className="text-[15px] text-ink-700">分鐘</span>
+      ) : lockedUnit ? (
+        <span className="text-[15px] text-ink-700">{lockedUnit}</span>
+      ) : (
+        <Input
+          aria-label="單位"
+          maxLength={8}
+          placeholder="單位：頁、題、公里"
+          value={unit}
+          onChange={(e) => setUnit(e.target.value)}
+          className="h-12 min-w-0 flex-1"
+        />
+      )}
+    </div>
+  );
+  const targetLabel = `${personal ? "目標" : "房間預設目標"}（${schedule.kind === "daily" ? "每天" : once ? "那天" : "做的那天"}）`;
+
   return (
     <form onSubmit={submit} className="space-y-5">
-      {!editing && (
-        <div role="radiogroup" aria-label="任務類型" className="grid grid-cols-5 gap-1.5">
-          {KINDS.map((t) => {
-            const meta = KIND_META[t];
-            const Icon = meta.icon;
-            const active = kind === t;
-            return (
-              <button
-                key={t}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => setKind(t)}
-                className={cn(
-                  "flex h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl text-[13px] font-semibold transition-transform active:scale-95",
-                  active ? "bg-sea-500 text-white shadow-[var(--shadow-card)]" : "bg-white text-ink-700 shadow-[var(--shadow-card)]",
-                )}
-              >
-                <Icon size={24} aria-hidden />
-                {meta.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <Field label="名稱" htmlFor="task-title">
+      <Field label="要做什麼" htmlFor="task-title">
         <Input
           id="task-title"
           autoFocus={!editing}
           maxLength={40}
-          placeholder={simple ? "例：運動、喝水、早睡" : personal ? "例：背 20 個單字" : "例：每日閱讀"}
+          placeholder={personal ? "例：背 20 個單字、喝 8 杯水" : "例：每日閱讀"}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="h-12"
+          className="h-12 text-[16px]"
         />
       </Field>
 
-      <Field label="說明" htmlFor="task-desc">
-        <Input
-          id="task-desc"
-          maxLength={120}
-          placeholder="選填"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="h-12"
-        />
-      </Field>
-
-      {hasTarget && (
-        <Field label={`${personal ? "我的目標" : "房間預設目標"}（${schedule.kind === "daily" ? "每天" : once ? "那天" : "做的那天"}）`} htmlFor="task-target">
-          <div className="flex items-center gap-2">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sun-100 text-sun-700" aria-hidden>
-              <Target size={20} />
-            </span>
-            <Input
-              id="task-target"
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="any"
-              placeholder="0"
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
-              className="tabular h-12 w-24 text-center text-[17px] font-semibold"
-            />
-            {type === "time" ? (
-              <span className="text-[15px] text-ink-700">分鐘</span>
-            ) : lockedUnit ? (
-              <span className="text-[15px] text-ink-700">{lockedUnit}</span>
-            ) : (
-              <Input
-                aria-label="單位"
-                maxLength={8}
-                placeholder="單位：頁、題、公里"
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-                className="h-12 min-w-0 flex-1"
-              />
-            )}
-          </div>
-        </Field>
-      )}
-
-      {type === "quantity" && !simple && (
-        <Field label="記錄方式">
-          <div role="radiogroup" aria-label="記錄方式" className="grid grid-cols-2 gap-2">
-            {(
-              [
-                { value: "amount", icon: PlusCircle, label: "這次做了多少", example: "例：+14 頁" },
-                { value: "cumulative", icon: BookmarkCheck, label: "做到第幾", example: "例：讀到第 56 頁" },
-              ] as const
-            ).map((o) => {
-              const active = inputMode === o.value;
-              const Icon = o.icon;
+      {!editing && (
+        <Field label="怎麼算完成">
+          <div role="radiogroup" aria-label="任務類型" className="grid grid-cols-5 gap-1.5">
+            {KINDS.map((t) => {
+              const meta = KIND_META[t];
+              const Icon = meta.icon;
+              const active = kind === t;
               return (
                 <button
-                  key={o.value}
+                  key={t}
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  onClick={() => setInputMode(o.value)}
+                  onClick={() => setKind(t)}
                   className={cn(
-                    "flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-2 text-center transition-transform active:scale-95",
+                    "flex h-16 flex-col items-center justify-center gap-1 rounded-2xl text-[13px] font-semibold transition-transform active:scale-95",
                     active ? "bg-sea-500 text-white shadow-[var(--shadow-card)]" : "bg-white text-ink-700 shadow-[var(--shadow-card)]",
                   )}
                 >
-                  <Icon size={20} aria-hidden />
-                  <span className="text-[14px] font-semibold">{o.label}</span>
-                  <span className={cn("text-[11px]", active ? "text-sea-100" : "text-ink-500")}>{o.example}</span>
+                  <Icon size={22} aria-hidden />
+                  {meta.label}
                 </button>
               );
             })}
           </div>
+          <p className="px-1 text-[12px] text-ink-500">{KIND_META[kind].hint}</p>
+        </Field>
+      )}
+
+      {type === "quantity" && !simple && (
+        <Field label={targetLabel} htmlFor="task-target">
+          {targetRow}
         </Field>
       )}
 
@@ -357,34 +361,6 @@ function TaskForm({
           <CalendarRange size={18} aria-hidden className="shrink-0" />
           每日計畫：要改每天的內容，在任務卡上按「排每日計畫」或項目旁的「⋯」。
         </p>
-      )}
-
-      {type === "checklist" && !wasPlan && (
-        <Field label="清單怎麼用">
-          <div role="radiogroup" aria-label="清單怎麼用" className={cn("grid gap-1.5", editing ? "grid-cols-2" : "grid-cols-3")}>
-            {LIST_MODES.filter((m) => !editing || m.value !== "plan").map((m) => {
-              const active = listMode === m.value;
-              const Icon = m.icon;
-              return (
-                <button
-                  key={m.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setListMode(m.value)}
-                  className={cn(
-                    "flex min-h-[88px] flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-2 text-center transition-transform active:scale-95",
-                    active ? "bg-sea-500 text-white shadow-[var(--shadow-card)]" : "bg-white text-ink-700 shadow-[var(--shadow-card)]",
-                  )}
-                >
-                  <Icon size={20} aria-hidden />
-                  <span className="text-[14px] font-semibold">{m.label}</span>
-                  <span className={cn("text-[11px] leading-tight", active ? "text-sea-100" : "text-ink-500")}>{m.hint}</span>
-                </button>
-              );
-            })}
-          </div>
-        </Field>
       )}
 
       {!editing && isPlanMode && (
@@ -446,45 +422,155 @@ function TaskForm({
         </Field>
       )}
 
+      {audiences.length > 0 && (
+        <Field label="誰看得到">
+          <div role="radiogroup" aria-label="誰看得到" className={cn("grid h-12 gap-1 rounded-2xl bg-sand-100 p-1", audiences.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+            {audiences.map((a) => {
+              const m = AUDIENCE[a];
+              const Icon = m.icon;
+              return (
+                <button key={a} type="button" role="radio" aria-checked={audience === a} onClick={() => setAudience(a)} className={segBtn(audience === a)}>
+                  <Icon size={16} aria-hidden className={audience === a ? (a === "private" ? "text-ink-700" : "text-sea-600") : undefined} />
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="px-1 text-[12px] leading-relaxed text-ink-500">{AUDIENCE[audience].line}</p>
+        </Field>
+      )}
+
       {showSchedule && (
-        <Field label="什麼時候做">
+        <Field label="什麼時候">
           <SchedulePicker value={schedule} onChange={setSchedule} allowOnce />
           {schedule.kind === "days" && !schedule.days.length && <p className="mt-2 text-[13px] text-coral-700">至少選一天</p>}
         </Field>
       )}
 
-      {countable && (
+      <div>
         <button
           type="button"
-          role="switch"
-          aria-checked={counts}
-          onClick={() => setCounts((v) => !v)}
-          className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-white px-4 py-2 text-left shadow-[var(--shadow-card)] transition-transform active:scale-[0.98]"
+          aria-expanded={more}
+          aria-controls="task-more"
+          onClick={() => setMore((v) => !v)}
+          className="flex h-12 w-full items-center gap-2 rounded-2xl px-1 text-left text-[15px] font-semibold text-ink-700 active:opacity-70"
         >
-          <span
-            className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", counts ? "bg-sea-500 text-white" : "bg-sand-200 text-ink-500")}
-            aria-hidden
-          >
-            <Sailboat size={20} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold text-ink-900">推動共同的船</span>
-            {room.goalUnit && type !== "checklist" && <span className="block text-[12px] text-ink-500">單位：{room.goalUnit}</span>}
-          </span>
-          <span
-            className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", counts ? "bg-sea-500" : "bg-sand-300")}
-            aria-hidden
-          >
-            <span className={cn("absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-[left]", counts ? "left-[22px]" : "left-0.5")} />
-          </span>
+          <span className="flex-1">更多設定</span>
+          {!more && <span className="truncate text-[12px] font-normal text-ink-500">{moreParts.join("、")}</span>}
+          <ChevronDown size={18} aria-hidden className={cn("shrink-0 text-ink-500 transition-transform", more && "rotate-180")} />
         </button>
-      )}
+        {more && (
+          <div id="task-more" className="mt-2 space-y-5">
+            <Field label="說明" htmlFor="task-desc">
+              <Input
+                id="task-desc"
+                maxLength={120}
+                placeholder="選填"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="h-12"
+              />
+            </Field>
+
+            {type === "time" && (
+              <Field label={targetLabel} htmlFor="task-target">
+                {targetRow}
+              </Field>
+            )}
+
+            {type === "quantity" && !simple && (
+              <Field label="記錄方式">
+                <div role="radiogroup" aria-label="記錄方式" className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { value: "amount", icon: PlusCircle, label: "這次做了多少", example: "例：+14 頁" },
+                      { value: "cumulative", icon: BookmarkCheck, label: "做到第幾", example: "例：讀到第 56 頁" },
+                    ] as const
+                  ).map((o) => {
+                    const active = inputMode === o.value;
+                    const Icon = o.icon;
+                    return (
+                      <button
+                        key={o.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setInputMode(o.value)}
+                        className={cn(
+                          "flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-2 text-center transition-transform active:scale-95",
+                          active ? "bg-sea-500 text-white shadow-[var(--shadow-card)]" : "bg-white text-ink-700 shadow-[var(--shadow-card)]",
+                        )}
+                      >
+                        <Icon size={20} aria-hidden />
+                        <span className="text-[14px] font-semibold">{o.label}</span>
+                        <span className={cn("text-[11px]", active ? "text-sea-100" : "text-ink-500")}>{o.example}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Field>
+            )}
+
+            {type === "checklist" && !wasPlan && (
+              <Field label="清單怎麼用">
+                <div role="radiogroup" aria-label="清單怎麼用" className={cn("grid gap-1.5", editing ? "grid-cols-2" : "grid-cols-3")}>
+                  {LIST_MODES.filter((m) => !editing || m.value !== "plan").map((m) => {
+                    const active = listMode === m.value;
+                    const Icon = m.icon;
+                    return (
+                      <button
+                        key={m.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setListMode(m.value)}
+                        className={cn(
+                          "flex min-h-[88px] flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-2 text-center transition-transform active:scale-95",
+                          active ? "bg-sea-500 text-white shadow-[var(--shadow-card)]" : "bg-white text-ink-700 shadow-[var(--shadow-card)]",
+                        )}
+                      >
+                        <Icon size={20} aria-hidden />
+                        <span className="text-[14px] font-semibold">{m.label}</span>
+                        <span className={cn("text-[11px] leading-tight", active ? "text-sea-100" : "text-ink-500")}>{m.hint}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Field>
+            )}
+
+            {countable && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={counts}
+                onClick={() => setCounts((v) => !v)}
+                className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-white px-4 py-2 text-left shadow-[var(--shadow-card)] transition-transform active:scale-[0.98]"
+              >
+                <span
+                  className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", counts ? "bg-sea-500 text-white" : "bg-sand-200 text-ink-500")}
+                  aria-hidden
+                >
+                  <Sailboat size={20} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-ink-900">推動共同的船</span>
+                  {room.goalUnit && type !== "checklist" && <span className="block text-[12px] text-ink-500">單位：{room.goalUnit}</span>}
+                </span>
+                <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", counts ? "bg-sea-500" : "bg-sand-300")} aria-hidden>
+                  <span className={cn("absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-[left]", counts ? "left-[22px]" : "left-0.5")} />
+                </span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       <ScheduleSummaryLine text={summary} />
 
       <Button type="submit" block size="lg" disabled={!valid}>
         {editing ? <Check size={20} /> : <Plus size={20} />}
-        {editing ? "儲存" : personal ? "加入我的小任務" : "新增共同任務"}
+        {editing ? "儲存" : personal ? "加進我的任務" : "新增共同任務"}
       </Button>
     </form>
   );

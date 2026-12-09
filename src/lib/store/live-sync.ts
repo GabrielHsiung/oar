@@ -19,7 +19,7 @@ export interface LiveListeners {
   onError(message: string): void;
 }
 
-const REALTIME_DEBOUNCE_MS = 600;
+const REALTIME_DEBOUNCE_MS = 1200;
 
 export function errorMessage(e: unknown): string {
   if (e instanceof SyncError && e.userFacing) return e.message;
@@ -169,6 +169,11 @@ export class LiveSync {
   private async doReload(force: boolean) {
     const userId = this.userId;
     if (!userId) return;
+    // 在背景（切到別的 App）時不讀，回到前景會自動重新讀取
+    if (!force && this.state && typeof document !== "undefined" && document.visibilityState === "hidden") {
+      this.reloadWanted = true;
+      return;
+    }
     if (!force && (this.pending > 0 || this.reloading)) {
       this.reloadWanted = true;
       return;

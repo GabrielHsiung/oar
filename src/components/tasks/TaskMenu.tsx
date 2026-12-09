@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, Copy, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { CalendarPlus, Copy, Eye, Lock, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
@@ -13,7 +13,10 @@ import { ConfirmSheet } from "./ConfirmSheet";
 import { CopyToDaySheet } from "./CopyToDaySheet";
 import { TaskFormSheet } from "./TaskFormSheet";
 
-/** 任務卡右上 ⋯：一次補登多天（每個成員）；編輯、複製到另一天、刪除（共同任務＝房主；個人任務＝本人） */
+/**
+ * 任務卡右上 ⋯：一次補登多天（每個成員）；編輯、切換公開／私人（自己的任務）、複製到另一天、刪除
+ * （共同任務＝房主；個人任務＝本人）
+ */
 export function TaskMenu({
   room,
   task,
@@ -72,6 +75,16 @@ export function TaskMenu({
     toast(`已刪除「${task.title}」`, "info");
   };
 
+  const togglePrivate = () => {
+    const next = !task.isPrivate;
+    const r = actions.updateTask(task.id, { isPrivate: next });
+    if (!r.ok) {
+      toast(r.error, "error");
+      return;
+    }
+    toast(next ? `「${task.title}」改成私人，只有你看得到` : `「${task.title}」改成公開，夥伴看得到`, "success");
+  };
+
   const item = "flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-medium active:bg-sand-100";
 
   return (
@@ -125,6 +138,20 @@ export function TaskMenu({
                 <Pencil size={18} className="text-ink-500" aria-hidden />
                 編輯
               </button>
+              {personal && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={item}
+                  onClick={() => {
+                    setOpen(false);
+                    togglePrivate();
+                  }}
+                >
+                  {task.isPrivate ? <Eye size={18} className="text-ink-500" aria-hidden /> : <Lock size={18} className="text-ink-500" aria-hidden />}
+                  {task.isPrivate ? "改成公開" : "改成私人"}
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"

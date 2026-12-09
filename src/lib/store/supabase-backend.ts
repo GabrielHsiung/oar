@@ -84,11 +84,14 @@ export function emptyState(currentUserId: ID = ""): PrototypeState {
 /** PostgREST 預設每次最多 1000 筆（max-rows 可能更小），所以依實際拿到的筆數往後翻頁 */
 const PAGE_SIZE = 1000;
 
-async function fetchAll(client: SupabaseClient, table: string, order: string[]): Promise<Row[]> {
+/** since：只讀這個時間之後的（動態、通知、聊天這類越用越多、但舊的很少回頭看的資料） */
+async function fetchAll(client: SupabaseClient, table: string, order: string[], since?: { col: string; days: number }): Promise<Row[]> {
   const out: Row[] = [];
   let total: number | null = null;
+  const sinceIso = since ? new Date(Date.now() - since.days * 86_400_000).toISOString() : null;
   for (;;) {
     let q = client.from(table).select("*", out.length === 0 ? { count: "exact" } : undefined);
+    if (since && sinceIso) q = q.gte(since.col, sinceIso);
     for (const col of order) q = q.order(col, { ascending: true });
     const { data, error, count } = await q.range(out.length, out.length + PAGE_SIZE - 1);
     if (error) throw toSyncError(error);
@@ -115,10 +118,10 @@ export async function loadSnapshot(client: SupabaseClient, userId: ID): Promise<
       fetchAll(client, "task_records", ["created_at", "id"]),
       fetchAll(client, "checklist_items", ["sort_order", "id"]),
       fetchAll(client, "journal_entries", ["created_at", "id"]),
-      fetchAll(client, "activity_logs", ["created_at", "id"]),
-      fetchAll(client, "reactions", ["created_at", "id"]),
-      fetchAll(client, "messages", ["created_at", "id"]),
-      fetchAll(client, "notifications", ["created_at", "id"]),
+      fetchAll(client, "activity_logs", ["created_at", "id"], { col: "created_at", days: 60 }),
+      fetchAll(client, "reactions", ["created_at", "id"], { col: "created_at", days: 60 }),
+      fetchAll(client, "messages", ["created_at", "id"], { col: "created_at", days: 120 }),
+      fetchAll(client, "notifications", ["created_at", "id"], { col: "created_at", days: 60 }),
       fetchAll(client, "checklist_checks", ["check_date", "id"]),
       fetchAll(client, "post_likes", ["created_at", "id"]),
       fetchAll(client, "post_comments", ["created_at", "id"]),

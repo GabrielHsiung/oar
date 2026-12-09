@@ -395,7 +395,7 @@ export function isScheduledOn(task: Task, date: DateKey): boolean {
 export function scheduleLabel(task: Task): string {
   if (task.onlyDate) {
     const [, m, d] = task.onlyDate.split("-").map(Number);
-    return `只有 ${m}/${d}`;
+    return `${m}/${d}`;
   }
   if (task.timesPerWeek) return `一週 ${task.timesPerWeek} 天`;
   const d = [...task.scheduleDays].sort();

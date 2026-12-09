@@ -1,7 +1,6 @@
 "use client";
 
-import { ChevronLeft, Flag, Hourglass, Infinity as InfinityIcon, Sailboat, Settings, Trophy, UserPlus, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import { Flag, Hourglass, Infinity as InfinityIcon, Sailboat, Settings, Trophy, UserPlus, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { RoomBanner } from "@/components/art";
 import { NotificationBell } from "@/components/notify/NotificationBell";
@@ -41,7 +40,7 @@ export function countdown(room: Room): Countdown {
   return { Icon: Hourglass, big: String(left), text: "天", cls: "bg-sun-400 text-white", label: `還剩 ${left} 天` };
 }
 
-/** 房間首頁頂部：大圖橫幅（封面照片或插畫）＋房名＋倒數徽章＋右上圓鈕 */
+/** 房間首頁頂部：大圖橫幅（封面照片或插畫）＋房名＋倒數徽章＋右上圓鈕（左上返回在 RoomShell） */
 export function RoomHeader({ room, badge }: { room: Room; /** 倒數旁的額外膠囊（🔥 連續天數） */ badge?: React.ReactNode }) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const canInvite = room.status === "active";
@@ -56,14 +55,9 @@ export function RoomHeader({ room, badge }: { room: Room; /** 倒數旁的額外
         {/* 讓文字讀得清楚的漸層 */}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-ink-900/25 via-transparent to-ink-900/70" aria-hidden />
 
-        <div className="absolute inset-x-0 top-0 flex items-center gap-2 px-4 pt-4">
-          <Link
-            href="/rooms"
-            aria-label="回到我的房間"
-            className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white text-ink-700 shadow-[var(--shadow-card)] transition-transform active:scale-95"
-          >
-            <ChevronLeft size={22} />
-          </Link>
+        {/* 左上「‹ 旅程」由 RoomShell 的頂部列（fixed）疊在這裡，捲動時也跟著；這裡留位置並對齊高度 */}
+        <div className="absolute inset-x-0 top-0 flex items-center gap-2 px-4 pt-2">
+          <span className="w-[76px] shrink-0" aria-hidden />
           <PrototypeBadge />
           <div className="flex-1" />
           <NotificationBell roomId={room.id} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Check, CircleCheck, Pencil, Sailboat, Target, UserRound, type LucideIcon } from "lucide-react";
+import { CalendarDays, Check, CircleCheck, Lock, Pencil, Sailboat, Target, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { IconTile, Pill, ProgressRing } from "@/components/ui/App";
 import { cn } from "@/lib/cn";
@@ -83,7 +83,9 @@ export function TaskCard({
   const hasOwnGoal = state.personalGoals.some((g) => g.taskId === task.id && g.userId === me && g.active);
   /** 目標只顯示一個：有個人目標（或個人任務）＝「我的目標」，否則「房間預設」 */
   const goalWord = personal || hasOwnGoal ? "我的目標" : "房間預設";
-  const schedule = scheduleLabel({ ...task, scheduleDays: task.scheduleDays ?? [] });
+  /** 只排在某天的任務就出現在那天的清單裡，不另外標日期；其他顯示「每天」「每週一、三」 */
+  const schedule = task.onlyDate ? null : scheduleLabel({ ...task, scheduleDays: task.scheduleDays ?? [] });
+  const isPrivate = personal && Boolean(task.isPrivate);
   /** 各自目標模式還沒設定自己的目標 → 提示 */
   const needGoal = goalEditable && room.goalMode === "individual" && !hasOwnGoal;
 
@@ -147,16 +149,20 @@ export function TaskCard({
           ) : (
             <p className={cn("tabular mt-0.5 truncate text-[13px]", active ? "text-sea-100" : "text-ink-500")}>{line}</p>
           )}
-          <div className="mt-1.5 flex flex-wrap items-center gap-1">
-            <Pill icon={CalendarDays} tone="sea" className={cn("px-2 py-0.5 text-[11px]", active && "bg-white/20 text-white")}>
-              {schedule}
-            </Pill>
-            {personal && (
-              <Pill icon={UserRound} tone="coral" className={cn("px-2 py-0.5 text-[11px]", active && "bg-white/20 text-white")}>
-                個人
-              </Pill>
-            )}
-          </div>
+          {(schedule || isPrivate) && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1">
+              {schedule && (
+                <Pill icon={CalendarDays} tone="sea" className={cn("px-2 py-0.5 text-[11px]", active && "bg-white/20 text-white")}>
+                  {schedule}
+                </Pill>
+              )}
+              {isPrivate && (
+                <Pill icon={Lock} tone="sand" className={cn("px-2 py-0.5 text-[11px]", active && "bg-white/20 text-white")}>
+                  私人
+                </Pill>
+              )}
+            </div>
+          )}
         </div>
         {trailing ?? (
         <ProgressRing

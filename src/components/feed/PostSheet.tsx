@@ -15,7 +15,7 @@ export interface PostRef {
 
 /**
  * 把一張照片貼文放大在底部面板裡（含表情回應、回覆、自己的可刪除）。
- * 房間首頁的照片轉盤、聊天裡的互動泡泡都用這個。
+ * 房間首頁的照片方格、聊天裡的互動泡泡都用這個。
  * 依 id 即時找貼文：被刪掉時自動關閉。
  */
 export function PostSheet({ target, onClose }: { target: PostRef | null; onClose: () => void }) {
