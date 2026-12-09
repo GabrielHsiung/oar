@@ -58,3 +58,16 @@ export function clearTimerLocal(sessionId: string | undefined): void {
   writeLocal(pomoKey(sessionId), null);
   writeLocal(draftKey(sessionId), null);
 }
+
+/** 沒有任何計時時，清掉留下來的番茄鐘／草稿（從相機頁抵達、別的裝置結束的計時都不會留垃圾） */
+export function pruneTimerLocal(activeSessionId: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    const stale = Object.keys(window.localStorage).filter(
+      (k) => (k.startsWith("oar-pomo:") || k.startsWith("oar-finish-draft:")) && (!activeSessionId || !k.endsWith(`:${activeSessionId}`)),
+    );
+    for (const k of stale) window.localStorage.removeItem(k);
+  } catch {
+    /* ignore */
+  }
+}

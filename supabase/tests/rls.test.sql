@@ -593,3 +593,99 @@ do $$ begin
 end $$;
 reset role;
 select 'v11 ok';
+
+-- ── 21. QA 12/9：退出房間會清掉在那裡的計時；備註超過 500 字不會整筆失敗；讀取政策改用「我的房間陣列」後語意不變
+select pg_temp.login(:C);
+set role authenticated;
+do $$
+declare t uuid := (select k.id from public.tasks k join public.rooms r on r.id = k.room_id where r.name = '快門房' and k.title = '專注');
+begin
+  perform public.start_timer_v2(t, null, '');
+  assert (select count(*) from public.task_sessions where user_id = auth.uid()) = 1, 'C 在快門房計時中';
+  -- 讀取政策：C 看得到快門房的成員、公開任務、A 的個人資料；看不到私人任務的清單／目標
+  assert (select count(*) from public.room_members m join public.rooms r on r.id = m.room_id where r.name = '快門房') = 2, '看得到同房成員';
+  assert (select count(*) from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 1, '看得到同房的人';
+  delete from public.room_members where user_id = auth.uid() and room_id = (select room_id from public.tasks where id = t);
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.task_sessions where user_id = 'cccccccc-0000-0000-0000-000000000003') = 0, '退出房間後計時一起清掉';
+end $$;
+select pg_temp.login(:C);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.rooms where name = '快門房') = 0, '退出後看不到房間';
+  assert (select count(*) from public.task_sessions) = 0, '退出後看不到房間的計時';
+end $$;
+reset role;
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare t uuid := (select k.id from public.tasks k join public.rooms r on r.id = k.room_id where r.name = '快門房' and k.title = '專注');
+  rid uuid := gen_random_uuid();
+begin
+  perform public.start_timer_v2(t, null, '');
+end $$;
+reset role;
+update public.task_sessions set accumulated_seconds = 120, status = 'paused', resumed_at = null where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare rid uuid := gen_random_uuid();
+begin
+  assert public.finish_timer_v3(rid, 'Asia/Taipei', repeat('長', 800), null) = 2, '2 分鐘';
+  assert (select char_length(note) from public.task_records where id = rid) = 500, '備註截到 500 字';
+  insert into public.tasks (room_id, title, tracking_type, target_value, unit, created_by, owner_id)
+    values ((select id from public.rooms where name = '快門房'), '搬家測試', 'quantity', 1, '次', auth.uid(), auth.uid());
+end $$;
+reset role;
+-- B 自己開一間 A 不在的房間
+select pg_temp.login(:B);
+set role authenticated;
+insert into pg_temp.ctx values ('broom', public.create_room(jsonb_build_object('name', 'B 的房間', 'mission', 'm', 'motivation', 'x',
+  'startDate', current_date::text, 'goalMode', 'none', 'goalType', 'time', 'goalUnit', '分鐘', 'goalTarget', 1))::text);
+reset role;
+select pg_temp.login(:A);
+set role authenticated;
+do $$ begin
+  -- 個人任務不能搬到自己不在的房間（政策擋下 → 0 筆或錯誤都算擋住）
+  begin
+    update public.tasks set room_id = (select v::uuid from pg_temp.ctx where k = 'broom') where title = '搬家測試';
+  exception when others then null;
+  end;
+  assert (select count(*) from public.tasks where title = '搬家測試' and room_id = (select id from public.rooms where name = '快門房')) = 1, '個人任務不能搬到別人的房間';
+end $$;
+reset role;
+select 'qa 12/9 ok';
+
+-- ── 21. v12：方案限制
+select pg_temp.login(:A);
+set role authenticated;
+select pg_temp.expect_error($$update public.profiles set plan = 'plus' where id = auth.uid()$$, '不能自己升級');
+do $$
+declare i int;
+begin
+  -- 免費版：同時進行中最多 5 個
+  for i in 1..10 loop
+    begin
+      perform public.create_room(jsonb_build_object('name', '上限測試' || i, 'mission', 'm', 'motivation', 'x', 'startDate', current_date::text,
+        'goalMode', 'none', 'goalType', 'count', 'goalUnit', '次', 'goalTarget', 1));
+    exception when raise_exception then exit;
+    end;
+  end loop;
+  assert (select count(*) from public.room_members m join public.rooms r on r.id = m.room_id
+          where m.user_id = auth.uid() and r.status = 'active') = 5, '免費版最多 5 個進行中的旅程';
+end $$;
+select pg_temp.expect_error($$select public.create_room(jsonb_build_object('name', '大房', 'mission', 'm', 'motivation', 'x', 'startDate', current_date::text, 'goalMode', 'none', 'goalType', 'count', 'goalUnit', '次', 'goalTarget', 1, 'memberLimit', 20))$$, '免費版人數上限');
+reset role;
+update public.profiles set plan = 'plus' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.login(:A);
+set role authenticated;
+do $$ begin
+  perform public.create_room(jsonb_build_object('name', 'Plus 大房', 'mission', 'm', 'motivation', 'x', 'startDate', current_date::text,
+    'goalMode', 'none', 'goalType', 'count', 'goalUnit', '次', 'goalTarget', 1, 'memberLimit', 30));
+  update public.rooms set theme = 'aurora' where name = 'Plus 大房';
+  assert (select theme from public.rooms where name = 'Plus 大房') = 'aurora', 'Plus 可以用特別主題';
+end $$;
+reset role;
+select 'v12 ok';

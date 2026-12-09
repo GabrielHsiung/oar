@@ -21,6 +21,10 @@ export function NotifySettings({ roomId }: { roomId: string }) {
   const toast = useToast();
   const me = state.members.find((m) => m.roomId === roomId && m.userId === state.currentUserId);
   const prefs = { ...DEFAULTS, ...me?.notifyPrefs };
+  // 被敲的設定是跟著人走（所有房間共用），在「我」頁調整；這裡只顯示目前的狀態
+  const gap = state.profiles.find((p) => p.id === state.currentUserId)?.nudgeGapSeconds ?? 0;
+  const nudgeLabel =
+    gap === -1 ? "目前不接受敲一下" : gap > 0 ? `同一個人每 ${gap >= 3600 ? `${Math.round(gap / 3600)} 小時` : `${Math.round(gap / 60)} 分鐘`}最多敲你一次` : "夥伴隨時都能敲你";
 
   const change = (key: keyof NotifyPrefs, on: boolean) => {
     const r = actions.setNotifyPrefs(roomId, { [key]: on });
@@ -37,10 +41,11 @@ export function NotifySettings({ roomId }: { roomId: string }) {
           icon={Hand}
           tone="sun"
           title="敲一下"
-          subtitle="夥伴敲你時一定會通知"
+          subtitle={nudgeLabel}
+          href="/me"
           trailing={
             <Pill tone="sun" className="shrink-0">
-              永遠開啟
+              到「我」設定
             </Pill>
           }
           className="min-h-14"

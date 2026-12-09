@@ -52,6 +52,7 @@ import {
 import { RoomBubble } from "./RoomBubble";
 import { LockedStrip, type StripItem, TaskStrip } from "./TaskStrip";
 import { useCamera } from "./useCamera";
+import { pruneTimerLocal } from "@/components/timer/local";
 import "./snap.css";
 
 const CAPTION_MAX = 40;
@@ -119,6 +120,12 @@ export function SnapScreen() {
   const [flash, setFlash] = useState(0);
 
   const cam = useCamera(rooms.length > 0);
+
+  // 沒在計時時順手清掉舊計時留在這台裝置的番茄鐘／草稿
+  const sessionId = session?.id ?? null;
+  useEffect(() => {
+    if (!sessionId) pruneTimerLocal(null);
+  }, [sessionId]);
   const galleryRef = useRef<HTMLInputElement>(null);
 
   // 拍好的照片 object URL 用完就釋放
@@ -556,9 +563,25 @@ export function SnapScreen() {
               >
                 <Minus size={16} />
               </button>
-              <span className="tabular min-w-[3.5rem] text-center text-[14px] font-semibold">
-                {amount} {task.unit}
-              </span>
+              {/* 點數字可以直接打（讀了 30 頁不用按 29 下 ＋） */}
+              <label className="flex min-w-[3.5rem] items-center justify-center gap-1 text-[14px] font-semibold">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={9999}
+                  value={amount}
+                  onChange={(e) => {
+                    const n = Math.floor(Number(e.target.value));
+                    setAmount(Number.isFinite(n) ? Math.min(9999, Math.max(1, n)) : 1);
+                  }}
+                  onFocus={(e) => e.target.select()}
+                  aria-label={`這次做了多少（${task.unit}）`}
+                  className="tabular w-[3ch] min-w-[2ch] bg-transparent text-center outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  style={{ width: `${Math.max(2, String(amount).length) + 0.5}ch` }}
+                />
+                <span>{task.unit}</span>
+              </label>
               <button
                 type="button"
                 aria-label="多一點"

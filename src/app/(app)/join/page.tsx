@@ -49,7 +49,7 @@ export default function JoinPage() {
       setError(res.ok ? "找不到這個房間。" : res.error);
       return;
     }
-    toast(res.roomName ? `歡迎上船！已加入「${res.roomName}」` : "已加入房間", "success");
+    toast(res.roomName ? `歡迎加入「${res.roomName}」！` : "已加入房間", "success");
     router.push(`/r/${res.roomId}`);
   };
 
@@ -73,7 +73,7 @@ export default function JoinPage() {
         />
         <ErrorText className="text-center">{error}</ErrorText>
         <BigButton type="submit" icon={LogIn} className="mt-5 w-full" disabled={code.length === 0 || busy}>
-          {busy ? "加入中…" : "上船"}
+          {busy ? "加入中…" : "加入"}
         </BigButton>
       </form>
 

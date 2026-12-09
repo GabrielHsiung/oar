@@ -99,19 +99,39 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
 const cache = new Map<string, { url: string; expires: number }>();
 const pending = new Map<string, Promise<string | null>>();
 
+/**
+ * 照片串一次出現 20 張：把同一瞬間要的簽名網址合成一次 createSignedUrls（20 個請求 → 1 個）。
+ */
+let batch: { path: string; resolve: (u: string | null) => void }[] = [];
+let batchTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function flushBatch() {
+  const jobs = batch;
+  batch = [];
+  batchTimer = null;
+  const client = getSupabaseBrowserClient();
+  if (!client) return jobs.forEach((j) => j.resolve(null));
+  const paths = [...new Set(jobs.map((j) => j.path))];
+  const got = new Map<string, string>();
+  try {
+    const { data, error } = await client.storage.from(BUCKET).createSignedUrls(paths, 3600);
+    if (!error && data) for (const d of data) if (d.path && d.signedUrl && !d.error) got.set(d.path, d.signedUrl);
+  } catch {
+    /* 網路錯誤：這批都當作拿不到，下次再試 */
+  }
+  for (const [path, url] of got) cache.set(path, { url, expires: Date.now() + 50 * 60_000 });
+  for (const j of jobs) j.resolve(got.get(j.path) ?? null);
+}
+
 async function signedUrl(path: string): Promise<string | null> {
   const hit = cache.get(path);
   if (hit && hit.expires > Date.now()) return hit.url;
   const inflight = pending.get(path);
   if (inflight) return inflight;
-  const p = (async () => {
-    const client = getSupabaseBrowserClient();
-    if (!client) return null;
-    const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, 3600);
-    if (error || !data) return null;
-    cache.set(path, { url: data.signedUrl, expires: Date.now() + 50 * 60_000 });
-    return data.signedUrl;
-  })();
+  const p = new Promise<string | null>((resolve) => {
+    batch.push({ path, resolve });
+    if (!batchTimer) batchTimer = setTimeout(() => void flushBatch(), 16);
+  });
   pending.set(path, p);
   try {
     return await p;
@@ -124,18 +144,25 @@ async function signedUrl(path: string): Promise<string | null> {
 export function usePhotoUrl(ref: string | null | undefined): string | null {
   const direct = ref && !ref.startsWith("sb:") ? ref : null;
   const path = ref?.startsWith("sb:") ? ref.slice(3) : null;
-  const [url, setUrl] = useState<string | null>(() => (path ? (cache.get(path)?.url ?? null) : null));
+  // 記住網址是哪一張的：換照片（例如限時動態翻下一張）時不能先閃出上一張
+  const [got, setGot] = useState<{ path: string; url: string | null } | null>(() =>
+    path ? { path, url: cache.get(path)?.url ?? null } : null,
+  );
   useEffect(() => {
     if (!path) return;
     let alive = true;
     void signedUrl(path).then((u) => {
-      if (alive) setUrl(u);
+      if (alive) setGot({ path, url: u });
     });
     return () => {
       alive = false;
     };
   }, [path]);
-  return direct ?? (path ? url : null);
+  if (direct) return direct;
+  if (!path) return null;
+  if (got?.path === path) return got.url;
+  const hit = cache.get(path);
+  return hit && hit.expires > Date.now() ? hit.url : null;
 }
 
 /** 刪除正式模式的照片檔（示範模式不需要） */

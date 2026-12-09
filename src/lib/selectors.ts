@@ -3,7 +3,7 @@
  * Phase 2 時，共同進度改由資料庫 view / RPC 計算（PRD §15：不完全信任前端數字），
  * 但計算規則必須與這裡一致。
  */
-import { addDays, diffDays, eachDay, fromDateKey, journeyLength, todayKey } from "./dates";
+import { addDays, diffDays, eachDay, fromDateKey, journeyLength, toDateKey, todayKey } from "./dates";
 import type {
   ISOTime,
   ActivityLog,
@@ -40,10 +40,39 @@ function memo<T>(s: PrototypeState, key: string, fn: () => T): T {
   return v;
 }
 
+/**
+ * 依某個鍵分組的索引，掛在「陣列本身」上：只要那個陣列沒換（例如只按了愛心），索引就一直重用。
+ * 人多、紀錄多的時候，連續天數／團隊看板這類「每人 × 每天 × 每任務」的計算從 O(全部紀錄) 變成 O(1)。
+ */
+const indexStore = new WeakMap<object, Map<string, Map<string, unknown[]>>>();
+function indexBy<T>(arr: readonly T[], name: string, keyOf: (x: T) => string): Map<string, T[]> {
+  let byName = indexStore.get(arr);
+  if (!byName) {
+    byName = new Map();
+    indexStore.set(arr, byName);
+  }
+  let idx = byName.get(name) as Map<string, T[]> | undefined;
+  if (!idx) {
+    idx = new Map();
+    for (const x of arr) {
+      const k = keyOf(x);
+      const list = idx.get(k);
+      if (list) list.push(x);
+      else idx.set(k, [x]);
+    }
+    byName.set(name, idx as Map<string, unknown[]>);
+  }
+  return idx;
+}
+const NONE: never[] = [];
+
+/** ISO 時間（UTC）→ 使用者本地的日期。不要用 createdAt.slice(0, 10)：台灣凌晨 0–8 點會變成前一天 */
+export const localDateOf = (iso: ISOTime): DateKey => (iso ? toDateKey(new Date(iso)) : "");
+
 export const getRoom = (s: PrototypeState, roomId: ID): Room | undefined => s.rooms.find((r) => r.id === roomId);
 
 export const getProfile = (s: PrototypeState, userId: ID): Profile | undefined =>
-  s.profiles.find((p) => p.id === userId);
+  indexBy(s.profiles, "id", (p) => p.id).get(userId)?.[0];
 
 /** 房間的共同任務（不含任何人的個人任務） */
 export const getRoomTasks = (s: PrototypeState, roomId: ID): Task[] => s.tasks.filter((t) => t.roomId === roomId && t.ownerId === null);
@@ -95,7 +124,13 @@ export function personalTarget(s: PrototypeState, task: Task, userId: ID): numbe
 }
 
 export function recordsFor(s: PrototypeState, filter: { roomId?: ID; taskId?: ID; userId?: ID; date?: DateKey }): TaskRecord[] {
-  return s.records.filter(
+  // 最常見的查法（某任務 × 某人 × 某天）直接查索引
+  if (filter.taskId && filter.userId && filter.date) {
+    const hit = indexBy(s.records, "tud", (r) => `${r.taskId}|${r.userId}|${r.recordDate}`).get(`${filter.taskId}|${filter.userId}|${filter.date}`) ?? NONE;
+    return filter.roomId ? hit.filter((r) => r.roomId === filter.roomId) : hit.slice();
+  }
+  const base = filter.taskId ? (indexBy(s.records, "t", (r) => r.taskId).get(filter.taskId) ?? NONE) : s.records;
+  return base.filter(
     (r) =>
       (!filter.roomId || r.roomId === filter.roomId) &&
       (!filter.taskId || r.taskId === filter.taskId) &&
@@ -143,8 +178,8 @@ export interface TaskDayProgress {
  * 每天都有的項目（planDate 為 null）＋綁那天的計畫項目；不給 date 則全部列出。
  */
 export function checklistFor(s: PrototypeState, task: Task, userId: ID, date?: DateKey): ChecklistItem[] {
-  return s.checklistItems
-    .filter((c) => c.taskId === task.id && (c.userId === null || c.userId === userId))
+  return (indexBy(s.checklistItems, "t", (c) => c.taskId).get(task.id) ?? NONE)
+    .filter((c) => c.userId === null || c.userId === userId)
     .filter((c) => date === undefined || c.planDate === null || c.planDate === date)
     .sort((a, b) => (a.planDate === null) !== (b.planDate === null) ? (a.planDate === null ? -1 : 1) : a.sortOrder - b.sortOrder);
 }
@@ -432,7 +467,7 @@ export function checksFor(s: PrototypeState, filter: { itemId?: ID; userId?: ID;
 /** 清單項目在某天算不算完成：每日項目看那天的勾，一般項目看 isCompleted */
 export function itemDoneOn(s: PrototypeState, item: ChecklistItem, userId: ID, date: DateKey = todayKey()): boolean {
   if (!item.isDaily) return item.isCompleted;
-  return s.checklistChecks.some((c) => c.itemId === item.id && c.userId === userId && c.checkDate === date);
+  return indexBy(s.checklistChecks, "iud", (c) => `${c.itemId}|${c.userId}|${c.checkDate}`).has(`${item.id}|${userId}|${date}`);
 }
 
 /** 一週 N 天任務：這週做了幾天 */
@@ -462,7 +497,7 @@ export function requiredTasksOn(s: PrototypeState, roomId: ID, userId: ID, date:
     if (t.trackingType === "checklist" && !isDailyChecklist(s, t)) return false;
     // 每日計畫：那天沒有項目就不算該做
     if (t.trackingType === "checklist" && checklistFor(s, t, userId, date).length === 0) return false;
-    if (!t.onlyDate && t.createdAt && t.createdAt.slice(0, 10) > date) return false;
+    if (!t.onlyDate && t.createdAt && localDateOf(t.createdAt) > date) return false;
     if (t.trackingType !== "checklist" && !(personalTarget(s, t, userId) > 0)) return false;
     return isScheduledOn(t, date);
   });
@@ -488,8 +523,8 @@ export function dayStatus(s: PrototypeState, roomId: ID, userId: ID, date: DateK
   const partial = tasks.reduce((a, t) => a + Math.min(1, t.ratio), 0);
   const member = s.members.find((m) => m.roomId === roomId && m.userId === userId);
   const anyActivity =
-    s.records.some((r) => r.roomId === roomId && r.userId === userId && r.recordDate === date) ||
-    s.checklistChecks.some((c) => c.roomId === roomId && c.userId === userId && c.checkDate === date);
+    indexBy(s.records, "rud", (r) => `${r.roomId}|${r.userId}|${r.recordDate}`).has(`${roomId}|${userId}|${date}`) ||
+    indexBy(s.checklistChecks, "rud", (c) => `${c.roomId}|${c.userId}|${c.checkDate}`).has(`${roomId}|${userId}|${date}`);
   return {
     date,
     tasks,
@@ -587,16 +622,20 @@ export function journeyWeek(room: Room, today: DateKey = todayKey()): number {
 
 /* ───────── 貼文愛心與留言 ───────── */
 
+const likesIndex = (s: PrototypeState) => indexBy(s.postLikes, "target", (l) => `${l.targetKind}|${l.targetId}`);
+
 export function likesOf(s: PrototypeState, kind: PostKind, targetId: ID) {
-  return s.postLikes.filter((l) => l.targetKind === kind && l.targetId === targetId);
+  return (likesIndex(s).get(`${kind}|${targetId}`) ?? NONE).slice();
 }
 
 export function likedByMe(s: PrototypeState, kind: PostKind, targetId: ID) {
-  return s.postLikes.some((l) => l.targetKind === kind && l.targetId === targetId && l.userId === s.currentUserId);
+  return (likesIndex(s).get(`${kind}|${targetId}`) ?? NONE).some((l) => l.userId === s.currentUserId);
 }
 
 export function commentsOf(s: PrototypeState, kind: PostKind, targetId: ID) {
-  return s.postComments.filter((c) => c.targetKind === kind && c.targetId === targetId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return (indexBy(s.postComments, "target", (c) => `${c.targetKind}|${c.targetId}`).get(`${kind}|${targetId}`) ?? NONE)
+    .slice()
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 /* ───────── 加入申請（v6） ───────── */
@@ -748,7 +787,7 @@ export function weekReview(s: PrototypeState, roomId: ID, anyDayInWeek: DateKey 
       .sort((a, b) => likeCount(b.id) - likeCount(a.id) || b.createdAt.localeCompare(a.createdAt))
       .slice(0, 5),
     sharedGain: recs.filter((r) => counted.has(r.taskId)).reduce((a, r) => a + r.value, 0),
-    quizzes: roomQuizzes(s, roomId).filter((q) => inWeek(q.createdAt.slice(0, 10))),
+    quizzes: roomQuizzes(s, roomId).filter((q) => inWeek(localDateOf(q.createdAt))),
   };
 }
 
@@ -805,9 +844,10 @@ export function snapFeed(s: PrototypeState, roomId?: ID): FeedPost[] {
   const myRooms = new Set(s.members.filter((m) => m.userId === s.currentUserId).map((m) => m.roomId));
   const inScope = (rid: ID) => (roomId ? rid === roomId : myRooms.has(rid));
   const posts: FeedPost[] = [];
+  const taskById = new Map(s.tasks.map((t) => [t.id, t]));
   for (const r of s.records) {
     if (!inScope(r.roomId) || !(r.photo || r.startPhoto)) continue;
-    const task = s.tasks.find((t) => t.id === r.taskId) ?? null;
+    const task = taskById.get(r.taskId) ?? null;
     if (task?.isPrivate && task.ownerId !== s.currentUserId) continue;
     posts.push({
       kind: "record",
@@ -849,8 +889,7 @@ export function snapFeed(s: PrototypeState, roomId?: ID): FeedPost[] {
 /** 表情回應彙總：[{ emoji, count, mine }]，多的在前 */
 export function reactionsOf(s: PrototypeState, kind: PostKind, targetId: ID) {
   const map = new Map<string, { emoji: string; count: number; mine: boolean; userIds: ID[] }>();
-  for (const l of s.postLikes) {
-    if (l.targetKind !== kind || l.targetId !== targetId) continue;
+  for (const l of likesIndex(s).get(`${kind}|${targetId}`) ?? NONE) {
     const e = l.emoji || "❤️";
     const cur = map.get(e) ?? { emoji: e, count: 0, mine: false, userIds: [] };
     cur.count++;

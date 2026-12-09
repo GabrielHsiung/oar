@@ -94,6 +94,8 @@ export const fromProfile = (r: Row): Profile => ({
   bio: str(r.bio),
   nudgeGapSeconds: r.nudge_gap_seconds == null ? 0 : num(r.nudge_gap_seconds),
   nudgePush: r.nudge_push == null ? true : bool(r.nudge_push),
+  plan: str(r.plan) === "plus" ? "plus" : "free",
+  planUntil: isoOrNull(r.plan_until),
 });
 
 export const toProfile = (x: Profile): Row => ({
@@ -112,6 +114,7 @@ export const fromRoom = (r: Row): Room => ({
   description: str(r.description),
   cover: str(r.cover) as Room["cover"],
   coverPhoto: strOrNull(r.cover_photo),
+  theme: strOrNull(r.theme),
   mission: str(r.mission),
   motivation: str(r.motivation),
   hopedChange: str(r.hoped_change),
@@ -349,6 +352,7 @@ export const toRoom = (x: Room): Row => ({
   description: x.description,
   cover: x.cover,
   cover_photo: x.coverPhoto,
+  theme: x.theme ?? null,
   mission: x.mission,
   motivation: x.motivation,
   hoped_change: x.hopedChange,

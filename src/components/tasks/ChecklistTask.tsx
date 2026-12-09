@@ -212,7 +212,7 @@ export function ChecklistTask({
             <input
               aria-label={addLabel}
               placeholder={addLabel}
-              maxLength={200}
+              maxLength={100}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-ink-900 placeholder:text-ink-300 focus:outline-none"
@@ -407,7 +407,7 @@ function ItemSheetBody({
           名稱
         </label>
         <div className="flex items-center gap-2">
-          <Input id="item-title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} className="h-12 min-w-0 flex-1" />
+          <Input id="item-title" maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} className="h-12 min-w-0 flex-1" />
           <RoundButton icon={Pencil} type="submit" label="儲存名稱" variant="sea" disabled={!title.trim()} />
         </div>
       </form>

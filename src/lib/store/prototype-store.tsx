@@ -75,6 +75,9 @@ export function PrototypeProvider({ children }: { children: React.ReactNode }) {
 
 function DemoProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PrototypeState | null>(null);
+  // localStorage 滿了（示範照片存成 data URL，大約幾十張就會滿）：提醒一次，不然重新整理後變更會默默不見
+  const [storageError, setStorageError] = useState<SyncErrorInfo | null>(null);
+  const warned = useRef(false);
   // 同步讀取最新 state，讓 action 能回傳驗證結果
   const ref = useRef<PrototypeState | null>(null);
 
@@ -102,7 +105,11 @@ function DemoProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch {
-      /* 容量滿了就只留在記憶體 */
+      // 容量滿了就只留在記憶體
+      if (!warned.current) {
+        warned.current = true;
+        setStorageError({ id: Date.now(), message: "示範資料的儲存空間滿了（照片太多），之後的變更重新整理就會不見。可以到「我」重設示範資料。" });
+      }
     }
   }, []);
 
@@ -122,8 +129,8 @@ function DemoProvider({ children }: { children: React.ReactNode }) {
   }, [commit]);
 
   const value = useMemo<Ctx | null>(
-    () => (state ? { state, actions, mode: "demo", loading: false, signedIn: true, syncError: null } : null),
-    [state, actions],
+    () => (state ? { state, actions, mode: "demo", loading: false, signedIn: true, syncError: storageError } : null),
+    [state, actions, storageError],
   );
 
   if (!value) return <Loading />;
@@ -164,8 +171,14 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
     const onVisible = () => {
       if (document.visibilityState === "visible") engine.requestReload(0);
     };
+    // 網路恢復（出捷運、關飛航模式）：馬上整份重讀
+    const onOnline = () => engine.requestReload(0);
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+    };
   }, [engine]);
 
   const actions = useMemo(() => buildLiveActions(engine), [engine]);

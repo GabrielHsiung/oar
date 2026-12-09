@@ -21,6 +21,10 @@ export interface Profile {
   nudgeGapSeconds?: number;
   /** 被敲一下時要不要推播（關掉的話通知只留在 App 裡） */
   nudgePush?: boolean;
+  /** 方案：free／plus（只能由後台或付款回呼修改；見 lib/plans.ts） */
+  plan?: "free" | "plus";
+  /** Plus 到期時間；null＝不到期 */
+  planUntil?: ISOTime | null;
 }
 
 export type AvatarTone = "sea" | "leaf" | "sun" | "coral" | "sand";
@@ -50,6 +54,8 @@ export interface Room {
   cover: CoverKey;
   /** 使用者上傳的封面照片（照片參照，見 lib/photos.ts）；null 用插畫 */
   coverPhoto: string | null;
+  /** 特別房間主題（拍拍 Plus）；null／不給＝一般 */
+  theme?: string | null;
   /** 我們想一起完成什麼？ */
   mission: string;
   /** 為什麼我們想做這件事？（出發初衷） */

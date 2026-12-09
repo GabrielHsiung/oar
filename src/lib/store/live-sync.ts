@@ -4,14 +4,15 @@
  * - 一般動作：本地樂觀更新 → diffStates → 排隊依序寫回。
  * - RPC 動作：本地樂觀更新（不走差異）→ 排隊呼叫 RPC → 重新讀取。
  * - 失敗：onError（store 轉成 syncError 給 SyncErrorToast 顯示）→ 重新讀取。
- * - Realtime 變更防抖 600ms 重新讀取；寫入進行中時延到佇列清空後再讀，避免蓋掉樂觀狀態。
+ * - Realtime：記下「哪張表變了」，1.2 秒內的變更合併成一次，只重讀那幾張表（房間／成員／任務／申請變了才整份重讀）；
+ *   寫入進行中時延到佇列清空後再讀，避免蓋掉樂觀狀態。斷線重連、回到前景、RPC 寫完、出錯後一律整份重讀。
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PrototypeState } from "../types";
 import { buildBaseActions, fail, type JoinResult, type PrototypeActions, type Result } from "./actions";
 import { diffStates } from "./diff";
 import { fromPublicRoom, type Row } from "./mappers";
-import { applyOps, callRpc, createRoomPayload, emptyState, loadSnapshot, subscribeChanges, SyncError } from "./supabase-backend";
+import { applyOps, callRpc, createRoomPayload, emptyState, loadSnapshot, loadTables, needsFullReload, subscribeChanges, SyncError } from "./supabase-backend";
 
 export interface LiveListeners {
   onState(state: PrototypeState | null): void;
@@ -24,7 +25,14 @@ const REALTIME_DEBOUNCE_MS = 1200;
 export function errorMessage(e: unknown): string {
   if (e instanceof SyncError && e.userFacing) return e.message;
   const raw = e instanceof Error ? e.message : String(e);
+  if (/fetch|network|load failed/i.test(raw)) return "網路好像斷了，這個動作沒有存到，等連上再試一次。";
   return `資料同步失敗，已重新讀取（${raw}）`;
+}
+
+function isOfflineError(e: unknown): boolean {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  const raw = e instanceof Error ? e.message : String(e);
+  return /fetch|network|load failed|網路好像斷了/i.test(raw);
 }
 
 /** RPC 的錯誤直接給使用者看（join 頁面 inline 顯示用） */
@@ -45,7 +53,11 @@ export class LiveSync {
   private epoch = 0;
   private reloading = false;
   private reloadWanted = false;
+  /** 下次重讀要讀哪些表；"all" = 整份。Realtime 只標記變動的表，不用每次都讀 22 張表 */
+  private dirty: Set<string> | "all" = "all";
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private timerDue = 0;
+  private offlineNotified = false;
   private unsubscribe: (() => void) | null = null;
 
   constructor(
@@ -62,6 +74,7 @@ export class LiveSync {
     this.stopRealtime();
     this.clearTimer();
     this.reloadWanted = false;
+    this.dirty = "all";
     if (!userId) {
       clearCachedSnapshots();
       this.setState(emptyState());
@@ -73,7 +86,7 @@ export class LiveSync {
     this.setState(cached);
     this.listeners.onStatus({ loading: !cached, signedIn: true });
     void this.doReload(true);
-    this.unsubscribe = subscribeChanges(this.client, userId, () => this.requestReload(REALTIME_DEBOUNCE_MS));
+    this.unsubscribe = subscribeChanges(this.client, userId, (table) => this.requestReload(REALTIME_DEBOUNCE_MS, table === "*" ? undefined : [table]));
   }
 
   dispose() {
@@ -127,7 +140,7 @@ export class LiveSync {
 
   private settle() {
     this.pending--;
-    if (this.pending === 0 && this.reloadWanted) this.requestReload(0);
+    if (this.pending === 0 && this.reloadWanted) this.schedule(0);
   }
 
   /** 排隊寫入；失敗 → onError ＋ 重新讀取。reloadAfter：成功後也重新讀取（RPC 用） */
@@ -151,9 +164,23 @@ export class LiveSync {
 
   /* ───────── 讀取 ───────── */
 
-  requestReload(delay = 0) {
+  /** tables 不給 = 整份重讀（RPC 寫完、回到前景、出錯後） */
+  requestReload(delay = 0, tables?: string[]) {
     if (!this.userId) return;
+    if (!tables) this.dirty = "all";
+    else if (this.dirty !== "all") for (const t of tables) this.dirty.add(t);
+    this.schedule(delay);
+  }
+
+  /** 排一次重讀，讀的範圍照目前累積的 dirty */
+  private schedule(delay: number) {
+    if (!this.userId) return;
+    // 已經排了更早的一次就沿用：不能每來一個 Realtime 事件就把計時器往後推，
+    // 不然大家一直在打卡的熱鬧房間會永遠等不到重讀
+    const due = Date.now() + delay;
+    if (this.timer && this.timerDue <= due) return;
     this.clearTimer();
+    this.timerDue = due;
     this.timer = setTimeout(() => {
       this.timer = null;
       void this.doReload(false);
@@ -163,6 +190,7 @@ export class LiveSync {
   /** 等佇列清空後立刻讀一次（joinRoom 用：導頁前要先拿到房間資料） */
   async reloadNow() {
     await this.queue;
+    this.dirty = "all";
     await this.doReload(true);
   }
 
@@ -182,25 +210,49 @@ export class LiveSync {
     this.reloadWanted = false;
     const epoch = this.epoch;
     const gen = this.gen;
+    // 這次要讀的表：先拿走，失敗或作廢再放回去
+    const taken = this.dirty;
+    this.dirty = new Set();
+    const tables = taken === "all" ? null : taken;
+    const full = force || !this.state || !tables || needsFullReload(tables);
+    if (!full && tables && tables.size === 0) {
+      this.reloading = false;
+      return;
+    }
+    const putBack = () => {
+      if (full || !tables) this.dirty = "all";
+      else if (this.dirty !== "all") for (const t of tables) this.dirty.add(t);
+    };
     try {
-      const snap = await loadSnapshot(this.client, userId);
+      const snap = full || !tables ? await loadSnapshot(this.client, userId) : await loadTables(this.client, tables);
       if (epoch !== this.epoch) return;
       // 讀取期間有新的本地變更或寫入：這份快照可能少了它們，等佇列清空後再讀
-      if (this.state && (gen !== this.gen || this.pending > 0)) this.reloadWanted = true;
-      else {
-        this.setState(snap);
-        writeCachedSnapshot(userId, snap);
+      if (this.state && (gen !== this.gen || this.pending > 0)) {
+        this.reloadWanted = true;
+        putBack();
+      } else {
+        const next = full ? (snap as PrototypeState) : { ...this.get(), ...snap };
+        this.offlineNotified = false;
+        this.setState(next);
+        writeCachedSnapshot(userId, next);
       }
     } catch (e) {
       if (epoch !== this.epoch) return;
-      this.listeners.onError(errorMessage(e));
+      putBack();
+      // 讀不到：沒網路時只提醒一次（不要每次回到前景都跳），畫面先用手上的資料
+      const offline = isOfflineError(e);
+      if (!offline) this.listeners.onError(errorMessage(e));
+      else if (!this.offlineNotified) {
+        this.offlineNotified = true;
+        this.listeners.onError("連不上網路，先顯示上次的資料；連上後會自動更新。");
+      }
       // 第一次就讀不到：給空資料讓頁面不壞（回到前景時會再試）
       if (!this.state) this.setState(emptyState(userId));
     } finally {
       if (epoch === this.epoch) {
         this.reloading = false;
         this.listeners.onStatus({ loading: false, signedIn: true });
-        if (this.reloadWanted && this.pending === 0) this.requestReload(0);
+        if (this.reloadWanted && this.pending === 0) this.schedule(0);
       }
     }
   }
@@ -260,18 +312,18 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
     archiveRoom: guard(base.archiveRoom),
     leaveRoom(roomId) {
       if (!me()) return needLogin;
+      // 在這個房間計時中就退出：伺服器上的計時也要取消，不然之後任何任務都會卡在「還有其他任務在計時中」
+      const timing = engine.get().sessions.some((x) => x.roomId === roomId && x.userId === me());
       const r = base.leaveRoom(roomId);
-      if (r.ok) engine.write(async () => {}, true);
+      if (r.ok && timing) engine.rpc("cancel_timer");
+      else if (r.ok) engine.write(async () => {}, true);
       return r;
     },
     deleteRoom(roomId) {
       if (!me()) return needLogin;
       const r = localOnly(() => base.deleteRoom(roomId));
       if (r.ok)
-        engine.write(async () => {
-          const { error } = await engine.client.from("rooms").delete().eq("id", roomId);
-          if (error) throw error;
-        }, true);
+        engine.write(() => applyOps(engine.client, [{ kind: "delete", table: "rooms", ids: [roomId] }]), true);
       return r;
     },
     deleteQuiz: guard(base.deleteQuiz),
@@ -452,9 +504,10 @@ function writeCachedSnapshot(userId: string, snap: PrototypeState) {
   cacheTimer = setTimeout(() => {
     try {
       // 只留最近的通知／動態，避免太大
+      // 計時也要留著：最常見的情境就是「出發後關掉 App、到了再打開按抵達」，
+      // 秒開時快門要馬上是「抵達」，不能先閃成「出發」（那時按下去會變成重複開始計時）
       const slim: PrototypeState = {
         ...snap,
-        sessions: [],
         activities: snap.activities.slice(-300),
         notifications: snap.notifications.slice(-100),
         messages: snap.messages.slice(-500),

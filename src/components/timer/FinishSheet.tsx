@@ -146,7 +146,7 @@ function FinishForm({
         <Textarea
           aria-label="備註"
           placeholder="讀到哪、練了什麼、卡在哪…（選填）"
-          maxLength={1000}
+          maxLength={draft.privateNote ? 1000 : 500}
           rows={3}
           value={draft.note}
           onChange={(e) => setDraft({ note: e.target.value })}

@@ -112,6 +112,7 @@ export const TABLE_SPECS: TableSpec[] = [
       "name",
       "description",
       "cover",
+      "theme",
       "mission",
       "motivation",
       "hoped_change",

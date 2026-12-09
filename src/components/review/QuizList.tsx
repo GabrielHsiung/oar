@@ -3,7 +3,7 @@
 import { ClipboardCheck, PenLine } from "lucide-react";
 import { Card, IconTile, ListRow, Pill } from "@/components/ui/App";
 import { formatDateShort } from "@/lib/dates";
-import { getProfile, quizQuestionsOf, quizScore, roomQuizzes } from "@/lib/selectors";
+import { getProfile, localDateOf, quizQuestionsOf, quizScore, roomQuizzes } from "@/lib/selectors";
 import type { ID, PrototypeState } from "@/lib/types";
 import { isClosed, quizStatusText } from "./compute";
 
@@ -38,7 +38,7 @@ export function QuizList({ s, roomId, admin }: { s: PrototypeState; roomId: ID; 
                 icon={hasChoice ? ClipboardCheck : PenLine}
                 tone={hasChoice ? "sea" : "coral"}
                 title={q.title}
-                subtitle={`${by} · ${formatDateShort(q.createdAt.slice(0, 10))} · ${qs.length} 題${q.closesOn ? ` · ${closed ? "已截止" : `${formatDateShort(q.closesOn)} 截止`}` : ""}`}
+                subtitle={`${by} · ${formatDateShort(localDateOf(q.createdAt))} · ${qs.length} 題${q.closesOn ? ` · ${closed ? "已截止" : `${formatDateShort(q.closesOn)} 截止`}` : ""}`}
                 trailing={
                   <Pill tone={tone} className="shrink-0">
                     {quizStatusText(score, closed, mine)}

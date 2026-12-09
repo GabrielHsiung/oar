@@ -43,6 +43,32 @@ export type Result = { ok: true } | { ok: false, error: string };
 export const ok: Result = { ok: true };
 export const fail = (error: string): Result => ({ ok: false, error });
 
+/**
+ * 和資料庫 check constraint 一致的長度上限（supabase/migrations）。
+ * 前端先擋／先截，不然正式模式送出才被資料庫拒絕，使用者只看到「同步失敗」。
+ */
+export const LIMITS = {
+  taskTitle: 60,
+  itemTitle: 100,
+  recordNote: 500,
+  recordValue: 100_000,
+  journal: 5000,
+  quizPrompt: 300,
+} as const;
+
+/** 表情回應：只留第一個「字」（含膚色、ZWJ 組合的表情），資料庫上限 16 個字元 */
+export function firstGrapheme(text: string): string {
+  const t = text.trim();
+  if (!t) return "";
+  try {
+    const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    const first = seg.segment(t)[Symbol.iterator]().next().value?.segment ?? "";
+    return [...first].length <= 16 ? first : [...first].slice(0, 1).join("");
+  } catch {
+    return [...t].slice(0, 1).join("");
+  }
+}
+
 /** 示範模式的 id（Phase 1 原樣） */
 export const demoUid = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 export const nowIso = () => new Date().toISOString();
@@ -514,9 +540,10 @@ export function buildBaseActions(
         return fail("不到 1 分鐘，這次沒有存成紀錄。");
       }
       const t = taskOf(s, cur.taskId)!;
-      const note = (opts.note ?? "").trim().slice(0, 1000);
-      const photo = opts.photo ?? null;
       const isPrivate = !!opts.privateNote;
+      // 公開的備註存在紀錄上（資料庫上限 500 字）；私人心得存成日誌（上限 5000）
+      const note = (opts.note ?? "").trim().slice(0, isPrivate ? LIMITS.journal : LIMITS.recordNote);
+      const photo = opts.photo ?? null;
       const date = todayKey(new Date(cur.startTime));
       const time = nowIso();
       const record: TaskRecord = {
@@ -568,6 +595,7 @@ export function buildBaseActions(
       if (getRoom(s, roomId)?.status === "ended") return fail("這段旅程已經結束了。");
       if (t.trackingType !== "free" && (!Number.isFinite(value) || value <= 0)) return fail("請輸入大於 0 的數字。");
       if (t.trackingType === "time" && value > 24 * 60) return fail("一次最多記 24 小時。");
+      if (value > LIMITS.recordValue) return fail("數字太大了。");
       if (t.trackingType === "free" && !note.trim() && !photo) return fail("寫一句或拍張照吧。");
       const record: TaskRecord = {
         id: uid("r"),
@@ -576,7 +604,7 @@ export function buildBaseActions(
         userId: me(),
         value: t.trackingType === "free" ? 0 : value,
         recordDate: date ?? todayKey(),
-        note: note.trim(),
+        note: note.trim().slice(0, LIMITS.recordNote),
         photo,
         recordSource: source,
         createdAt: nowIso(),
@@ -597,8 +625,11 @@ export function buildBaseActions(
       const r = s.records.find((x) => x.id === recordId);
       if (!r) return fail("找不到紀錄。");
       if (r.userId !== me()) return fail("只能修改自己的紀錄。");
+      if (getRoom(s, r.roomId)?.status === "ended") return fail("旅程已經結束，紀錄不能再改了。");
       if (patch.value !== undefined && (!Number.isFinite(patch.value) || patch.value <= 0)) return fail("請輸入大於 0 的數字。");
-      commit({ ...s, records: s.records.map((x) => (x.id === recordId ? { ...x, ...patch } : x)) });
+      if (patch.value !== undefined && patch.value > LIMITS.recordValue) return fail("數字太大了。");
+      const clean = patch.note === undefined ? patch : { ...patch, note: patch.note.trim().slice(0, LIMITS.recordNote) };
+      commit({ ...s, records: s.records.map((x) => (x.id === recordId ? { ...x, ...clean } : x)) });
       return ok;
     },
     deleteRecord(recordId) {
@@ -606,6 +637,7 @@ export function buildBaseActions(
       const r = s.records.find((x) => x.id === recordId);
       if (!r) return fail("找不到紀錄。");
       if (r.userId !== me()) return fail("只能刪除自己的紀錄。");
+      if (getRoom(s, r.roomId)?.status === "ended") return fail("旅程已經結束，紀錄不能再刪了。");
       commit({ ...s, records: s.records.filter((x) => x.id !== recordId) });
       return ok;
     },
@@ -616,6 +648,7 @@ export function buildBaseActions(
       if (!item) return fail("找不到項目。");
       if (item.userId && item.userId !== me()) return fail("這是別人的項目。");
       const t = taskOf(s, item.taskId)!;
+      if (getRoom(s, t.roomId)?.status === "ended") return fail("這段旅程已經結束了。");
       const done = !item.isCompleted;
       const updated: ChecklistItem = { ...item, isCompleted: done, completedAt: done ? nowIso() : null, completedBy: done ? me() : null };
       let next: PrototypeState = { ...s, checklistItems: s.checklistItems.map((c) => (c.id === itemId ? updated : c)) };
@@ -685,8 +718,10 @@ export function buildBaseActions(
     addChecklistItem(taskId, title, shared, daily, planDate) {
       const s = get();
       if (!title.trim()) return fail("請輸入項目名稱。");
+      if (title.trim().length > LIMITS.itemTitle) return fail(`項目名稱最多 ${LIMITS.itemTitle} 個字。`);
       const t0 = taskOf(s, taskId);
       if (!t0) return fail("找不到任務。");
+      if (getRoom(s, t0.roomId)?.status === "ended") return fail("這段旅程已經結束了。");
       if (shared && !isAdminOf(s, t0.roomId)) return fail("只有房主可以加共同項目。");
       const siblings = s.checklistItems.filter((c) => c.taskId === taskId);
       const item: ChecklistItem = {
@@ -709,7 +744,8 @@ export function buildBaseActions(
       const t = taskOf(s, taskId);
       if (!t || t.trackingType !== "checklist") return fail("只有清單型任務可以排每日計畫。");
       if (shared && !isAdminOf(s, t.roomId)) return fail("只有房主可以排共同計畫。");
-      const clean = items.map((x) => ({ date: x.date, title: x.title.trim().slice(0, 200) })).filter((x) => x.title && /^\d{4}-\d{2}-\d{2}$/.test(x.date));
+      if (getRoom(s, t.roomId)?.status === "ended") return fail("這段旅程已經結束了。");
+      const clean = items.map((x) => ({ date: x.date, title: x.title.trim().slice(0, LIMITS.itemTitle) })).filter((x) => x.title && /^\d{4}-\d{2}-\d{2}$/.test(x.date));
       if (!clean.length) return fail("沒有讀到任何「日期＋內容」。");
       const base = s.checklistItems.filter((c) => c.taskId === taskId).length;
       const added: ChecklistItem[] = clean.map((x, i) => ({
@@ -733,13 +769,17 @@ export function buildBaseActions(
       if (!item) return fail("找不到項目。");
       const t = taskOf(s, item.taskId)!;
       if (item.userId ? item.userId !== me() : !isAdminOf(s, t.roomId)) return fail("你不能改這個項目。");
+      if (getRoom(s, t.roomId)?.status === "ended") return fail("這段旅程已經結束了。");
       commit({ ...s, checklistItems: s.checklistItems.map((c) => (c.id === itemId ? { ...c, planDate, isDaily: planDate ? true : c.isDaily } : c)) });
       return ok;
     },
     renameChecklistItem(itemId, title) {
       const s = get();
       if (!title.trim()) return fail("名稱不能空白。");
+      if (title.trim().length > LIMITS.itemTitle) return fail(`項目名稱最多 ${LIMITS.itemTitle} 個字。`);
       if (!canEditItem(s, itemId)) return fail("你不能改這個項目。");
+      const owner = taskOf(s, s.checklistItems.find((c) => c.id === itemId)!.taskId);
+      if (owner && getRoom(s, owner.roomId)?.status === "ended") return fail("這段旅程已經結束了。");
       commit({ ...s, checklistItems: s.checklistItems.map((c) => (c.id === itemId ? { ...c, title: title.trim() } : c)) });
       return ok;
     },
@@ -753,6 +793,7 @@ export function buildBaseActions(
     saveJournal({ id, roomId, entryDate, content, visibility, photo, taskId }) {
       const s = get();
       if (!content.trim() && !photo) return fail("寫點什麼再儲存吧。");
+      if (content.trim().length > LIMITS.journal) return fail(`最多 ${LIMITS.journal} 個字。`);
       const time = nowIso();
       if (id) {
         const existing = s.journalEntries.find((j) => j.id === id);
@@ -810,7 +851,7 @@ export function buildBaseActions(
     react(roomId, kind, targetId, emoji) {
       const s = get();
       if (!s.members.some((m) => m.roomId === roomId && m.userId === me())) return fail("你不是這個房間的成員。");
-      const e = [...emoji.trim()].slice(0, 4).join("") || "❤️";
+      const e = firstGrapheme(emoji) || "❤️";
       const mine = s.postLikes.find((l) => l.targetKind === kind && l.targetId === targetId && l.userId === me());
       const rest = s.postLikes.filter((l) => l.id !== mine?.id);
       if (mine && mine.emoji === e) {
@@ -857,6 +898,11 @@ export function buildBaseActions(
     setRestToday(roomId, resting) {
       const s = get();
       const today = todayKey();
+      const mine = s.members.find((m) => m.roomId === roomId && m.userId === me());
+      if (!mine) return fail("你不是這個房間的成員。");
+      // 已經是這個狀態：不再寫一次（反覆切換不會洗出一排「今天休息」動態）
+      if (mine.restDates.includes(today) === resting) return ok;
+      const alreadyAnnounced = s.activities.some((a) => a.roomId === roomId && a.userId === me() && a.activityType === "rest_day" && todayKey(new Date(a.createdAt)) === today);
       commit({
         ...s,
         members: s.members.map((m) =>
@@ -864,7 +910,7 @@ export function buildBaseActions(
             ? { ...m, restDates: resting ? [...new Set([...m.restDates, today])] : m.restDates.filter((d) => d !== today) }
             : m,
         ),
-        activities: resting ? [...s.activities, activity(roomId, me(), "rest_day")] : s.activities,
+        activities: resting && !alreadyAnnounced ? [...s.activities, activity(roomId, me(), "rest_day")] : s.activities,
       });
       return ok;
     },
@@ -872,6 +918,7 @@ export function buildBaseActions(
     createRoom(input) {
       const s = get();
       if (!input.name.trim()) return fail("請輸入房間名稱。");
+      if (input.tasks.some((t) => !t.title.trim() || t.title.trim().length > LIMITS.taskTitle)) return fail(`任務名稱要 1–${LIMITS.taskTitle} 個字。`);
       if (!input.mission.trim() || !input.motivation.trim()) return fail("請寫下共同目標與出發初衷。");
       if (input.endDate !== null && input.endDate < input.startDate) return fail("結束日期不能早於開始日期。");
       if ((input.goalMode === "total" || input.goalMode === "per_member") && input.goalType !== "checklist" && !(input.goalTarget > 0))
@@ -886,7 +933,7 @@ export function buildBaseActions(
         tasks.push({
           id: taskId,
           roomId,
-          title: t.title,
+          title: t.title.trim(),
           description: t.description ?? "",
           trackingType: t.trackingType,
           targetValue: t.targetValue,
@@ -899,7 +946,7 @@ export function buildBaseActions(
           createdBy: me(),
           createdAt: time,
         });
-        (t.checklist ?? []).forEach((title, i) =>
+        (t.checklist ?? []).map((x) => x.trim().slice(0, LIMITS.itemTitle)).filter(Boolean).forEach((title, i) =>
           items.push({ id: uid("c"), taskId, userId: null, title, isCompleted: false, completedAt: null, completedBy: null, sortOrder: i, isDaily: !!t.checklistDaily, planDate: null }),
         );
       }
@@ -987,6 +1034,7 @@ export function buildBaseActions(
     addTask(roomId, input, personal = false) {
       const s = get();
       if (!input.title.trim()) return fail("請輸入任務名稱。");
+      if (input.title.trim().length > LIMITS.taskTitle) return fail(`任務名稱最多 ${LIMITS.taskTitle} 個字。`);
       if (getRoom(s, roomId)?.status === "ended") return fail("這段旅程已經結束了。");
       if (!personal && !isAdminOf(s, roomId)) return fail("只有房主可以新增共同任務；你可以加自己的個人任務。");
       if (personal && !s.members.some((m) => m.roomId === roomId && m.userId === me())) return fail("你不是這個房間的成員。");
@@ -1016,7 +1064,7 @@ export function buildBaseActions(
         ],
         checklistItems: [
           ...s.checklistItems,
-          ...(input.checklist ?? []).map((title, i) => ({
+          ...(input.checklist ?? []).map((x) => x.trim().slice(0, LIMITS.itemTitle)).filter(Boolean).map((title, i) => ({
             id: uid("c"),
             taskId,
             userId: personal ? me() : null,
@@ -1038,6 +1086,7 @@ export function buildBaseActions(
       if (!t) return fail("找不到任務。");
       if (!canEditTask(s, t)) return fail("只有房主可以修改共同任務。");
       if (patch.title !== undefined && !patch.title.trim()) return fail("任務名稱不能空白。");
+      if (patch.title !== undefined && patch.title.trim().length > LIMITS.taskTitle) return fail(`任務名稱最多 ${LIMITS.taskTitle} 個字。`);
       if (patch.targetValue !== undefined && (!Number.isFinite(patch.targetValue) || patch.targetValue < 0)) return fail("目標要是 0 以上的數字。");
       const next: Task = {
         ...t,
@@ -1208,7 +1257,7 @@ export function buildBaseActions(
           const upTo = next.records.filter((r) => r.taskId === taskId && r.userId === me() && r.recordDate <= e.date).reduce((a, r) => a + r.value, 0);
           value = e.value - upTo;
         }
-        if (!(value > 0) || (t.trackingType === "time" && value > 24 * 60)) {
+        if (!(value > 0) || value > LIMITS.recordValue || (t.trackingType === "time" && value > 24 * 60)) {
           skipped.push(e.date);
           continue;
         }
@@ -1219,7 +1268,7 @@ export function buildBaseActions(
           userId: me(),
           value: Math.round(value * 10) / 10,
           recordDate: e.date,
-          note: (e.note ?? "").trim(),
+          note: (e.note ?? "").trim().slice(0, LIMITS.recordNote),
           photo: null,
           recordSource: source,
           createdAt: nowIso(),
@@ -1363,6 +1412,7 @@ export function buildBaseActions(
       if (!qs.length) return fail("至少要一題。");
       for (const [i, q] of qs.entries()) {
         if (!q.prompt) return fail(`第 ${i + 1} 題還沒寫題目。`);
+        if (q.prompt.length > LIMITS.quizPrompt) return fail(`第 ${i + 1} 題題目最多 ${LIMITS.quizPrompt} 個字。`);
         if (q.kind === "choice") {
           if (q.options.length < 2) return fail(`第 ${i + 1} 題至少要兩個選項。`);
           if (q.correctIndex == null || q.correctIndex < 0 || q.correctIndex >= q.options.length) return fail(`第 ${i + 1} 題請選正確答案。`);
