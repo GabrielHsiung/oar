@@ -16,6 +16,9 @@ import { HeartBurst } from "./PostCard";
 import { PostSheet, type PostRef } from "./PostSheet";
 import { QUICK_EMOJIS } from "./ReactionBar";
 import { EmptyFeed } from "./SnapFeed";
+import { haptics } from "@/lib/haptics";
+import { PhotoFrame } from "@/components/frames/PhotoFrame";
+import { frameOf, getFrame } from "@/lib/frames";
 
 /** 一開始顯示幾張；「看更多」每次再多幾張 */
 const FIRST = 6;
@@ -61,6 +64,7 @@ const SnapTile = memo(function SnapTile({ post, right, onOpen, onReply }: TilePr
   const othersTotal = others.reduce((n, r) => n + r.count, 0);
   const replies = commentsOf(state, post.kind, post.id).length;
   const caption = post.caption.trim() || post.task?.title || "";
+  const frame = frameOf(author);
 
   const [bursts, setBursts] = useState<{ id: number; x: number; y: number }[]>([]);
   const [picker, setPicker] = useState(false);
@@ -85,12 +89,12 @@ const SnapTile = memo(function SnapTile({ post, right, onOpen, onReply }: TilePr
   const react = (emoji: string) => {
     const r = actions.react(post.roomId, post.kind, post.id, emoji);
     if (!r.ok) toast(r.error, "error");
-    else navigator.vibrate?.(8);
+    else haptics.light();
   };
 
   const burst = (x: number, y: number) => {
     setBursts((b) => [...b, { id: Date.now() + Math.random(), x, y }]);
-    navigator.vibrate?.(12);
+    haptics.light();
   };
 
   const onPhotoClick = (e: React.MouseEvent) => {
@@ -134,6 +138,7 @@ const SnapTile = memo(function SnapTile({ post, right, onOpen, onReply }: TilePr
         >
           <Img refValue={post.photo} alt="" />
           <span className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-ink-900/40 to-transparent" aria-hidden />
+          <PhotoFrame frame={frame} />
           <span className="absolute top-2 left-2" aria-hidden>
             <ProfileAvatar profile={author} size="sm" className="rounded-full ring-2 ring-white" />
           </span>
@@ -142,7 +147,11 @@ const SnapTile = memo(function SnapTile({ post, right, onOpen, onReply }: TilePr
               <Img refValue={post.startPhoto} alt="" />
             </span>
           )}
-          <span className="tabular absolute bottom-1.5 left-2.5 text-[11px] font-semibold text-white/95 drop-shadow" aria-hidden>
+          <span
+            className="tabular absolute bottom-1.5 left-2.5 text-[11px] font-semibold text-white/95 drop-shadow"
+            style={frame ? { bottom: `calc(${getFrame(frame)?.bottom ?? 0}% + 4px)`, left: "calc(5% + 6px)" } : undefined}
+            aria-hidden
+          >
             {formatRelative(post.createdAt)}
             {post.minutes != null && ` · ⏱ ${formatMinutes(post.minutes)}`}
           </span>

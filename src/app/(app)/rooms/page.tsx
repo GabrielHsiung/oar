@@ -61,23 +61,18 @@ function TileGrid({ children, className }: { children: React.ReactNode; classNam
 }
 
 /** 標頭：小海豹揮手＋依時段打招呼 */
-function Greeting({ name, running }: { name?: string; running: number }) {
-  const h = new Date().getHours();
-  const hello = h < 5 ? "夜深了" : h < 11 ? "早安" : h < 14 ? "午安" : h < 18 ? "午後好" : "晚安";
-  const line = running > 0 ? `${running} 位夥伴計時中，一起衝！` : "今天也拍一張吧 📸";
+function Greeting({ running }: { name?: string; running: number }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2.5">
-      <span className="relative -ml-1 shrink-0">
-        <span className="absolute inset-1 rounded-full bg-sun-100" aria-hidden />
-        <Mascot mood="wave" size={56} className="relative" title="拍拍揮手" />
-      </span>
+      <Mascot mood="wave" size={40} className="-ml-0.5 shrink-0" title="拍拍" />
       <div className="min-w-0">
-        <p className="flex items-center gap-1.5 truncate text-[13px] font-semibold text-ink-500">
-          {hello}{name ? `，${name}` : ""}
+        <h1 className="flex items-center gap-2 text-[28px] leading-tight font-extrabold text-ink-900">
+          旅程
           <PrototypeBadge />
-        </p>
-        <h1 className="text-[26px] leading-tight font-extrabold tracking-wide text-ink-900">旅程</h1>
-        <p className="truncate text-[13px] text-ink-500">{line}</p>
+        </h1>
+        {running > 0 && (
+          <p className="truncate text-[13px] font-medium text-sea-600">{running} 位夥伴正在計時</p>
+        )}
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { formatClock } from "@/lib/dates";
 import type { ChatMessage, Profile } from "@/lib/types";
 import { splitMentions } from "./mentions";
+import { haptics } from "@/lib/haptics";
 
 const LONG_PRESS_MS = 450;
 
@@ -55,7 +56,7 @@ export function MessageBubble({
           clear();
           timer.current = setTimeout(() => {
             pressed.current = true;
-            navigator.vibrate?.(10);
+            haptics.medium();
           }, LONG_PRESS_MS);
         },
         onPointerUp: () => {

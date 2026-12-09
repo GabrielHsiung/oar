@@ -32,19 +32,10 @@ export function nativePlatform(): "android" | "ios" | "web" {
   return p === "android" || p === "ios" ? p : "web";
 }
 
-/** 輕觸震動（App 內用原生 Haptics；網頁用 navigator.vibrate，不支援就略過） */
+/** 輕觸震動（舊介面，保留相容；新程式請用 src/lib/haptics.ts 的語意化 haptics.*） */
 export async function hapticTap(style: "light" | "medium" | "heavy" = "light"): Promise<void> {
-  try {
-    if (isNativeApp()) {
-      const { Haptics, ImpactStyle } = await import("@capacitor/haptics");
-      const map = { light: ImpactStyle.Light, medium: ImpactStyle.Medium, heavy: ImpactStyle.Heavy } as const;
-      await Haptics.impact({ style: map[style] });
-      return;
-    }
-    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(style === "heavy" ? 20 : 10);
-  } catch {
-    // 震動失敗不影響功能
-  }
+  const { haptics } = await import("./haptics");
+  haptics[style]();
 }
 
 /**

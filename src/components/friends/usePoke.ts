@@ -5,6 +5,7 @@ import { useToast } from "@/components/ui/Toast";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { ID, PrototypeState } from "@/lib/types";
 import type { Friend } from "./useFriends";
+import { haptics } from "@/lib/haptics";
 
 /**
  * 敲一下要走哪個房間：他正在計時的房間 → 他最近有動靜（紀錄、照片、聊天、活動）的共同房間 → 第一個共同房間
@@ -41,7 +42,7 @@ export function usePoke() {
         toast(r.error, "info");
         return false;
       }
-      navigator.vibrate?.([10, 40, 14]);
+      haptics.success();
       toast(body ? `幫${name}加油了 👋` : `敲了${name}一下 👋`, "success");
       return true;
     },

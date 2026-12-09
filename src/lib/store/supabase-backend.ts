@@ -8,6 +8,8 @@ import type { ChecklistItem, ID, PrototypeState, Room, Task } from "../types";
 import type { SyncOp } from "./diff";
 import {
   fromActivity,
+  fromBlock,
+  fromReport,
   fromChecklistCheck,
   fromChecklistItem,
   fromJoinRequest,
@@ -113,6 +115,9 @@ export function emptyState(currentUserId: ID = ""): PrototypeState {
     quizzes: [],
     quizQuestions: [],
     quizAnswers: [],
+    blocks: [],
+    reports: [],
+    hiddenUserIds: [],
   };
 }
 
@@ -144,7 +149,15 @@ async function fetchAll(client: SupabaseClient, table: string, order: string[], 
 type StateKey = Exclude<keyof PrototypeState, "version" | "currentUserId">;
 
 /** 每張表怎麼讀、讀進 state 的哪個欄位 */
-const LOADERS: { table: string; key: StateKey; order: string[]; since?: { col: string; days: number }; map: (r: Row) => unknown }[] = [
+const LOADERS: {
+  table: string;
+  key: StateKey;
+  order: string[];
+  since?: { col: string; days: number };
+  map: (r: Row) => unknown;
+  /** 讀不到（例如 migration 還沒套用）就當作空的，不要讓整個 App 打不開 */
+  optional?: boolean;
+}[] = [
   { table: "profiles", key: "profiles", order: ["id"], map: fromProfile },
   { table: "rooms", key: "rooms", order: ["created_at", "id"], map: fromRoom },
   { table: "room_members", key: "members", order: ["joined_at", "id"], map: fromMember },
@@ -165,7 +178,20 @@ const LOADERS: { table: string; key: StateKey; order: string[]; since?: { col: s
   { table: "join_requests", key: "joinRequests", order: ["created_at", "id"], map: fromJoinRequest },
   { table: "quizzes", key: "quizzes", order: ["created_at", "id"], map: fromQuiz },
   { table: "quiz_answers", key: "quizAnswers", order: ["created_at", "id"], map: fromQuizAnswer },
+  { table: "blocks", key: "blocks", order: ["created_at", "id"], map: fromBlock, optional: true },
+  { table: "reports", key: "reports", order: ["created_at", "id"], map: fromReport, optional: true },
 ];
+
+/** 雙向封鎖名單（hidden_user_ids）；還沒有這個函式就當作沒有 */
+async function loadHiddenUserIds(client: SupabaseClient): Promise<ID[]> {
+  try {
+    const { data, error } = await client.rpc("hidden_user_ids");
+    if (error || !Array.isArray(data)) return [];
+    return (data as unknown[]).map(String);
+  } catch {
+    return [];
+  }
+}
 
 /**
  * 這些表一變，「我看得到什麼」就可能跟著變（加入／退出房間、私人任務、加入申請帶出的個人資料），
@@ -198,15 +224,18 @@ export async function loadTables(client: SupabaseClient, tables: Iterable<string
   const want = tables ? new Set(tables) : null;
   const pick = LOADERS.filter((l) => !want || want.has(l.table));
   const withQuiz = !want || want.has("quiz_questions") || want.has("quiz_keys");
-  const [rows, questions] = await Promise.all([
-    Promise.all(pick.map((l) => fetchAll(client, l.table, l.order, l.since))),
+  const withHidden = !want || want.has("blocks");
+  const [rows, questions, hidden] = await Promise.all([
+    Promise.all(pick.map((l) => (l.optional ? fetchAll(client, l.table, l.order, l.since).catch(() => []) : fetchAll(client, l.table, l.order, l.since)))),
     withQuiz ? loadQuizQuestions(client) : Promise.resolve(null),
+    withHidden ? loadHiddenUserIds(client) : Promise.resolve(null),
   ]);
   const out: Partial<Record<StateKey, unknown>> = {};
   pick.forEach((l, i) => {
     out[l.key] = rows[i].map(l.map);
   });
   if (questions) out.quizQuestions = questions;
+  if (hidden) out.hiddenUserIds = hidden;
   return out as Partial<PrototypeState>;
 }
 

@@ -4,11 +4,13 @@ import { Check, ChevronLeft, Minus, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { Mascot } from "@/components/brand/Mascot";
 import { usePlan } from "@/components/plus/usePlan";
+import { PhotoFrame } from "@/components/frames/PhotoFrame";
 import { ThemeArt } from "@/components/themes/ThemeArt";
 import { THEMES } from "@/components/themes/themes";
 import { Card, SectionTitle } from "@/components/ui/App";
 import { Page } from "@/components/ui/Layout";
 import { cn } from "@/lib/cn";
+import { FRAMES } from "@/lib/frames";
 import { PLANS, PLUS_PERKS } from "@/lib/plans";
 
 /** 想先試用的聯絡方式（佔位；上線前換成真的信箱） */
@@ -22,6 +24,7 @@ const COMPARE: { label: string; free: string | boolean; plus: string | boolean }
   { label: "同時進行的旅程", free: `${free.maxActiveRooms} 個`, plus: `${plus.maxActiveRooms} 個` },
   { label: "房間人數上限", free: `${free.maxMembers} 人`, plus: `${plus.maxMembers} 人` },
   { label: "特別房間主題", free: free.premiumThemes, plus: plus.premiumThemes },
+  { label: "我的相框", free: free.photoFrames, plus: plus.photoFrames },
   { label: "特別表情與頭像框", free: free.premiumReactions, plus: plus.premiumReactions },
   { label: "進階設定", free: free.advancedSettings, plus: plus.advancedSettings },
 ];
@@ -102,6 +105,20 @@ export default function PlusPage() {
           </figure>
         ))}
       </div>
+
+      <SectionTitle>我的相框</SectionTitle>
+      <div className="-mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {FRAMES.map((f, i) => (
+          <figure key={f.id} className="w-32 shrink-0 snap-start">
+            <div className="relative aspect-square overflow-hidden rounded-2xl shadow-[var(--shadow-card)]">
+              <ThemeArt theme={(["sunset", "ocean", "sakura", "aurora", "starry", "sunset"] as const)[i % 6]} className="absolute inset-0 h-full w-full" />
+              <PhotoFrame frame={f.id} date="12/24" />
+            </div>
+            <figcaption className="mt-1.5 text-center text-[13px] font-semibold text-ink-700">{f.name}</figcaption>
+          </figure>
+        ))}
+      </div>
+      <p className="mt-2 px-1 text-[13px] text-ink-500">選一個相框，朋友看到你的每一張照片都會套上。</p>
 
       <SectionTitle>免費版與 Plus</SectionTitle>
       <Card className="overflow-hidden p-0">

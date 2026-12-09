@@ -81,12 +81,19 @@
   --ease-out-soft: cubic-bezier(0.22, 0.8, 0.3, 1);
   --ease-in-soft: cubic-bezier(0.5, 0, 0.75, 0.4);
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* iOS 面板／推入的曲線：起步快、尾巴很長（像彈簧收住，但不回彈） */
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :root {
   color-scheme: light;
   /* App 層底部導覽列的高度（含 iPhone 安全區）；需要貼底的頁面用 pb-[var(--app-nav-h)] */
   --app-nav-h: calc(5.25rem + env(safe-area-inset-bottom));
+  /* 動態時間（全站一致）：按壓 140、小元件 180、一般 260、面板 420 */
+  --dur-press: 140ms;
+  --dur-fast: 180ms;
+  --dur-base: 260ms;
+  --dur-sheet: 420ms;
 }
 
 html {
@@ -99,6 +106,87 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  /* 瀏海／動態島：內容從狀態列下面開始（房間外框自己處理，見下方 :has） */
+  padding-top: env(safe-area-inset-top);
+}
+body:has([data-room-shell]) {
+  padding-top: 0;
+}
+
+/* ───────────────── 原生 App 手感 ─────────────────
+ * 讓它不像網頁：
+ * - 長按文字不會選取、不會跳出「複製／全選／網頁搜尋」與 Google 搜尋面板
+ * - 長按圖片／連結不會跳出「儲存圖片／開新分頁」選單，圖片不能拖
+ * - 沒有雙擊放大、沒有瀏覽器自己的下拉重新整理與橡皮筋（下拉更新由 PullToRefresh 負責）
+ * 輸入框、文字框、contenteditable 照常可以選取與打字；真的需要可選文字時加 .selectable（或 select-text）。
+ */
+@layer base {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  html {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input,
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable="false"]),
+  [contenteditable]:not([contenteditable="false"]) *,
+  .selectable,
+  .selectable * {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+  img,
+  video,
+  svg,
+  a {
+    -webkit-user-drag: none;
+  }
+  img,
+  video {
+    -webkit-touch-callout: none;
+  }
+  ::selection {
+    background: var(--color-sea-200);
+  }
+}
+
+/* 手機上 iOS 會把小於 16px 的輸入框自動放大：觸控裝置上把 13–15px 的輸入框補到 16px（視覺差 1px） */
+@media (pointer: coarse) {
+  input.text-\[13px\],
+  input.text-\[14px\],
+  input.text-\[15px\],
+  input.text-sm,
+  textarea.text-\[13px\],
+  textarea.text-\[14px\],
+  textarea.text-\[15px\],
+  textarea.text-sm,
+  select.text-sm,
+  select.text-\[15px\] {
+    font-size: 16px;
+  }
+}
+
+/* 狀態列底下的霧面條（只有瀏海機、App 殼裡才有高度）：內容捲上去時不會跟時間、電量疊在一起 */
+.status-scrim {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 40;
+  height: env(safe-area-inset-top);
+  background: rgb(245 249 253 / 0.86);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  pointer-events: none;
+}
+body:has([data-room-shell]) .status-scrim {
+  display: none;
 }
 
 /* 品牌藍：相機按鈕、品牌時刻（天空藍深淺，不混其他色） */
@@ -254,16 +342,16 @@ body {
 
   /* 底部面板（ui/Sheet.tsx）：手機從底部滑上，桌面淡入放大 */
   .oar-sheet[open] {
-    animation: oar-sheet-in 300ms var(--ease-out-soft);
+    animation: oar-sheet-in var(--dur-sheet) var(--ease-ios);
   }
   .oar-sheet[open]::backdrop {
-    animation: oar-fade-in 260ms ease-out;
+    animation: oar-fade-in 300ms ease-out;
   }
   .oar-sheet[data-closing] {
-    animation: oar-sheet-out 220ms var(--ease-in-soft) forwards;
+    animation: oar-sheet-out 240ms cubic-bezier(0.4, 0, 0.8, 0.6) forwards;
   }
   .oar-sheet[data-closing]::backdrop {
-    animation: oar-fade-out 220ms ease-in forwards;
+    animation: oar-fade-out 240ms ease-in forwards;
   }
   @media (min-width: 640px) {
     .oar-sheet[open] {
@@ -298,16 +386,67 @@ body {
 .press,
 .press-row {
   transition-property: scale, box-shadow, opacity, background-color, color;
-  transition-duration: 160ms;
+  transition-duration: var(--dur-fast);
   transition-timing-function: var(--ease-out-soft);
 }
 .press:active:not(:disabled, [aria-disabled="true"]) {
-  scale: 0.96;
+  scale: 0.97;
+  transition-duration: var(--dur-press);
   --tw-shadow: var(--shadow-press);
 }
 .press-row:active {
   scale: 0.985;
   opacity: 0.7;
+}
+
+/* /snap：底部導覽中間的「回到相機」鍵。快門被捲出畫面時（html[data-shutter-away]）淡入彈出 */
+.nav-shutter {
+  opacity: 0;
+  scale: 0.55;
+  visibility: hidden;
+  transition:
+    opacity 160ms var(--ease-out-soft),
+    scale 220ms var(--ease-out-soft),
+    visibility 0s linear 220ms;
+}
+/* 下拉更新中（html[data-ptr]）內容被往下推，快門暫時被導覽列蓋住也不要切換 */
+html[data-shutter-away]:not([data-ptr]) .nav-shutter {
+  opacity: 1;
+  scale: 1;
+  visibility: visible;
+  transition:
+    opacity 180ms var(--ease-out-soft),
+    scale 380ms var(--ease-bounce),
+    visibility 0s;
+}
+html[data-shutter-away]:not([data-ptr]) .nav-shutter:active {
+  scale: 0.92;
+  transition-duration: var(--dur-press);
+}
+
+/* 下拉更新（PullToRefresh）：拉動中跟手，放開後用 iOS 曲線收回 */
+.ptr-settle {
+  transition: transform 420ms var(--ease-ios), opacity 260ms ease;
+}
+@keyframes ptr-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.ptr-spin {
+  animation: ptr-spin 0.9s linear infinite;
+}
+@keyframes ptr-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -3px;
+  }
+}
+.ptr-bob {
+  animation: ptr-bob 0.7s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

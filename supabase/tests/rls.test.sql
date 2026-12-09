@@ -689,3 +689,172 @@ do $$ begin
 end $$;
 reset role;
 select 'v12 ok';
+
+-- ── 22. v14：封鎖、檢舉、意見回饋、時區、相框、刪除帳號
+-- D 開房、E 和 F 加入（直接寫入成員，不經過邀請碼）
+\set D '''dddddddd-0000-0000-0000-000000000004'''
+\set E '''eeeeeeee-0000-0000-0000-000000000005'''
+\set F '''ffffffff-0000-0000-0000-000000000006'''
+insert into auth.users (id, email, raw_user_meta_data) values
+  (:D, 'd@example.com', '{"display_name":"小丁"}'),
+  (:E, 'e@example.com', '{"display_name":"小易"}'),
+  (:F, 'f@example.com', '{"display_name":"小方"}');
+select pg_temp.login(:D);
+set role authenticated;
+insert into pg_temp.ctx values ('droom', public.create_room(jsonb_build_object('name', 'D 的房間', 'mission', '一起早起', 'motivation', 'x',
+  'startDate', current_date::text, 'goalMode', 'none', 'goalType', 'time', 'goalUnit', '分鐘', 'goalTarget', 1,
+  'tasks', jsonb_build_array(jsonb_build_object('title', '早起', 'trackingType', 'quantity', 'targetValue', 1, 'unit', '次'))))::text);
+insert into pg_temp.ctx values ('droom2', public.create_room(jsonb_build_object('name', 'D 的第二間', 'mission', 'm', 'motivation', 'x',
+  'startDate', current_date::text, 'goalMode', 'none', 'goalType', 'time', 'goalUnit', '分鐘', 'goalTarget', 1))::text);
+insert into pg_temp.ctx values ('dsolo', public.create_room(jsonb_build_object('name', 'D 自己的', 'mission', 'm', 'motivation', 'x',
+  'startDate', current_date::text, 'goalMode', 'none', 'goalType', 'time', 'goalUnit', '分鐘', 'goalTarget', 1))::text);
+reset role;
+insert into public.room_members (room_id, user_id, role, joined_at)
+  select v::uuid, 'eeeeeeee-0000-0000-0000-000000000005', 'member', now() - interval '2 days' from pg_temp.ctx where k = 'droom';
+insert into public.room_members (room_id, user_id, role, joined_at)
+  select v::uuid, 'ffffffff-0000-0000-0000-000000000006', 'member', now() - interval '1 day' from pg_temp.ctx where k = 'droom';
+insert into public.room_members (room_id, user_id, role)
+  select v::uuid, 'ffffffff-0000-0000-0000-000000000006', 'member' from pg_temp.ctx where k = 'droom2';
+
+-- 封鎖：E 封鎖 D
+select pg_temp.login(:E);
+set role authenticated;
+insert into public.blocks (blocked_id) values ('dddddddd-0000-0000-0000-000000000004');
+select pg_temp.expect_error($$insert into public.blocks (blocker_id, blocked_id) values ('dddddddd-0000-0000-0000-000000000004', 'ffffffff-0000-0000-0000-000000000006')$$, '不能替別人封鎖');
+select pg_temp.expect_error($$insert into public.blocks (blocked_id) values (auth.uid())$$, '不能封鎖自己');
+do $$ begin
+  assert (select count(*) from public.blocks) = 1, 'E 看得到自己的封鎖';
+  assert 'dddddddd-0000-0000-0000-000000000004'::uuid = any (public.hidden_user_ids()), 'E 的隱藏名單有 D';
+end $$;
+-- E 封鎖了 D：E 不能敲 D
+select pg_temp.expect_error($$insert into public.notifications (room_id, sender_id, target_user_id, kind, body)
+  values ((select v::uuid from pg_temp.ctx where k = 'droom'), auth.uid(), 'dddddddd-0000-0000-0000-000000000004', 'nudge', '嗨')$$, '封鎖的人不能敲');
+reset role;
+select pg_temp.login(:D);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.blocks) = 0, 'D 看不到別人的封鎖清單';
+  assert 'eeeeeeee-0000-0000-0000-000000000005'::uuid = any (public.hidden_user_ids()), '雙向隱藏：D 也看不到 E 的內容';
+end $$;
+-- D 被 E 封鎖：D 不能敲 E；可以敲 F
+select pg_temp.expect_error($$insert into public.notifications (room_id, sender_id, target_user_id, kind, body)
+  values ((select v::uuid from pg_temp.ctx where k = 'droom'), auth.uid(), 'eeeeeeee-0000-0000-0000-000000000005', 'nudge', '嗨')$$, '被封鎖的人不能敲我');
+insert into public.notifications (room_id, sender_id, target_user_id, kind, body)
+  values ((select v::uuid from pg_temp.ctx where k = 'droom'), auth.uid(), 'ffffffff-0000-0000-0000-000000000006', 'nudge', '嗨');
+reset role;
+-- E 解除封鎖後就可以敲了
+select pg_temp.login(:E);
+set role authenticated;
+delete from public.blocks where blocked_id = 'dddddddd-0000-0000-0000-000000000004';
+insert into public.notifications (room_id, sender_id, target_user_id, kind, body)
+  values ((select v::uuid from pg_temp.ctx where k = 'droom'), auth.uid(), 'dddddddd-0000-0000-0000-000000000004', 'nudge', '嗨');
+-- 再封鎖一次（給刪帳號測試：封鎖紀錄要跟著刪掉）
+insert into public.blocks (blocked_id) values ('dddddddd-0000-0000-0000-000000000004');
+
+-- 檢舉：只能送自己的、只看得到自己的、不能自己改狀態
+insert into public.reports (target_type, target_id, target_user_id, reason, note)
+  values ('post', gen_random_uuid(), 'dddddddd-0000-0000-0000-000000000004', 'spam', '一直洗版');
+select pg_temp.expect_error($$insert into public.reports (reporter_id, target_type, target_id, reason) values ('ffffffff-0000-0000-0000-000000000006', 'user', gen_random_uuid(), 'spam')$$, '不能替別人檢舉');
+select pg_temp.expect_error($$insert into public.reports (target_type, target_id, reason, status) values ('user', gen_random_uuid(), 'spam', 'resolved')$$, '不能自己結案');
+select pg_temp.expect_error($$insert into public.reports (target_type, target_id, reason) values ('user', gen_random_uuid(), 'boring')$$, '理由要在清單裡');
+update public.reports set status = 'resolved';
+do $$ begin
+  assert (select count(*) from public.reports) = 1, 'E 看得到自己的檢舉';
+end $$;
+reset role;
+do $$ begin
+  assert (select status from public.reports) = 'open', '檢舉狀態只有後台能改';
+end $$;
+select pg_temp.login(:D);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.reports) = 0, '被檢舉的人看不到檢舉';
+end $$;
+reset role;
+
+-- 意見回饋：只能送自己的、讀不到
+select pg_temp.login(:E);
+set role authenticated;
+insert into public.feedback (kind, stars, message, app_version, platform) values ('rating', 5, '很喜歡', '0.1.0', 'web');
+insert into public.feedback (kind, message) values ('bug', '相機打不開');
+select pg_temp.expect_error($$insert into public.feedback (kind, message) values ('rating', '沒有星星')$$, '評分要有星星');
+select pg_temp.expect_error($$insert into public.feedback (kind, stars) values ('rating', 6)$$, '星星 1–5');
+select pg_temp.expect_error($$insert into public.feedback (kind, message) values ('feedback', '  ')$$, '回饋要有內容');
+select pg_temp.expect_error($$insert into public.feedback (user_id, kind, stars) values ('ffffffff-0000-0000-0000-000000000006', 'rating', 1)$$, '不能替別人評分');
+do $$ begin
+  assert (select count(*) from public.feedback) = 0, '一般使用者讀不到回饋';
+end $$;
+
+-- 時區：要是認得的 IANA；新加入的房間提醒用我的時區
+update public.profiles set timezone = 'Asia/Tokyo' where id = auth.uid();
+select pg_temp.expect_error($$update public.profiles set timezone = 'Mars/Olympus' where id = auth.uid()$$, '不認得的時區');
+-- 相框：免費版不能設、可以清掉
+select pg_temp.expect_error($$update public.profiles set frame = 'polaroid' where id = auth.uid()$$, '免費版不能用相框');
+update public.profiles set frame = null where id = auth.uid();
+reset role;
+insert into public.room_members (room_id, user_id, role)
+  select v::uuid, 'eeeeeeee-0000-0000-0000-000000000005', 'member' from pg_temp.ctx where k = 'droom2';
+do $$ begin
+  assert (select reminder_tz from public.room_members m join public.rooms r on r.id = m.room_id
+          where r.name = 'D 的第二間' and m.user_id = 'eeeeeeee-0000-0000-0000-000000000005') = 'Asia/Tokyo', '新房間的提醒時區用我的時區';
+  assert (select reminder_tz from public.room_members m join public.rooms r on r.id = m.room_id
+          where r.name = 'D 的第二間' and m.user_id = 'ffffffff-0000-0000-0000-000000000006') = 'Asia/Taipei', '沒設時區維持原本預設';
+end $$;
+-- Plus 可以設相框
+select pg_temp.login(:A);
+set role authenticated;
+update public.profiles set frame = 'gold' where id = auth.uid();
+do $$ begin
+  assert (select frame from public.profiles where id = auth.uid()) = 'gold', 'Plus 可以設相框';
+end $$;
+reset role;
+
+-- 刪除帳號：D 開了三間房（兩間有別人、一間只有自己）、個人任務、改過使命、出過題
+select pg_temp.login(:D);
+set role authenticated;
+do $$
+declare r uuid := (select v::uuid from pg_temp.ctx where k = 'droom');
+begin
+  insert into public.tasks (room_id, title, tracking_type, target_value, unit, created_by, owner_id)
+    values (r, 'D 的個人任務', 'quantity', 1, '次', auth.uid(), auth.uid());
+  insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
+    values (r, (select id from public.tasks where title = '早起'), auth.uid(), 1, current_date, 'input');
+  update public.rooms set mission = '一起早起，六點前起床' where id = r;
+end $$;
+reset role;
+insert into public.quizzes (room_id, title, created_by)
+  select v::uuid, 'D 出的題', 'dddddddd-0000-0000-0000-000000000004' from pg_temp.ctx where k = 'droom';
+-- 沒登入不能刪
+select pg_temp.login(null);
+set role authenticated;
+select pg_temp.expect_error($$select public.delete_my_account()$$, '沒登入不能刪帳號');
+reset role;
+select pg_temp.login(:D);
+set role authenticated;
+select public.delete_my_account();
+reset role;
+do $$
+declare
+  d uuid := 'dddddddd-0000-0000-0000-000000000004';
+  e uuid := 'eeeeeeee-0000-0000-0000-000000000005';
+  r1 uuid := (select v::uuid from pg_temp.ctx where k = 'droom');
+  r2 uuid := (select v::uuid from pg_temp.ctx where k = 'droom2');
+begin
+  assert (select count(*) from auth.users where id = d) = 0, '登入帳號刪掉了';
+  assert (select count(*) from public.profiles where id = d) = 0, '個人資料刪掉了';
+  assert (select count(*) from public.room_members where user_id = d) = 0, '成員資格刪掉了';
+  assert (select count(*) from public.task_records where user_id = d) = 0, '紀錄刪掉了';
+  assert (select count(*) from public.blocks where blocked_id = d or blocker_id = d) = 0, '封鎖紀錄刪掉了';
+  assert (select count(*) from public.notifications where sender_id = d or target_user_id = d) = 0, '通知刪掉了';
+  assert (select count(*) from public.tasks where title = 'D 的個人任務') = 0, '個人任務刪掉了';
+  assert (select count(*) from public.rooms where name = 'D 自己的') = 0, '只有自己的房間刪掉了';
+  assert (select created_by from public.rooms where id = r1) = e, '房間交給最早加入的 E';
+  assert (select role from public.room_members where room_id = r1 and user_id = e) = 'admin', 'E 升為管理員';
+  assert (select count(*) from public.room_members where room_id = r1) = 2, 'E 和 F 還在房間裡';
+  assert (select created_by from public.tasks where title = '早起') = e, '房間任務改掛在新房主';
+  assert (select created_by from public.quizzes where title = 'D 出的題') = e, '小測驗改掛在新房主';
+  assert (select count(*) from public.mission_revisions where edited_by = d) = 0, 'D 的修改紀錄刪掉了';
+  assert (select created_by from public.rooms where id = r2) in ('eeeeeeee-0000-0000-0000-000000000005', 'ffffffff-0000-0000-0000-000000000006'), '第二間也交出去了';
+  assert (select count(*) from public.reports where target_user_id is null) = 1, '檢舉紀錄保留，作者欄位清空';
+end $$;
+select 'v14 ok';

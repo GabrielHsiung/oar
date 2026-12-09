@@ -8,6 +8,7 @@
  */
 import { Mascot } from "@/components/brand/Mascot";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { setUserTimeZone } from "../dates";
 import { createSeed, SEED_VERSION } from "../mock/seed";
 import { isSupabaseConfigured } from "../supabase/config";
 import { getSupabaseBrowserClient } from "../supabase/client";
@@ -41,7 +42,11 @@ interface Ctx {
   signedIn: boolean;
   /** 最近一次同步失敗（正式模式）；由 SyncErrorToast 顯示 */
   syncError: SyncErrorInfo | null;
+  /** 下拉更新：正式模式整份重讀；示範模式重讀 localStorage（假裝等一下）。最多等 8 秒 */
+  refresh: () => Promise<void>;
 }
+
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 const PrototypeContext = createContext<Ctx | null>(null);
 
@@ -50,12 +55,18 @@ function load(): PrototypeState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as PrototypeState;
-      if (parsed.version === SEED_VERSION) return parsed;
+      // v14 之前存的示範資料沒有封鎖／檢舉欄位：補上空的就好，不用重設
+      if (parsed.version === SEED_VERSION) return { ...parsed, blocks: parsed.blocks ?? [], reports: parsed.reports ?? [], hiddenUserIds: parsed.hiddenUserIds ?? [] };
     }
   } catch {
     /* 壞掉的資料直接重建 */
   }
   return createSeed();
+}
+
+/** 「今天」依我設定的時區（profiles.timezone；null＝裝置）：在畫面拿到新 state 之前先設好 */
+function syncTimeZone(state: PrototypeState) {
+  setUserTimeZone(state.profiles.find((p) => p.id === state.currentUserId)?.timezone ?? null);
 }
 
 function Loading() {
@@ -125,13 +136,31 @@ function DemoProvider({ children }: { children: React.ReactNode }) {
       resetPrototype() {
         commit(createSeed());
       },
+      // 示範模式沒有帳號：「刪除帳號」＝清掉這個瀏覽器裡的示範資料、回到一開始
+      async deleteAccount() {
+        commit(createSeed());
+        try {
+          localStorage.removeItem("oar-feedback");
+        } catch {
+          /* ignore */
+        }
+        return { ok: true };
+      },
     };
   }, [commit]);
 
-  const value = useMemo<Ctx | null>(
-    () => (state ? { state, actions, mode: "demo", loading: false, signedIn: true, syncError: storageError } : null),
-    [state, actions, storageError],
-  );
+  const refresh = useCallback(async () => {
+    await wait(700);
+    const s = load();
+    ref.current = s;
+    setState(s);
+  }, []);
+
+  const value = useMemo<Ctx | null>(() => {
+    if (!state) return null;
+    syncTimeZone(state);
+    return { state, actions, mode: "demo", loading: false, signedIn: true, syncError: storageError, refresh };
+  }, [state, actions, storageError, refresh]);
 
   if (!value) return <Loading />;
   return <PrototypeContext.Provider value={value}>{children}</PrototypeContext.Provider>;
@@ -183,10 +212,17 @@ function LiveProvider({ children }: { children: React.ReactNode }) {
 
   const actions = useMemo(() => buildLiveActions(engine), [engine]);
 
-  const value = useMemo<Ctx | null>(
-    () => (state ? { state, actions, mode: "live", loading: status.loading, signedIn: status.signedIn, syncError } : null),
-    [state, actions, status, syncError],
+  // 至少轉一下（太快收回看起來像沒做事），最多等 8 秒（沒網路時不要卡住）
+  const refresh = useCallback(
+    () => Promise.all([Promise.race([engine.reloadNow().catch(() => {}), wait(8000)]), wait(500)]).then(() => {}),
+    [engine],
   );
+
+  const value = useMemo<Ctx | null>(() => {
+    if (!state) return null;
+    syncTimeZone(state);
+    return { state, actions, mode: "live", loading: status.loading, signedIn: status.signedIn, syncError, refresh };
+  }, [state, actions, status, syncError, refresh]);
 
   if (!value) return <Loading />;
   return <PrototypeContext.Provider value={value}>{children}</PrototypeContext.Provider>;

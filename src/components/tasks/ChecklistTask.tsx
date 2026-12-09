@@ -15,6 +15,7 @@ import { useCelebrateArm } from "./celebration";
 import { ConfirmSheet } from "./ConfirmSheet";
 import { PlanImportSheet } from "./PlanImportSheet";
 import { RoundButton, TaskCard } from "./TaskCard";
+import { haptics } from "@/lib/haptics";
 
 /** 長按 0.5 秒開項目選單；長按後的那次點擊不算打勾 */
 function useLongPress(onLong: () => void) {
@@ -101,6 +102,7 @@ export function ChecklistTask({
       toast(r.error, "error");
       return;
     }
+    haptics.light();
     if (wasDone) {
       toast(`「${item.title}」改回未完成`, "info");
       return;

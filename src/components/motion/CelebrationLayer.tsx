@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { onCelebrate, type CelebrationSize } from "@/lib/celebrate";
 import { Mascot } from "@/components/brand/Mascot";
 import { cn } from "@/lib/cn";
+import { haptics } from "@/lib/haptics";
 
 /**
  * 完成時的小煙火。監聽 lib/celebrate.ts 的 celebrate()：
@@ -212,11 +213,7 @@ export function CelebrationLayer() {
 
     const off = onCelebrate(({ size, message }) => {
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      try {
-        navigator.vibrate?.(size === "big" ? [30, 40, 30] : 20);
-      } catch {
-        /* 不支援就算了 */
-      }
+      haptics.success();
 
       const text = message ?? (size === "big" ? "一起抵達了！" : reduced ? "完成了！" : "");
       const hold = size === "big" ? 2400 : 1600;

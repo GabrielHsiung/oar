@@ -85,6 +85,7 @@ export function RoomShell({ roomId, children }: { roomId: string; children: Reac
   return (
     <div
       data-room-theme={theme?.id}
+      data-room-shell=""
       className={cn(
         "min-h-dvh",
         theme && "room-themed",
@@ -95,7 +96,8 @@ export function RoomShell({ roomId, children }: { roomId: string; children: Reac
         {
           ...(theme ? themeStyle(theme) : {}),
           paddingBottom: bottomH + 16,
-          paddingTop: tabRoot && !onHome ? "var(--room-top)" : undefined,
+          // 主分頁：讓出頂部列；房間首頁：封面直接延伸到狀態列下面；子頁：讓出狀態列（瀏海機）
+          paddingTop: tabRoot && !onHome ? "var(--room-top)" : onHome ? undefined : "env(safe-area-inset-top)",
           ["--room-bottom" as string]: `${bottomH}px`,
           ["--room-top" as string]: tabRoot && !onHome ? "calc(3rem + env(safe-area-inset-top))" : "0px",
         } as React.CSSProperties

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo } from "react";
 import { celebrate } from "@/lib/celebrate";
+import { haptics } from "@/lib/haptics";
+import { isNativeApp } from "@/lib/native";
 import { sessionElapsedSeconds } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { TaskSession } from "@/lib/types";
@@ -38,7 +40,12 @@ function prefs(): Pick<PomoState, "work" | "brk"> {
   return { work: p?.work ?? DEFAULT.work, brk: p?.brk ?? DEFAULT.brk };
 }
 
+/** 番茄鐘一段結束：App 內用原生「成功」回饋；網頁照舊用比較長的震動（像鬧鐘，要感覺得到） */
 function vibrate(pattern: number | number[]) {
+  if (isNativeApp()) {
+    haptics.success();
+    return;
+  }
   try {
     navigator.vibrate?.(pattern);
   } catch {

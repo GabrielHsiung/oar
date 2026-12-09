@@ -9,6 +9,7 @@ import { usePrototype } from "@/lib/store/prototype-store";
 import type { DateKey, Room, Task } from "@/lib/types";
 import { useCelebrateArm } from "./celebration";
 import { TaskCard } from "./TaskCard";
+import { haptics } from "@/lib/haptics";
 
 /**
  * 打勾型任務（simpleCheck）：卡片右側一顆大勾勾，做了就按。
@@ -31,6 +32,8 @@ export function SimpleCheckTask({ room, task, readOnly, date = todayKey() }: { r
       toast(r.error, "error");
       return;
     }
+    if (done) haptics.light();
+    else haptics.success();
     toast(done ? `已取消${dayWord}的「${task.title}」` : `${dayWord}的「${task.title}」打勾了`, done ? "info" : "success");
   };
 

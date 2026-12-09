@@ -9,6 +9,8 @@
 import type { ChecklistItem, ID, PrototypeState } from "../types";
 import {
   toActivity,
+  toBlock,
+  toReport,
   toChecklistCheck,
   toJoinRequest,
   toQuiz,
@@ -49,7 +51,9 @@ export type SyncedKey =
   | "reactions"
   | "messages"
   | "notifications"
-  | "profiles";
+  | "profiles"
+  | "blocks"
+  | "reports";
 
 export type TableName =
   | "rooms"
@@ -70,7 +74,9 @@ export type TableName =
   | "reactions"
   | "messages"
   | "notifications"
-  | "profiles";
+  | "profiles"
+  | "blocks"
+  | "reports";
 
 export type SyncOp =
   | { kind: "insert"; table: TableName; rows: Row[] }
@@ -100,7 +106,7 @@ export const TABLE_SPECS: TableSpec[] = [
     key: "profiles",
     table: "profiles",
     toRow: (x) => toProfile(x as PrototypeState["profiles"][number]),
-    updatable: ["display_name", "avatar_tone", "avatar_photo", "bio", "nudge_gap_seconds", "nudge_push"],
+    updatable: ["display_name", "avatar_tone", "avatar_photo", "bio", "nudge_gap_seconds", "nudge_push", "timezone", "frame"],
     canDelete: false,
     noInsert: true,
   },
@@ -258,6 +264,22 @@ export const TABLE_SPECS: TableSpec[] = [
     toRow: (x) => toNotification(x as PrototypeState["notifications"][number]),
     updatable: ["read_at"],
     canDelete: true,
+  },
+  {
+    // 封鎖：新增＝封鎖、刪除＝解除（RLS：只有自己的）
+    key: "blocks",
+    table: "blocks",
+    toRow: (x) => toBlock(x as PrototypeState["blocks"][number]),
+    updatable: [],
+    canDelete: true,
+  },
+  {
+    // 檢舉：只會新增（沒有 update／delete 政策）
+    key: "reports",
+    table: "reports",
+    toRow: (x) => toReport(x as PrototypeState["reports"][number]),
+    updatable: [],
+    canDelete: false,
   },
 ];
 

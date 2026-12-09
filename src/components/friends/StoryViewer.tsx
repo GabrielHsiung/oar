@@ -1,13 +1,13 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- 照片是簽名網址／data URL，不適合 next/image */
-import { Send, X } from "lucide-react";
+import { Ellipsis, Send, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ProfileAvatar } from "@/components/ui/Avatar";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
-import { formatRelative } from "@/lib/dates";
+import { formatDateShort, formatRelative } from "@/lib/dates";
 import { formatMinutes } from "@/lib/format";
 import { usePhotoUrl } from "@/lib/photos";
 import { type FeedPost, getRoom, reactionsOf, sessionElapsedSeconds } from "@/lib/selectors";
@@ -16,6 +16,10 @@ import type { ID } from "@/lib/types";
 import { usePoke } from "./usePoke";
 import { type Friend, markSeen, readSeen, useFriends } from "./useFriends";
 import "./friends.css";
+import { haptics } from "@/lib/haptics";
+import { PhotoFrame } from "@/components/frames/PhotoFrame";
+import { SafetySheet } from "@/components/safety/SafetySheet";
+import { frameOf } from "@/lib/frames";
 
 const STORY_MS = 5000;
 const TAP_MS = 250;
@@ -65,9 +69,11 @@ export function StoryViewer({ queue, startIndex, onClose }: { queue: ID[]; start
   const card = cards[cardIdx];
 
   const [focused, setFocused] = useState(false);
+  // 「⋯」檢舉／封鎖面板開著時暫停
+  const [safety, setSafety] = useState(false);
   const holdRef = useRef(false);
   const pausedRef = useRef(false);
-  pausedRef.current = focused;
+  pausedRef.current = focused || safety;
   const elapsedRef = useRef(0);
   const barRef = useRef<HTMLSpanElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -207,6 +213,16 @@ export function StoryViewer({ queue, startIndex, onClose }: { queue: ID[]; start
             {time && <p className="text-[12px] text-white/70">{time}</p>}
           </div>
           {friend && <PokeButton friend={friend} />}
+          {friend && (
+            <button
+              type="button"
+              onClick={() => setSafety(true)}
+              aria-label="更多"
+              className="friends-press flex h-11 w-9 items-center justify-center rounded-full text-white/85 hover:bg-white/10"
+            >
+              <Ellipsis size={22} />
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -240,6 +256,16 @@ export function StoryViewer({ queue, startIndex, onClose }: { queue: ID[]; start
           )}
         </div>
       </div>
+      {friend && (
+        <SafetySheet
+          open={safety}
+          onClose={() => setSafety(false)}
+          onDone={onClose}
+          userId={friend.userId}
+          name={name}
+          target={card.type === "post" ? { kind: "post", id: card.post.id, roomId: card.post.roomId } : undefined}
+        />
+      )}
     </div>,
     document.body,
   );
@@ -252,14 +278,42 @@ function PostStory({ post }: { post: FeedPost }) {
   const url = usePhotoUrl(post.photo);
   const startUrl = usePhotoUrl(post.startPhoto);
   const room = getRoom(state, post.roomId);
+  // 點角落的出發照：大小互換（出發 ↔ 抵達），輕輕「喀」一下
+  const [swapped, setSwapped] = useState(false);
+  const big = swapped && startUrl ? startUrl : url;
+  const small = swapped ? url : startUrl;
+  const swap = () => {
+    haptics.selection();
+    setSwapped((v) => !v);
+  };
+  // 不要讓舞台的「點左右換下一張」吃掉這一下
+  const stop = (e: React.PointerEvent) => e.stopPropagation();
 
   return (
     <div className="flex flex-col items-center gap-3">
       <div className="relative aspect-square w-full overflow-hidden rounded-[28px] bg-ink-700">
-        {url && <img src={url} alt={post.caption || "照片"} className="absolute inset-0 h-full w-full object-cover" draggable={false} />}
+        {big && <img src={big} alt={swapped ? "出發照" : post.caption || "照片"} className="absolute inset-0 h-full w-full object-cover" draggable={false} />}
+        <PhotoFrame frame={frameOf(state.profiles.find((p) => p.id === post.userId))} date={formatDateShort(post.date)} />
         {post.startPhoto && (
-          <div className="absolute top-3 left-3 h-[84px] w-[84px] -rotate-3 overflow-hidden rounded-[18px] bg-ink-700 shadow-float ring-[3px] ring-white">
-            {startUrl && <img src={startUrl} alt="出發照" className="h-full w-full object-cover" draggable={false} />}
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label={swapped ? "看抵達照" : "看出發照"}
+            onPointerDown={stop}
+            onPointerUp={stop}
+            onClick={swap}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                swap();
+              }
+            }}
+            className="friends-press absolute top-3 left-3 h-[84px] w-[84px] -rotate-3 cursor-pointer overflow-hidden rounded-[18px] bg-ink-700 shadow-float ring-[3px] ring-white"
+          >
+            {small && <img src={small} alt={swapped ? "抵達照" : "出發照"} className="h-full w-full object-cover" draggable={false} />}
+            <span className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-[11px] font-bold text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.5)]">
+              {swapped ? "抵達" : "出發"}
+            </span>
           </div>
         )}
         {post.minutes != null && (
@@ -356,7 +410,7 @@ function ReplyTray({ post, name, onFocusChange }: { post: FeedPost; name: string
   const react = (emoji: string) => {
     const r = actions.react(post.roomId, post.kind, post.id, emoji);
     if (!r.ok) return toast(r.error, "error");
-    navigator.vibrate?.(8);
+    haptics.light();
     setPopped((p) => ({ emoji, n: (p?.n ?? 0) + 1 }));
   };
 

@@ -19,6 +19,8 @@ export interface PlanLimits {
   premiumReactions: boolean;
   /** 特別頭像框／個人圖示 */
   premiumAvatars: boolean;
+  /** 我的相框：所有人看到我的照片都會套上（src/lib/frames.ts） */
+  photoFrames: boolean;
   /** 進階設定（每日計畫匯入、番茄鐘自訂、回顧小測驗出題…之後決定要鎖哪些就打開這裡） */
   advancedSettings: boolean;
 }
@@ -32,6 +34,7 @@ export const PLANS: Record<PlanId, { name: string; limits: PlanLimits }> = {
       premiumThemes: false,
       premiumReactions: false,
       premiumAvatars: false,
+      photoFrames: false,
       advancedSettings: false,
     },
   },
@@ -43,6 +46,7 @@ export const PLANS: Record<PlanId, { name: string; limits: PlanLimits }> = {
       premiumThemes: true,
       premiumReactions: true,
       premiumAvatars: true,
+      photoFrames: true,
       advancedSettings: true,
     },
   },
@@ -53,6 +57,7 @@ export const PLUS_PERKS: { emoji: string; title: string; detail: string }[] = [
   { emoji: "⛵", title: "同時參加更多旅程", detail: "免費版 5 個，Plus 最多 50 個" },
   { emoji: "👥", title: "更大的房間", detail: "房間人數上限從 8 人提高到 50 人" },
   { emoji: "🌌", title: "特別房間主題", detail: "極光、櫻花、星空…整個房間換上專屬畫面" },
+  { emoji: "🖼️", title: "我的相框", detail: "拍立得、底片、金箔…朋友看到你的每張照片都會套上" },
   { emoji: "✨", title: "特別表情與頭像框", detail: "限定表情回應、個人頭像框（陸續推出）" },
   { emoji: "🛠️", title: "進階設定", detail: "更細的計時、計畫與回顧設定（陸續推出）" },
 ];

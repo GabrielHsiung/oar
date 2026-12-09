@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { likedByMe, likesOf } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { ID, PostKind } from "@/lib/types";
+import { haptics } from "@/lib/haptics";
 
 /** 愛心：點一下按讚／取消；按下時心形彈一下 */
 export function LikeButton({ roomId, kind, targetId, className }: { roomId: ID; kind: PostKind; targetId: ID; className?: string }) {
@@ -17,6 +18,7 @@ export function LikeButton({ roomId, kind, targetId, className }: { roomId: ID; 
   const toggle = () => {
     const r = actions.toggleLike(roomId, kind, targetId);
     if (!r.ok) toast(r.error, "error");
+    else haptics.light();
   };
 
   return (

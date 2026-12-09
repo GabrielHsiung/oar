@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { haptics } from "@/lib/haptics";
 
 export interface StripItem {
   /** 任務 id；null＝只是分享 */
@@ -77,7 +78,7 @@ export function TaskStrip({
         if (i === best) el.dataset.on = "1";
         else delete el.dataset.on;
       });
-      if (best !== nearest.current) navigator.vibrate?.(4);
+      if (best !== nearest.current) haptics.selection();
       nearest.current = best;
     }
   }, []);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { haptics } from "@/lib/haptics";
 
 /** 長按（預設 500ms）觸發；移動或放開就取消。回傳要展開到元素上的事件。 */
 export function useLongPress(onLongPress: () => void, ms = 500) {
@@ -14,7 +15,7 @@ export function useLongPress(onLongPress: () => void, ms = 500) {
       clear();
       timer.current = window.setTimeout(() => {
         timer.current = null;
-        navigator.vibrate?.(10);
+        haptics.medium();
         onLongPress();
       }, ms);
     },

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { haptics } from "@/lib/haptics";
 
 /**
  * 橫向轉盤（像 iPhone 的時間轉盤，但躺平）：
@@ -99,7 +100,7 @@ export function WheelPicker({
       setLive(idx);
       if (touching.current) {
         try {
-          navigator.vibrate?.(5);
+          haptics.selection();
         } catch {
           /* 不支援就算了 */
         }

@@ -9,6 +9,7 @@ import { usePrototype } from "@/lib/store/prototype-store";
 import type { Profile } from "@/lib/types";
 import { activeMentionQuery, filterMembers } from "./mentions";
 import { MENTION_MENU_ID, MentionMenu, mentionOptionId } from "./MentionMenu";
+import { haptics } from "@/lib/haptics";
 
 const LINE_HEIGHT = 22;
 const MAX_LINES = 4;
@@ -99,7 +100,7 @@ export function ChatComposer({
         const end = el ? el.selectionEnd : text.length;
         const lead = at > 0 && !/\s/.test(text[at - 1]) ? " " : "";
         replaceRange(at, end, `${lead}@${name} `);
-        navigator.vibrate?.(10);
+        haptics.selection();
       },
     }),
     // replaceRange 依賴 text

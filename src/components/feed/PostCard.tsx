@@ -8,12 +8,16 @@ import { ProfileAvatar } from "@/components/ui/Avatar";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
-import { formatRelative } from "@/lib/dates";
+import { formatDateShort, formatRelative } from "@/lib/dates";
 import { formatMinutes } from "@/lib/format";
 import { usePhotoUrl } from "@/lib/photos";
 import { getProfile, getRoom, reactionsOf, type FeedPost } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import { ReactionBar } from "./ReactionBar";
+import { PhotoFrame } from "@/components/frames/PhotoFrame";
+import { SafetySheet } from "@/components/safety/SafetySheet";
+import { frameOf } from "@/lib/frames";
+import { haptics } from "@/lib/haptics";
 
 const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -125,7 +129,7 @@ export function PostCard({ post, showRoom = true }: { post: FeedPost; showRoom?:
   const heart = useCallback(
     (x: number, y: number) => {
       setBursts((b) => [...b, { id: Date.now() + Math.random(), x, y }]);
-      navigator.vibrate?.(12);
+      haptics.light();
       // 已經是 ❤️ 就不要收回（雙擊只會加，不會取消）
       const mineNow = reactionsOf(state, post.kind, post.id).find((r) => r.mine);
       if (mineNow?.emoji === "❤️") return;
@@ -171,6 +175,7 @@ export function PostCard({ post, showRoom = true }: { post: FeedPost; showRoom?:
 
         {/* 上方淡淡的暗角，讓白字更好讀 */}
         <span className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-ink-900/25 to-transparent" aria-hidden />
+        <PhotoFrame frame={frameOf(author)} date={formatDateShort(post.date)} />
 
         {/* 頭像＋名字＋時間 */}
         <div
@@ -191,6 +196,7 @@ export function PostCard({ post, showRoom = true }: { post: FeedPost; showRoom?:
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                haptics.selection();
                 setSwapped((v) => !v);
               }}
               aria-label={isSwapped ? "看抵達照" : "看出發照"}
@@ -226,29 +232,26 @@ export function PostCard({ post, showRoom = true }: { post: FeedPost; showRoom?:
       </div>
 
       <div className="mt-3 space-y-3 px-1">
-        {(label || mine) && (
-          <div className="flex items-center gap-2">
-            {label && (
-              <span className="inline-flex min-w-0 items-center gap-1.5 truncate rounded-full bg-sea-50 px-3 py-1 text-[13px] font-medium text-sea-700">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sea-400" aria-hidden />
-                <span className="truncate">{label}</span>
-              </span>
-            )}
-            {!post.startPhoto && post.minutes != null && (
-              <span className="tabular shrink-0 text-[13px] text-ink-500">⏱ {formatMinutes(post.minutes)}</span>
-            )}
-            {mine && (
-              <button
-                type="button"
-                onClick={() => setMenuOpen(true)}
-                aria-label="更多"
-                className="-my-2 ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-300 active:bg-sand-100"
-              >
-                <Ellipsis size={20} aria-hidden />
-              </button>
-            )}
-          </div>
-        )}
+        {/* 「⋯」：自己的＝刪除；別人的＝檢舉／封鎖 */}
+        <div className="flex items-center gap-2">
+          {label && (
+            <span className="inline-flex min-w-0 items-center gap-1.5 truncate rounded-full bg-sea-50 px-3 py-1 text-[13px] font-medium text-sea-700">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sea-400" aria-hidden />
+              <span className="truncate">{label}</span>
+            </span>
+          )}
+          {!post.startPhoto && post.minutes != null && (
+            <span className="tabular shrink-0 text-[13px] text-ink-500">⏱ {formatMinutes(post.minutes)}</span>
+          )}
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="更多"
+            className="-my-2 ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-300 active:bg-sand-100"
+          >
+            <Ellipsis size={20} aria-hidden />
+          </button>
+        </div>
 
         <ReactionBar roomId={post.roomId} kind={post.kind} targetId={post.id} onReply={() => setReplyOpen(true)} />
       </div>
@@ -272,6 +275,15 @@ export function PostCard({ post, showRoom = true }: { post: FeedPost; showRoom?:
         }
       />
 
+      {!mine && (
+        <SafetySheet
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          userId={post.userId}
+          name={name}
+          target={{ kind: "post", id: post.id, roomId: post.roomId }}
+        />
+      )}
       {mine && (
         <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="這張照片">
           <div className="flex items-center gap-3 pb-4">

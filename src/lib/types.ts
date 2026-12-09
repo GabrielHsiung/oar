@@ -25,6 +25,10 @@ export interface Profile {
   plan?: "free" | "plus";
   /** Plus 到期時間；null＝不到期 */
   planUntil?: ISOTime | null;
+  /** 時區（IANA，例如 Asia/Taipei）；null／不給＝跟著裝置自動 */
+  timezone?: string | null;
+  /** 我的相框（拍拍 Plus；id 見 components/frames/frames.ts）；null＝不用 */
+  frame?: string | null;
 }
 
 export type AvatarTone = "sea" | "leaf" | "sun" | "coral" | "sand";
@@ -423,6 +427,31 @@ export interface QuizAnswer {
   createdAt: ISOTime;
 }
 
+/** 封鎖（只有自己看得到自己的清單） */
+export interface Block {
+  id: ID;
+  blockerId: ID;
+  blockedId: ID;
+  createdAt: ISOTime;
+}
+
+export type ReportTargetType = "post" | "comment" | "user" | "room";
+export type ReportReason = "nudity" | "harassment" | "spam" | "violence" | "other";
+
+/** 檢舉（只看得到自己送出的；送出後被檢舉的內容馬上對自己隱藏） */
+export interface Report {
+  id: ID;
+  reporterId: ID;
+  targetType: ReportTargetType;
+  targetId: ID;
+  /** 被檢舉內容的作者 */
+  targetUserId: ID | null;
+  roomId: ID | null;
+  reason: ReportReason;
+  note: string;
+  createdAt: ISOTime;
+}
+
 /** 成員今日狀態（PRD §9.1） */
 export type MemberDayStatus = "active" | "done" | "not_started" | "resting" | "in_progress";
 
@@ -451,4 +480,10 @@ export interface PrototypeState {
   quizzes: Quiz[];
   quizQuestions: QuizQuestion[];
   quizAnswers: QuizAnswer[];
+  /** 我封鎖的人 */
+  blocks: Block[];
+  /** 我送出的檢舉 */
+  reports: Report[];
+  /** 雙向封鎖的人（正式模式由 hidden_user_ids() 算出，含封鎖我的人、不分誰封鎖誰；只用來隱藏內容） */
+  hiddenUserIds: ID[];
 }

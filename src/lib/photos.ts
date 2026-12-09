@@ -108,6 +108,20 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   return `sb:${path}`;
 }
 
+/** 意見回饋的截圖：正式模式存在 photos bucket 的 feedback/{user_id}/（只有自己和後台看得到） */
+export async function uploadFeedbackShot(file: File, userId: string): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("請選擇圖片檔");
+  if (!isSupabaseConfigured) return blobToDataUrl(await compress(file, 720, 0.7));
+  const client = getSupabaseBrowserClient();
+  if (!client) throw new Error("尚未連線");
+  if (isOffline()) throw new Error("現在沒有網路，連上之後再附截圖。");
+  const blob = await compress(file, 1600, 0.8);
+  const path = `feedback/${userId}/${crypto.randomUUID()}.jpg`;
+  const { error } = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  if (error) throw new Error("截圖上傳失敗，請再試一次");
+  return `sb:${path}`;
+}
+
 /* ───────── 顯示 ───────── */
 
 const cache = new Map<string, { url: string; expires: number }>();

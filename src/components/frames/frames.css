@@ -1,0 +1,25 @@
+/*
+ * 我的相框（拍拍 Plus）的輕微動態：只有「星光閃閃」的星星會慢慢眨眼。減少動態時停住。
+ */
+@keyframes pf-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.pf-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pf-twinkle 2.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-star {
+    animation: none;
+    opacity: 0.9;
+  }
+}

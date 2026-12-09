@@ -6,6 +6,8 @@
  */
 import type {
   ActivityLog,
+  Block,
+  Report,
   AppNotification,
   ChatMessage,
   ChecklistCheck,
@@ -96,6 +98,8 @@ export const fromProfile = (r: Row): Profile => ({
   nudgePush: r.nudge_push == null ? true : bool(r.nudge_push),
   plan: str(r.plan) === "plus" ? "plus" : "free",
   planUntil: isoOrNull(r.plan_until),
+  timezone: strOrNull(r.timezone),
+  frame: strOrNull(r.frame),
 });
 
 export const toProfile = (x: Profile): Row => ({
@@ -106,6 +110,8 @@ export const toProfile = (x: Profile): Row => ({
   bio: x.bio,
   nudge_gap_seconds: x.nudgeGapSeconds ?? 0,
   nudge_push: x.nudgePush ?? true,
+  timezone: x.timezone ?? null,
+  frame: x.frame ?? null,
 });
 
 export const fromRoom = (r: Row): Room => ({
@@ -613,5 +619,45 @@ export const toQuizAnswer = (x: QuizAnswer): Row => ({
   user_id: x.userId,
   choice: x.choice,
   text_answer: x.text,
+  created_at: x.createdAt,
+});
+
+/* ───────── v14：封鎖、檢舉 ───────── */
+
+export const fromBlock = (r: Row): Block => ({
+  id: str(r.id),
+  blockerId: str(r.blocker_id),
+  blockedId: str(r.blocked_id),
+  createdAt: iso(r.created_at),
+});
+
+export const toBlock = (x: Block): Row => ({
+  id: x.id,
+  blocker_id: x.blockerId,
+  blocked_id: x.blockedId,
+  created_at: x.createdAt,
+});
+
+export const fromReport = (r: Row): Report => ({
+  id: str(r.id),
+  reporterId: str(r.reporter_id),
+  targetType: str(r.target_type) as Report["targetType"],
+  targetId: str(r.target_id),
+  targetUserId: strOrNull(r.target_user_id),
+  roomId: strOrNull(r.room_id),
+  reason: str(r.reason) as Report["reason"],
+  note: str(r.note),
+  createdAt: iso(r.created_at),
+});
+
+export const toReport = (x: Report): Row => ({
+  id: x.id,
+  reporter_id: x.reporterId,
+  target_type: x.targetType,
+  target_id: x.targetId,
+  target_user_id: x.targetUserId,
+  room_id: x.roomId,
+  reason: x.reason,
+  note: x.note,
   created_at: x.createdAt,
 });

@@ -3,7 +3,8 @@
  * - 示範模式：commit 直接存 localStorage（Phase 1 行為不變）。
  * - 正式模式：commit 先樂觀更新，再由 live-sync 把差異寫回 Supabase；RPC 動作另外包裝（見 live-sync.ts）。
  */
-import { todayKey } from "../dates";
+import { deviceTimeZone, effectiveTimeZone, isValidTimeZone, todayKey } from "../dates";
+import { isFrameId } from "../frames";
 import { activeRoomCount, canJoinAnotherRoom, limitsOf, myLimits, ROOM_LIMIT_MESSAGE } from "../plans";
 import { checklistFor, getRoom, getTask, isAdmin, itemDoneOn, personalTarget, recordsFor, roomProgress, sessionElapsedSeconds } from "../selectors";
 import { DEFAULT_NUDGE } from "./nudge-text";
@@ -32,6 +33,9 @@ import type {
   PostKind,
   Profile,
   PrototypeState,
+  Report,
+  ReportReason,
+  ReportTargetType,
   ReactionType,
   Room,
   Task,
@@ -210,6 +214,10 @@ export interface PrototypeActions {
     bio?: string;
     nudgeGapSeconds?: number;
     nudgePush?: boolean;
+    /** IANA 時區；null＝跟著裝置 */
+    timezone?: string | null;
+    /** 我的相框（Plus）；null＝不用 */
+    frame?: string | null;
   }): Result;
   updateRecord(recordId: ID, patch: { value?: number; note?: string; photo?: string | null }): Result;
   deleteRecord(recordId: ID): Result;
@@ -281,8 +289,55 @@ export interface PrototypeActions {
   leaveRoom(roomId: ID): Result;
   /** 房主刪除整個房間（所有人的紀錄都會刪掉） */
   deleteRoom(roomId: ID): Result;
+  /* 安全（v14） */
+  /** 封鎖：看不到對方的照片、留言、限時動態，對方也不能敲我 */
+  blockUser(userId: ID): Result;
+  unblockUser(userId: ID): Result;
+  /** 檢舉；被檢舉的內容馬上對自己隱藏。alsoBlock：順便封鎖作者 */
+  report(input: ReportInput): Result;
+  /** 評分／意見回饋／回報問題 */
+  submitFeedback(input: FeedbackInput): Promise<Result>;
+  /** 刪除帳號與所有資料（正式模式完成後會登出）；示範模式＝重設示範資料 */
+  deleteAccount(): Promise<Result>;
   /* Prototype 工具 */
   resetPrototype(): void;
+}
+
+export interface ReportInput {
+  targetType: ReportTargetType;
+  targetId: ID;
+  targetUserId: ID | null;
+  roomId: ID | null;
+  reason: ReportReason;
+  note?: string;
+  alsoBlock?: boolean;
+}
+
+export interface FeedbackInput {
+  kind: "rating" | "feedback" | "bug";
+  stars?: number | null;
+  message?: string;
+  /** 截圖（照片參照） */
+  photo?: string | null;
+}
+
+/** 意見回饋附帶的版本與平台（不收集其他裝置資訊） */
+export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.1.0";
+
+export function appPlatform(): string {
+  if (typeof window === "undefined") return "web";
+  const cap = (window as unknown as { Capacitor?: { getPlatform?: () => string } }).Capacitor;
+  const p = cap?.getPlatform?.();
+  return p && p !== "web" ? p : "web";
+}
+
+/** 檢查回饋內容（兩種模式共用） */
+export function checkFeedback(input: FeedbackInput): string | null {
+  const msg = (input.message ?? "").trim();
+  if (input.kind === "rating" && !(input.stars && input.stars >= 1 && input.stars <= 5)) return "選幾顆星吧。";
+  if (input.kind !== "rating" && !msg) return "寫一點內容再送出。";
+  if (msg.length > 2000) return "最多 2000 個字。";
+  return null;
 }
 
 /** 本地邏輯版本：joinRoom 同步回傳（示範模式直接用；正式模式改走 RPC） */
@@ -308,13 +363,8 @@ export interface BuildOptions {
 
 export const DEFAULT_PREFS: NotifyPrefs = { started: true, done: true, chat: true };
 
-export const localTz = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Taipei";
-  } catch {
-    return "Asia/Taipei";
-  }
-};
+/** 新成員資格、每日提醒用的時區：我在設定裡選的，沒選就用裝置的 */
+export const localTz = () => effectiveTimeZone();
 
 /** 排程欄位正規化：一週 N 天時不用 scheduleDays；星期去重排序 */
 export function scheduleOf(x: { scheduleDays?: number[]; timesPerWeek?: number | null; simpleCheck?: boolean; onlyDate?: DateKey | null }) {
@@ -1194,6 +1244,8 @@ export function buildBaseActions(
     nudge(roomId, targetUserId, body) {
       const s = get();
       if (targetUserId === me()) return fail("不能敲自己喔。");
+      if (s.blocks.some((b) => b.blockerId === me() && b.blockedId === targetUserId)) return fail("你封鎖了對方，解除封鎖後才能敲他。");
+      if (s.hiddenUserIds.includes(targetUserId)) return fail("對方目前不接受敲一下。");
       if (!s.members.some((m) => m.roomId === roomId && m.userId === targetUserId)) return fail("對方不在這個房間。");
       // 收的人自己決定：多久能被同一個人敲一次（0＝隨時；-1＝不接受）
       const gap = s.profiles.find((p) => p.id === targetUserId)?.nudgeGapSeconds ?? 0;
@@ -1246,7 +1298,7 @@ export function buildBaseActions(
     setReminder(roomId, time) {
       const s = get();
       if (time !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return fail("時間格式不對。");
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Taipei";
+      const tz = localTz();
       if (!s.members.some((m) => m.roomId === roomId && m.userId === me())) return fail("你不是這個房間的成員。");
       commit({
         ...s,
@@ -1306,14 +1358,80 @@ export function buildBaseActions(
       const s = get();
       const p = s.profiles.find((x) => x.id === me());
       if (!p) return fail("找不到個人資料。");
+      if (patch.frame != null && !isFrameId(patch.frame)) return fail("找不到這個相框。");
+      if (patch.frame != null && patch.frame !== p.frame && !limitsOf(p).photoFrames) return fail("我的相框是拍拍 Plus 的功能。");
+      if (patch.timezone != null && !isValidTimeZone(patch.timezone)) return fail("不認得這個時區。");
       const name = patch.displayName?.trim();
       if (patch.displayName !== undefined && (!name || name.length > 30)) return fail("名字要 1–30 個字。");
       if (patch.bio !== undefined && patch.bio.length > 80) return fail("自我介紹最多 80 個字。");
       if (patch.nudgeGapSeconds !== undefined && !(patch.nudgeGapSeconds === -1 || (patch.nudgeGapSeconds >= 0 && patch.nudgeGapSeconds <= 86400)))
         return fail("間隔設定不對。");
       const updated: Profile = { ...p, ...patch, displayName: name ?? p.displayName, bio: patch.bio?.trim() ?? p.bio };
-      commit({ ...s, profiles: s.profiles.map((x) => (x.id === me() ? updated : x)) });
+      // 換時區：我在各房間的每日提醒也跟著換（「晚上 9 點」還是我那裡的晚上 9 點）
+      const tzChanged = patch.timezone !== undefined && patch.timezone !== (p.timezone ?? null);
+      const tz = patch.timezone ?? deviceTimeZone();
+      commit({
+        ...s,
+        profiles: s.profiles.map((x) => (x.id === me() ? updated : x)),
+        members: tzChanged ? s.members.map((m) => (m.userId === me() && m.reminderTz !== tz ? { ...m, reminderTz: tz } : m)) : s.members,
+      });
       return ok;
+    },
+
+    /* ───────── 安全（v14） ───────── */
+    blockUser(userId) {
+      const s = get();
+      if (userId === me()) return fail("不能封鎖自己。");
+      if (s.blocks.some((b) => b.blockerId === me() && b.blockedId === userId)) return ok;
+      commit({ ...s, blocks: [...s.blocks, { id: uid("bk"), blockerId: me(), blockedId: userId, createdAt: nowIso() }] });
+      return ok;
+    },
+    unblockUser(userId) {
+      const s = get();
+      const rest = s.blocks.filter((b) => !(b.blockerId === me() && b.blockedId === userId));
+      if (rest.length === s.blocks.length) return ok;
+      commit({ ...s, blocks: rest, hiddenUserIds: s.hiddenUserIds.filter((id) => id !== userId) });
+      return ok;
+    },
+    report(input) {
+      const s = get();
+      const note = (input.note ?? "").trim();
+      if (note.length > 500) return fail("補充說明最多 500 個字。");
+      if (input.targetUserId === me() && input.targetType !== "room") return fail("這是你自己的喔。");
+      const r: Report = {
+        id: uid("rp"),
+        reporterId: me(),
+        targetType: input.targetType,
+        targetId: input.targetId,
+        targetUserId: input.targetUserId,
+        roomId: input.roomId,
+        reason: input.reason,
+        note,
+        createdAt: nowIso(),
+      };
+      let blocks = s.blocks;
+      if (input.alsoBlock && input.targetUserId && input.targetUserId !== me() && !blocks.some((b) => b.blockerId === me() && b.blockedId === input.targetUserId)) {
+        blocks = [...blocks, { id: uid("bk"), blockerId: me(), blockedId: input.targetUserId, createdAt: nowIso() }];
+      }
+      commit({ ...s, reports: [...s.reports, r], blocks });
+      return ok;
+    },
+    async submitFeedback(input) {
+      const bad = checkFeedback(input);
+      if (bad) return fail(bad);
+      // 示範模式：只存在這個瀏覽器（看得到自己送過什麼，方便測試）
+      try {
+        const key = "oar-feedback";
+        const list = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown[];
+        list.push({ ...input, message: (input.message ?? "").trim(), appVersion: APP_VERSION, platform: appPlatform(), createdAt: nowIso() });
+        localStorage.setItem(key, JSON.stringify(list.slice(-50)));
+      } catch {
+        /* 存不了也當作送出了 */
+      }
+      return ok;
+    },
+    async deleteAccount() {
+      return fail("示範模式沒有帳號可以刪除。");
     },
 
     /* ───────── 房間收納 ───────── */

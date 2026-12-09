@@ -15,18 +15,17 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Camera } from "lucide-react";
 import { SnapFeed } from "@/components/feed/SnapFeed";
 import { FriendsStrip } from "@/components/friends/FriendsStrip";
 import { useFriends } from "@/components/friends/useFriends";
 import { useToast } from "@/components/ui/Toast";
 import { celebrate } from "@/lib/celebrate";
 import { cn } from "@/lib/cn";
+import { haptics } from "@/lib/haptics";
 import { todayKey } from "@/lib/dates";
 import { formatMinutes } from "@/lib/format";
 import { uploadPhoto, usePhotoUrl } from "@/lib/photos";
 import {
-  getProfile,
   getRoom,
   getTask,
   mySession,
@@ -72,15 +71,6 @@ const PLACEHOLDER: Record<SnapMode, string> = {
   share: "說一句話…",
 };
 
-function greeting(d = new Date()) {
-  const h = d.getHours();
-  if (h < 5) return "還沒睡呀";
-  if (h < 11) return "早安";
-  if (h < 14) return "午安";
-  if (h < 18) return "午後好";
-  return "晚安";
-}
-
 /** mm:ss，超過一小時 h:mm:ss */
 function formatElapsed(sec: number) {
   const s = Math.max(0, Math.floor(sec));
@@ -103,7 +93,6 @@ function useNow(active: boolean) {
 export function SnapScreen() {
   const { state, actions } = usePrototype();
   const toast = useToast();
-  const me = getProfile(state, state.currentUserId);
   const rooms = activeRooms(state);
   const session = mySession(state);
 
@@ -149,42 +138,10 @@ export function SnapScreen() {
     choose({ roomId, taskId: defaultTaskFor(state, roomId) });
   };
 
-  // 往下滑看照片串時，快門收回成底部導覽的相機鍵；回到上面再浮起來
-  const [docked, setDocked] = useState(false);
-  // 快門的位置：貼在方框下緣正中間（任何手機比例都跟著方框走），但不低於底部導覽；
-  // 方框滑出畫面一半以上就收回成導覽列的相機鍵
-  const frameRef = useRef<HTMLDivElement>(null);
-  const [shutterTop, setShutterTop] = useState<number | null>(null);
-  useEffect(() => {
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      const frame = frameRef.current;
-      if (!frame) return;
-      const r = frame.getBoundingClientRect();
-      const nav = document.querySelector('nav[aria-label="主要導覽"] > div');
-      const navTop = nav
-        ? nav.getBoundingClientRect().top
-        : window.innerHeight - 84;
-      const half = 46;
-      setDocked(r.top + r.height * 0.55 < 0);
-      setShutterTop(Math.min(r.bottom - half, navTop - half - 6));
-    };
-    const onChange = () => {
-      if (!raf) raf = requestAnimationFrame(measure);
-    };
-    measure();
-    window.addEventListener("scroll", onChange, { passive: true });
-    window.addEventListener("resize", onChange);
-    const ro = new ResizeObserver(onChange);
-    if (frameRef.current) ro.observe(frameRef.current);
-    return () => {
-      window.removeEventListener("scroll", onChange);
-      window.removeEventListener("resize", onChange);
-      ro.disconnect();
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, []);
+  // 快門跟著方框一起捲（純 CSS，不量位置）；快門被捲出畫面（或被底部導覽蓋住）時，
+  // 用 IntersectionObserver 通知底部導覽把中間那顆換成「回到相機」鍵（CSS 交叉淡入，見 AppNav）
+  const shutterRef = useRef<HTMLButtonElement>(null);
+  useShutterDock(shutterRef, rooms.length > 0 && !!dest && !!room);
   // 不能拍照或只想打字：文字模式
   const [textMode, setTextMode] = useState(false);
   const composing = !!shot || textMode;
@@ -211,11 +168,12 @@ export function SnapScreen() {
     const video = cam.videoRef.current;
     // 相機沒開：直接切到文字卡，一樣可以出發／抵達／打卡（要照片就按左下角的相簿）
     if (cam.status !== "live" || !video) {
+      haptics.light();
       setTextMode(true);
       return;
     }
     setFlash((n) => n + 1);
-    navigator.vibrate?.(12);
+    haptics.medium();
     try {
       const f = await snapFromVideo(video, cam.mirror);
       setShot({ file: f, url: URL.createObjectURL(f) });
@@ -288,6 +246,7 @@ export function SnapScreen() {
 
       const res = shareToRoom(null);
       if (!res.ok) return toast(res.error, "error");
+      haptics.success();
       toast("分享出去了 ✨", "success");
       reset();
     } catch (e) {
@@ -347,7 +306,7 @@ export function SnapScreen() {
   if (!rooms.length || !dest || !room) {
     return (
       <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-4 pb-28">
-        <Header name={me?.displayName ?? ""} />
+        <Header />
         <div className="mt-4 flex aspect-square w-full flex-col items-center justify-center rounded-[36px] bg-sun-100 px-8 text-center">
           <div className="snap-breathe text-[64px] leading-none" aria-hidden>
             📸
@@ -396,7 +355,7 @@ export function SnapScreen() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-3 pb-32">
-      <Header name={me?.displayName ?? ""} />
+      <Header />
 
       {/* 朋友現在：限時動態 */}
       <FriendsStrip className="mt-1" />
@@ -451,16 +410,19 @@ export function SnapScreen() {
         )}
       </div>
 
-      {/* 方框相機 */}
+      {/* 方框相機＋貼在下緣的快門（一起捲動，不用 JS 算位置） */}
       <div
-        ref={frameRef}
-        className="relative mx-auto mt-3 aspect-square w-full overflow-hidden rounded-[36px] bg-ink-900 shadow-float"
-        /* 方框大小跟著螢幕高度縮：上面的房間列＋下面浮起來的快門都要一眼看得到 */
+        className="relative mx-auto mt-3 w-full"
+        /* 方框大小跟著螢幕高度縮：上面的房間列＋下緣的快門都要一眼看得到 */
         style={{
-          maxWidth: `max(15rem, calc(100dvh - var(--app-nav-h) - ${
+          maxWidth: `max(15rem, calc(100dvh - var(--app-nav-h) - env(safe-area-inset-top) - ${
             hasFriends ? 24.25 : 17.75
           }rem))`,
         }}
+      >
+      <div
+        data-no-ptr
+        className="relative aspect-square w-full overflow-hidden rounded-[36px] bg-ink-900 shadow-float"
       >
         <video
           ref={cam.videoRef}
@@ -671,70 +633,44 @@ export function SnapScreen() {
         )}
       </div>
 
-      {/* 快門：就是底部導覽中間那顆。相機在畫面上時浮起來變成快門；往下滑就收回成相機鍵 */}
-      <div
-        className={cn(
-          "pointer-events-none fixed inset-x-0 z-40 flex flex-col items-center",
-          (docked || shutterTop === null) &&
-            "bottom-[calc(var(--app-nav-h)-2.6rem)]"
-        )}
-        style={
-          docked || shutterTop === null ? undefined : { top: shutterTop - 30 }
-        }
-      >
-        {docked ? (
-          <button
-            type="button"
-            aria-label="回到相機"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="snap-press bg-snap pointer-events-auto flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full text-white shadow-[0_10px_24px_rgb(31_149_242/0.42)] ring-[5px] ring-mist"
+      {/* 快門：騎在方框下緣正中間，跟著內容一起捲；捲出畫面後由底部導覽中間的鍵接手 */}
+      <div className="pointer-events-none absolute inset-x-0 -bottom-[46px] z-20 flex flex-col items-center">
+        {/* 模式小標：出發／抵達／打卡／分享 */}
+        <span
+          className={cn(
+            "mb-1.5 rounded-full px-3 py-1 text-[12px] font-bold shadow-card transition-colors duration-200",
+            composing ? cn(tone.fill, "text-white") : "bg-white text-ink-700"
+          )}
+        >
+          {composing ? `送出・${MODE_LABEL[mode]}` : MODE_LABEL[mode]}
+        </span>
+        <button
+          ref={shutterRef}
+          type="button"
+          onClick={() => void (composing ? send() : shoot())}
+          disabled={busy}
+          aria-label={
+            composing ? `送出・${MODE_LABEL[mode]}` : `拍照・${MODE_LABEL[mode]}`
+          }
+          className={cn(
+            "snap-press snap-press-big pointer-events-auto flex h-[92px] w-[92px] items-center justify-center rounded-full border-[5px] bg-mist p-[5px] shadow-[0_12px_28px_rgb(20_60_110/0.22)]",
+            tone.ring
+          )}
+        >
+          <span
+            className={cn(
+              "flex h-full w-full flex-col items-center justify-center rounded-full text-[17px] font-bold transition-colors duration-200",
+              composing ? cn(tone.fill, "text-white") : "bg-white text-ink-900"
+            )}
           >
-            <Camera size={30} strokeWidth={2.2} aria-hidden />
-          </button>
-        ) : (
-          <>
-            {/* 模式小標：出發／抵達／打卡／分享 */}
-            <span
-              className={cn(
-                "mb-1.5 rounded-full px-3 py-1 text-[12px] font-bold shadow-card",
-                composing
-                  ? cn(tone.fill, "text-white")
-                  : "bg-white text-ink-700"
-              )}
-            >
-              {composing ? `送出・${MODE_LABEL[mode]}` : MODE_LABEL[mode]}
-            </span>
-            <button
-              type="button"
-              onClick={() => void (composing ? send() : shoot())}
-              disabled={busy}
-              aria-label={
-                composing
-                  ? `送出・${MODE_LABEL[mode]}`
-                  : `拍照・${MODE_LABEL[mode]}`
-              }
-              className={cn(
-                "snap-press snap-press-big snap-float-up pointer-events-auto flex h-[92px] w-[92px] items-center justify-center rounded-full border-[5px] bg-mist p-[5px] shadow-[0_12px_28px_rgb(20_60_110/0.22)]",
-                tone.ring
-              )}
-            >
-              <span
-                className={cn(
-                  "flex h-full w-full flex-col items-center justify-center rounded-full text-[17px] font-bold transition-colors duration-200",
-                  composing
-                    ? cn(tone.fill, "text-white")
-                    : "bg-white text-ink-900"
-                )}
-              >
-                {composing ? (
-                  <Send size={28} />
-                ) : (
-                  <Mascot mood="happy" size={62} title="拍照" />
-                )}
-              </span>
-            </button>
-          </>
-        )}
+            {composing ? (
+              <Send size={28} />
+            ) : (
+              <Mascot mood="happy" size={62} title="拍照" />
+            )}
+          </span>
+        </button>
+      </div>
       </div>
 
       <input
@@ -749,7 +685,7 @@ export function SnapScreen() {
       />
 
       {/* 大家的瞬間 */}
-      <div className="mt-6 flex flex-col items-center text-ink-300" aria-hidden>
+      <div className="mt-[3.75rem] flex flex-col items-center text-ink-300" aria-hidden>
         <ChevronDown size={20} className="snap-nudge" />
       </div>
       <section className="mt-2" aria-labelledby="snap-feed-title">
@@ -768,20 +704,58 @@ export function SnapScreen() {
 
 const WEEKDAY = ["日", "一", "二", "三", "四", "五", "六"];
 
-/** 標頭：只有一行淡淡的問候與日期（不放品牌字） */
-function Header({ name }: { name: string }) {
-  const d = new Date();
+/**
+ * 標頭：小海豹＋「今天」＋日期（像原生 App 的大標，不打招呼、不放品牌字）。
+ * 日期在用戶端算（伺服器時區可能不同），hydrate 前先留空，避免閃一下錯的日期。
+ */
+function Header() {
+  const [d, setD] = useState<Date | null>(null);
+  useEffect(() => {
+    setD(new Date());
+    // 跨午夜自動換日期
+    const id = window.setInterval(() => setD(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
   return (
     <header className="flex h-10 items-center gap-2 px-1">
-      <p className="min-w-0 truncate text-[15px] font-semibold text-ink-700" suppressHydrationWarning>
-        {greeting(d)}
-        {name ? `，${name}` : ""}
-      </p>
-      <span className="tabular ml-auto shrink-0 text-[13px] text-ink-500" suppressHydrationWarning>
-        {d.getMonth() + 1}/{d.getDate()} 週{WEEKDAY[d.getDay()]}
+      <Mascot mood="happy" size={30} className="-ml-0.5 shrink-0" title="拍拍" />
+      <h1 className="text-[20px] leading-none font-extrabold tracking-wide text-ink-900">今天</h1>
+      <span className="tabular text-[14px] leading-none font-semibold text-ink-500">
+        {d ? `${d.getMonth() + 1}月${d.getDate()}日 週${WEEKDAY[d.getDay()]}` : ""}
       </span>
     </header>
   );
+}
+
+/**
+ * 快門被捲出畫面（或在小螢幕上被底部導覽蓋住）時，在 <html> 上標 data-shutter-away，
+ * 底部導覽中間的「回到相機」鍵就用 CSS 淡入（AppNav／globals.css .nav-shutter）。
+ * 只在跨過門檻時觸發一次，捲動中完全不跑 JS。
+ */
+function useShutterDock(ref: React.RefObject<HTMLElement | null>, active: boolean) {
+  useEffect(() => {
+    const el = ref.current;
+    const root = document.documentElement;
+    if (!active || !el || typeof IntersectionObserver === "undefined") return;
+    // 底部導覽的高度（含安全區）：從 CSS 變數量一次就好
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;visibility:hidden;height:var(--app-nav-h)";
+    document.body.appendChild(probe);
+    const navH = Math.round(probe.getBoundingClientRect().height) || 84;
+    probe.remove();
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.intersectionRatio < 0.5) root.dataset.shutterAway = "";
+        else delete root.dataset.shutterAway;
+      },
+      { rootMargin: `0px 0px -${navH - 30}px 0px`, threshold: [0, 0.5, 1] }
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      delete root.dataset.shutterAway;
+    };
+  }, [ref, active]);
 }
 
 function FrameButton({

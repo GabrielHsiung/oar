@@ -2,6 +2,7 @@
 
 import { ArrowUp, Ellipsis, MessageCircle, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { SafetySheet } from "@/components/safety/SafetySheet";
 import { Avatar } from "@/components/ui/Avatar";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
@@ -46,6 +47,7 @@ export function CommentRow({
   const { actions } = usePrototype();
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
+  const [safety, setSafety] = useState(false);
   const author = getProfile(state, comment.userId);
   const name = author?.displayName ?? "成員";
   const mine = comment.userId === state.currentUserId;
@@ -71,6 +73,16 @@ export function CommentRow({
         <div className="flex items-baseline gap-2">
           <p className={cn("truncate font-semibold text-ink-900", compact ? "text-[14px]" : "text-[15px]")}>{mine ? `${name}（我）` : name}</p>
           <span className="tabular shrink-0 text-[12px] text-ink-500">{postTime(comment.createdAt)}</span>
+          {!mine && !compact && (
+            <button
+              type="button"
+              onClick={() => setSafety(true)}
+              aria-label="留言選項"
+              className="-my-2 ml-auto inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-300 active:bg-sand-100"
+            >
+              <Ellipsis size={18} aria-hidden />
+            </button>
+          )}
           {canDelete && !confirming && (
             <button
               type="button"
@@ -90,6 +102,15 @@ export function CommentRow({
         >
           {comment.content}
         </p>
+        {!mine && !compact && (
+          <SafetySheet
+            open={safety}
+            onClose={() => setSafety(false)}
+            userId={comment.userId}
+            name={name}
+            target={{ kind: "comment", id: comment.id, roomId: comment.roomId }}
+          />
+        )}
         {confirming && (
           <div className="anim-in mt-2 flex items-center gap-2">
             <span className="flex-1 text-[13px] text-ink-500">刪除這則留言？</span>

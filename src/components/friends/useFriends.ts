@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { getMyRooms, getProfile, getTask, snapFeed, type FeedPost } from "@/lib/selectors";
+import { getMyRooms, getProfile, getTask, hiddenUsers, snapFeed, type FeedPost } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { ID, Profile, PrototypeState, Task, TaskSession } from "@/lib/types";
 
@@ -96,8 +96,9 @@ export function computeFriends(s: PrototypeState, now: number, seenReady: boolea
   const rooms = getMyRooms(s).filter((r) => r.status === "active");
   const roomSet = new Set(rooms.map((r) => r.id));
   const byUser = new Map<ID, ID[]>();
+  const hidden = hiddenUsers(s); // 封鎖（雙向）的人不出現在朋友列
   for (const m of s.members) {
-    if (m.userId === me || !roomSet.has(m.roomId)) continue;
+    if (m.userId === me || !roomSet.has(m.roomId) || hidden.has(m.userId)) continue;
     const list = byUser.get(m.userId) ?? [];
     if (!list.includes(m.roomId)) list.push(m.roomId);
     byUser.set(m.userId, list);

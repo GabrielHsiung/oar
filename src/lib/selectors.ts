@@ -3,7 +3,7 @@
  * Phase 2 時，共同進度改由資料庫 view / RPC 計算（PRD §15：不完全信任前端數字），
  * 但計算規則必須與這裡一致。
  */
-import { addDays, diffDays, eachDay, fromDateKey, journeyLength, toDateKey, todayKey } from "./dates";
+import { addDays, diffDays, eachDay, fromDateKey, journeyLength, todayKey } from "./dates";
 import type {
   ISOTime,
   ActivityLog,
@@ -67,7 +67,7 @@ function indexBy<T>(arr: readonly T[], name: string, keyOf: (x: T) => string): M
 const NONE: never[] = [];
 
 /** ISO 時間（UTC）→ 使用者本地的日期。不要用 createdAt.slice(0, 10)：台灣凌晨 0–8 點會變成前一天 */
-export const localDateOf = (iso: ISOTime): DateKey => (iso ? toDateKey(new Date(iso)) : "");
+export const localDateOf = (iso: ISOTime): DateKey => (iso ? todayKey(new Date(iso)) : "");
 
 export const getRoom = (s: PrototypeState, roomId: ID): Room | undefined => s.rooms.find((r) => r.id === roomId);
 
@@ -396,13 +396,15 @@ export function cumulativeDelta(s: PrototypeState, taskId: ID, userId: ID, date:
 /* ───────── 聊天與通知 ───────── */
 
 export function roomMessages(s: PrototypeState, roomId: ID) {
-  return s.messages.filter((m) => m.roomId === roomId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const hidden = hiddenUsers(s);
+  return s.messages.filter((m) => m.roomId === roomId && !hidden.has(m.userId)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 /** 我收到的通知（新到舊） */
 export function myNotifications(s: PrototypeState, roomId?: ID) {
+  const hidden = hiddenUsers(s);
   return s.notifications
-    .filter((n) => n.targetUserId === s.currentUserId && (!roomId || n.roomId === roomId))
+    .filter((n) => n.targetUserId === s.currentUserId && (!roomId || n.roomId === roomId) && !(n.senderId && hidden.has(n.senderId)))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
@@ -633,8 +635,10 @@ export function likedByMe(s: PrototypeState, kind: PostKind, targetId: ID) {
 }
 
 export function commentsOf(s: PrototypeState, kind: PostKind, targetId: ID) {
+  const hidden = hiddenUsers(s);
+  const reported = reportedIds(s);
   return (indexBy(s.postComments, "target", (c) => `${c.targetKind}|${c.targetId}`).get(`${kind}|${targetId}`) ?? NONE)
-    .slice()
+    .filter((c) => !hidden.has(c.userId) && !reported.has(c.id))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
@@ -818,6 +822,36 @@ export function missedDays(s: PrototypeState, roomId: ID, userId: ID = s.current
   });
 }
 
+/* ───────── 封鎖與檢舉（v14）：只影響「看得到的照片與文字」，不影響進度計算 ───────── */
+
+/** 雙向封鎖的人（我封鎖的＋封鎖我的） */
+export function hiddenUsers(s: PrototypeState): Set<ID> {
+  return memo(s, "hidden-users", () => {
+    const set = new Set<ID>(s.hiddenUserIds ?? []);
+    for (const b of s.blocks ?? []) if (b.blockerId === s.currentUserId) set.add(b.blockedId);
+    set.delete(s.currentUserId);
+    return set;
+  });
+}
+
+/** 我封鎖了這個人嗎（「已封鎖的人」、個人頁的按鈕用） */
+export function iBlocked(s: PrototypeState, userId: ID): boolean {
+  return (s.blocks ?? []).some((b) => b.blockerId === s.currentUserId && b.blockedId === userId);
+}
+
+/** 我檢舉過的貼文／留言 id（送出後馬上對自己隱藏） */
+export function reportedIds(s: PrototypeState): Set<ID> {
+  return memo(s, "reported", () => new Set((s.reports ?? []).filter((r) => r.targetType === "post" || r.targetType === "comment").map((r) => r.targetId)));
+}
+
+/** 我封鎖的人（新到舊，附個人資料） */
+export function myBlockedPeople(s: PrototypeState) {
+  return (s.blocks ?? [])
+    .filter((b) => b.blockerId === s.currentUserId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((b) => ({ ...b, profile: getProfile(s, b.blockedId) }));
+}
+
 /* ───────── 快門動態（v8）：像 Locket 的照片串 ───────── */
 
 export interface FeedPost {
@@ -842,11 +876,13 @@ export interface FeedPost {
 export function snapFeed(s: PrototypeState, roomId?: ID): FeedPost[] {
   return memo(s, `sf:${roomId ?? ""}`, () => {
   const myRooms = new Set(s.members.filter((m) => m.userId === s.currentUserId).map((m) => m.roomId));
+  const hidden = hiddenUsers(s);
+  const reported = reportedIds(s);
   const inScope = (rid: ID) => (roomId ? rid === roomId : myRooms.has(rid));
   const posts: FeedPost[] = [];
   const taskById = new Map(s.tasks.map((t) => [t.id, t]));
   for (const r of s.records) {
-    if (!inScope(r.roomId) || !(r.photo || r.startPhoto)) continue;
+    if (!inScope(r.roomId) || !(r.photo || r.startPhoto) || hidden.has(r.userId) || reported.has(r.id)) continue;
     const task = taskById.get(r.taskId) ?? null;
     if (task?.isPrivate && task.ownerId !== s.currentUserId) continue;
     posts.push({
@@ -865,7 +901,7 @@ export function snapFeed(s: PrototypeState, roomId?: ID): FeedPost[] {
     });
   }
   for (const j of s.journalEntries) {
-    if (!inScope(j.roomId) || !j.photo) continue;
+    if (!inScope(j.roomId) || !j.photo || hidden.has(j.userId) || reported.has(j.id)) continue;
     if (j.visibility !== "room" && j.userId !== s.currentUserId) continue;
     posts.push({
       kind: "journal",

@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { commentsOf, reactionsOf } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
 import type { ID, PostKind } from "@/lib/types";
+import { haptics } from "@/lib/haptics";
 
 export const QUICK_EMOJIS = ["❤️", "🔥", "👏", "🙏", "😂"];
 
@@ -51,7 +52,7 @@ export function ReactionBar({
   const react = (emoji: string) => {
     const r = actions.react(roomId, kind, targetId, emoji);
     if (!r.ok) toast(r.error, "error");
-    else navigator.vibrate?.(8);
+    else haptics.light();
   };
 
   const customMine = myEmoji && !QUICK_EMOJIS.includes(myEmoji) ? myEmoji : null;

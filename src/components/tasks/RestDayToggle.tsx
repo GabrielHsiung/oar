@@ -5,6 +5,7 @@ import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { todayKey } from "@/lib/dates";
 import { usePrototype } from "@/lib/store/prototype-store";
+import { haptics } from "@/lib/haptics";
 
 /** D-6 今天是休息日：AppBar 右側的圓形切換鈕（開啟時 sun 色） */
 export function useResting(roomId: string): boolean {
@@ -21,7 +22,10 @@ export function RestDayToggle({ roomId }: { roomId: string }) {
   const toggle = () => {
     const r = actions.setRestToday(roomId, !resting);
     if (!r.ok) toast(r.error, "error");
-    else toast(resting ? "已取消休息日，隨時可以出發" : "今天好好休息，明天再一起划", "info");
+    else {
+      haptics.light();
+      toast(resting ? "已取消休息日，隨時可以出發" : "今天好好休息，明天再一起划", "info");
+    }
   };
 
   return (

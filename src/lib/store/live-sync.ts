@@ -23,8 +23,9 @@
  * - 差異 insert 重送時一律「id 已存在就略過」；update／delete 本來就冪等；做到第幾步會存起來，重送從那裡接著做。
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { effectiveTimeZone } from "../dates";
 import type { PrototypeState } from "../types";
-import { buildBaseActions, fail, type JoinResult, type PrototypeActions, type Result } from "./actions";
+import { APP_VERSION, appPlatform, buildBaseActions, checkFeedback, fail, type JoinResult, type PrototypeActions, type Result } from "./actions";
 import { diffStates, type SyncOp } from "./diff";
 import { fromPublicRoom, toRecord, type Row } from "./mappers";
 import {
@@ -543,6 +544,43 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
     addPlanItems: guard(base.addPlanItems),
     setChecklistItemDate: guard(base.setChecklistItemDate),
     archiveRoom: guard(base.archiveRoom),
+    blockUser: guard(base.blockUser),
+    unblockUser: guard(base.unblockUser),
+    report: guard(base.report),
+    async submitFeedback(input) {
+      const uid = me();
+      if (!uid) return needLogin;
+      const bad = checkFeedback(input);
+      if (bad) return fail(bad);
+      if (isOffline()) return fail("現在沒有網路，連上之後再送一次。");
+      const { error } = await engine.client.from("feedback").insert({
+        user_id: uid,
+        kind: input.kind,
+        stars: input.kind === "rating" ? input.stars : (input.stars ?? null),
+        message: (input.message ?? "").trim(),
+        photo: input.photo ?? null,
+        app_version: APP_VERSION,
+        platform: appPlatform(),
+      });
+      if (error) return fail("沒有送出去，等一下再試一次。");
+      return { ok: true };
+    },
+    async deleteAccount() {
+      const uid = me();
+      if (!uid) return needLogin;
+      if (isOffline()) return fail("刪除帳號需要網路，連上之後再試一次。");
+      // 先刪自己的照片檔（storage 不能用 SQL 刪）；盡力就好，最多等 8 秒
+      const snap = engine.get();
+      const roomIds = [...new Set(snap.members.filter((m) => m.userId === uid).map((m) => m.roomId))];
+      // 房間封面留著（房間會交給下一位房主）
+      const keep = new Set(snap.rooms.map((r) => r.coverPhoto?.startsWith("sb:") ? r.coverPhoto.slice(3) : "").filter(Boolean));
+      await Promise.race([removeOwnPhotos(engine.client, uid, roomIds, keep), new Promise((r) => setTimeout(r, 8000))]).catch(() => undefined);
+      const { error } = await engine.client.rpc("delete_my_account");
+      if (error) return fail("刪除沒有成功，請再試一次。如果一直失敗，請寫信給我們。");
+      clearCachedSnapshots();
+      await engine.client.auth.signOut().catch(() => undefined);
+      return { ok: true };
+    },
     leaveRoom(roomId) {
       if (!me()) return needLogin;
       // 在這個房間計時中就退出：伺服器上的計時也要取消，不然之後任何任務都會卡在「還有其他任務在計時中」
@@ -637,7 +675,7 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
       const cur = prev.sessions.find((x) => x.userId === me());
       if (!cur) return base.finishTimer(opts);
       const r = localOnly(() => base.finishTimer(opts));
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const tz = effectiveTimeZone();
       if (!r.ok || !r.recordId) {
         // 不到 1 分鐘：伺服器一樣只刪掉計時、不存紀錄
         engine.enqueue({ kind: "finish", tz, main: null, ops: [] });
@@ -707,6 +745,27 @@ export function buildLiveActions(engine: LiveSync): PrototypeActions {
       engine.requestReload(0);
     },
   };
+}
+
+/** 刪帳號前：刪掉自己上傳的照片檔（頭像、回饋截圖、各房間裡自己的照片） */
+async function removeOwnPhotos(client: SupabaseClient, uid: string, roomIds: string[], keep: Set<string>) {
+  const bucket = client.storage.from("photos");
+  for (const folder of [`avatars/${uid}`, `feedback/${uid}`, ...roomIds.map((r) => `${r}/${uid}`)]) {
+    // 刪掉的不會再列出來；留著的（封面）用 offset 跳過
+    let kept = 0;
+    for (let round = 0; round < 20; round++) {
+      const { data, error } = await bucket.list(folder, { limit: 100, offset: kept });
+      if (error || !data?.length) break;
+      const all = data.map((f) => `${folder}/${f.name}`);
+      const paths = all.filter((p) => !keep.has(p));
+      kept += all.length - paths.length;
+      if (paths.length) {
+        const { error: rmError } = await bucket.remove(paths);
+        if (rmError) break;
+      }
+      if (data.length < 100) break;
+    }
+  }
 }
 
 /* ───────── 快照快取：開 App 先顯示上次的資料，不用等網路 ───────── */

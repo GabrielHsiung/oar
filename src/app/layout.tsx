@@ -10,6 +10,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // 像原生 App：不能縮放（也避免 iOS 點輸入框時自動放大）
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
   themeColor: "#f5f9fd",
 };

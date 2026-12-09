@@ -77,7 +77,8 @@ export function createSeed(now: Date = new Date()): PrototypeState {
   const ME = "u-me";
   const profiles: Profile[] = [
     { id: ME, displayName: "以約", avatarTone: "sea", avatarPhoto: null, bio: "一步一步，一起往前。" },
-    { id: "u-ming", displayName: "小明", avatarTone: "leaf", avatarPhoto: null, bio: "" },
+    // 小明是 Plus、用拍立得相框（示範「我的相框」別人看起來的樣子）
+    { id: "u-ming", displayName: "小明", avatarTone: "leaf", avatarPhoto: null, bio: "", plan: "plus", frame: "polaroid" },
     { id: "u-hua", displayName: "小華", avatarTone: "sun", avatarPhoto: null, bio: "" },
     { id: "u-mei", displayName: "小美", avatarTone: "coral", avatarPhoto: null, bio: "" },
     { id: "u-zhe", displayName: "阿哲", avatarTone: "sand", avatarPhoto: null, bio: "" },
@@ -1017,5 +1018,8 @@ export function createSeed(now: Date = new Date()): PrototypeState {
     quizzes,
     quizQuestions,
     quizAnswers,
+    blocks: [],
+    reports: [],
+    hiddenUserIds: [],
   };
 }

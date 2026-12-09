@@ -8,6 +8,7 @@ import { ProfileAvatar } from "@/components/ui/Avatar";
 import { cn } from "@/lib/cn";
 import { getProfile } from "@/lib/selectors";
 import { usePrototype } from "@/lib/store/prototype-store";
+import { haptics } from "@/lib/haptics";
 
 /** 顯示 App 層底部導覽的頁面（房間裡有自己的 RoomShell 導覽，不顯示） */
 const SHOW_ON = new Set(["/snap", "/rooms", "/me", "/explore"]);
@@ -51,8 +52,19 @@ export function AppNav() {
             </li>
             <li className="flex justify-center">
               {onSnap ? (
-                /* 相機頁：中間的快門由相機頁自己畫（浮起來當快門，往下滑收回），這裡留空位 */
-                <span aria-hidden className="h-12 w-[4.5rem]" />
+                /* 相機頁：快門在方框下緣。快門被捲出畫面時（<html data-shutter-away>），
+                   這顆「回到相機」鍵用 CSS 淡入放大；點一下平滑捲回相機 */
+                <button
+                  type="button"
+                  aria-label="回到相機"
+                  onClick={() => {
+                    haptics.light();
+                    window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+                  }}
+                  className="nav-shutter press bg-snap relative -mt-9 inline-flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full text-white shadow-[0_10px_24px_rgb(31_149_242/0.42)] ring-[5px] ring-mist focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sea-500"
+                >
+                  <Camera size={30} strokeWidth={2.2} aria-hidden />
+                </button>
               ) : (
                 <Link
                   href="/snap"

@@ -3,6 +3,7 @@
 import { Check, ChevronRight, Circle, CircleDot, Hand, Moon, Play, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { SafetySheet } from "@/components/safety/SafetySheet";
 import { StreakChip } from "@/components/streak/StreakBadge";
 import { Pill, ProgressRing, type Tone } from "@/components/ui/App";
 import { Avatar } from "@/components/ui/Avatar";
@@ -196,6 +197,7 @@ function NudgePanel({ roomId, userId, name, onSent }: { roomId: string; userId: 
 function MemberSheet({ room, row, onClose }: { room: Room; row: Row | null; onClose: () => void }) {
   const { state, actions } = usePrototype();
   const toast = useToast();
+  const [safety, setSafety] = useState(false);
   const t = row?.t;
   const canCheer = !!row && !row.isMe && room.status === "active";
   const timing = t?.session ? getTask(state, t.session.taskId)?.title : undefined;
@@ -300,6 +302,20 @@ function MemberSheet({ room, row, onClose }: { room: Room; row: Row | null; onCl
                 );
               })}
             </div>
+          )}
+
+          {/* 個人頁上的檢舉／封鎖：放最下面、小小的，不搶戲 */}
+          {!row.isMe && (
+            <button
+              type="button"
+              onClick={() => setSafety(true)}
+              className="mx-auto mt-5 block rounded-full px-3 py-1.5 text-[13px] font-medium text-ink-500 active:bg-sand-100"
+            >
+              檢舉或封鎖{row.name}
+            </button>
+          )}
+          {!row.isMe && (
+            <SafetySheet open={safety} onClose={() => setSafety(false)} onDone={onClose} userId={t.member.userId} name={row.name} />
           )}
         </div>
       )}
