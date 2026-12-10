@@ -30,6 +30,13 @@ echo "::endgroup::"
 if [ -n "${E2E_WM_SIZE:-}" ]; then adb shell wm size "$E2E_WM_SIZE"; fi
 if [ -n "${E2E_WM_DENSITY:-}" ]; then adb shell wm density "$E2E_WM_DENSITY"; fi
 
+# 模擬器剛開機時系統 App（Pixel Launcher 等）常跳「isn't responding」對話框蓋住整個畫面：關掉錯誤／ANR 對話框，等系統穩定
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put secure anr_show_background 0 || true
+adb shell input keyevent 82 || true
+sleep 25
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
+
 # 動畫全關（模擬器上比較穩），螢幕不要睡
 adb shell settings put global window_animation_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true

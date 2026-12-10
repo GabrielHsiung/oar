@@ -10,6 +10,19 @@ appId: app.paipai.social
       id: "tab-camera"
     timeout: 25000
     optional: true
+# 系統「某某 App 沒有回應」對話框（模擬器常見）：按「等待」
+- runFlow:
+    when:
+      visible: ".*isn.t responding|.*沒有回應"
+    commands:
+      - tapOn:
+          text: "Wait|等待"
+          optional: true
+      - extendedWaitUntil:
+          visible:
+            id: "tab-camera"
+          timeout: 15000
+          optional: true
 - runFlow:
     when:
       notVisible:
