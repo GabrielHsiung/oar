@@ -741,6 +741,16 @@ export function buildEngineActions(engine: LiveEngine): PrototypeActions {
       shiftMine(off);
     }
   };
+  /** 伺服器時鐘的時間（沒給或在未來＝現在） */
+  const pastServerIso = (at: string | undefined) => {
+    const now = engine.serverNowIso();
+    const t = at ? Date.parse(at) : NaN;
+    return Number.isFinite(t) && t < Date.parse(now) ? new Date(t).toISOString() : now;
+  };
+  /** base actions 在 onDeviceClock 裡跑：時間要換成裝置時鐘 */
+  const toDeviceIso = (serverIso: string) => new Date(Date.parse(serverIso) - engine.clockOffsetMs).toISOString();
+  /** 繼續：本地夾過之後真正記下的時間（已換回伺服器時鐘；伺服器也會再夾一次） */
+  const resumedAtOf = (fallback: string) => engine.get().sessions.find((x) => x.userId === me())?.resumedAt ?? fallback;
   const needLogin = fail("請先登入。");
   const guard =
     <A extends unknown[], R>(fn: (...args: A) => R) =>
@@ -905,18 +915,19 @@ export function buildEngineActions(engine: LiveEngine): PrototypeActions {
         });
       return r;
     },
-    pauseTimer() {
+    // at（選填，伺服器時鐘＝state.sessions 的時鐘）：番茄鐘在背景時到點，回前景補暫停／繼續在那一刻
+    pauseTimer(at) {
       if (!me()) return needLogin;
-      const at = engine.serverNowIso();
-      const r = onDeviceClock(() => base.pauseTimer());
-      if (r.ok) engine.rpc("pause_timer_v2", { p_at: at });
+      const serverAt = pastServerIso(at);
+      const r = onDeviceClock(() => base.pauseTimer(toDeviceIso(serverAt)));
+      if (r.ok) engine.rpc("pause_timer_v2", { p_at: serverAt });
       return r;
     },
-    resumeTimer() {
+    resumeTimer(at) {
       if (!me()) return needLogin;
-      const at = engine.serverNowIso();
-      const r = onDeviceClock(() => base.resumeTimer());
-      if (r.ok) engine.rpc("resume_timer_v2", { p_at: at });
+      const serverAt = pastServerIso(at);
+      const r = onDeviceClock(() => base.resumeTimer(toDeviceIso(serverAt)));
+      if (r.ok) engine.rpc("resume_timer_v2", { p_at: resumedAtOf(serverAt) });
       return r;
     },
     finishTimer(opts = {}) {

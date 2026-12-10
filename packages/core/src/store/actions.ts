@@ -79,6 +79,15 @@ export function firstGrapheme(text: string): string {
 export const demoUid = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 export const nowIso = () => new Date().toISOString();
 
+/** 暫停／繼續的時間：沒給＝現在；夾在 [這段開始, 現在]（不讓累積變負、不跑到未來）。回傳 ms */
+export function clampAt(at: string | null | undefined, notBefore: string | null | undefined): number {
+  const now = Date.now();
+  const t = at ? Date.parse(at) : NaN;
+  if (!Number.isFinite(t)) return now;
+  const lo = notBefore ? Date.parse(notBefore) : -Infinity;
+  return Math.min(now, Math.max(t, Number.isFinite(lo) ? lo : -Infinity));
+}
+
 export type JoinResult = Result & { roomId?: ID; roomName?: string };
 
 export interface NewTaskInput {
@@ -188,8 +197,12 @@ export interface PrototypeActions {
   /* 計時（PRD §6.1） */
   /** opts：出發照與一句話（拍照開始計時） */
   startTimer(roomId: ID, taskId: ID, opts?: { photo?: string | null; note?: string }): Result;
-  pauseTimer(): Result;
-  resumeTimer(): Result;
+  /**
+   * at（選填）：暫停／繼續「發生的時間」（ISO，和 state.sessions 同一個時鐘）。給番茄鐘補算用：
+   * App 在背景時專注時間到了，回前景才補暫停，時間要算在那一刻（不能早於這段開始、不能晚於現在）。
+   */
+  pauseTimer(at?: string): Result;
+  resumeTimer(at?: string): Result;
   /** 結束並存成一筆紀錄；回傳存下的分鐘數 */
   finishTimer(opts?: FinishTimerOptions): Result & { minutes?: number; recordId?: ID };
   cancelTimer(): Result;
@@ -562,19 +575,21 @@ export function buildBaseActions(
       });
       return ok;
     },
-    pauseTimer() {
+    pauseTimer(at) {
       const s = get();
       const cur = s.sessions.find((x) => x.userId === me());
       if (!cur || cur.status !== "running") return fail("沒有進行中的計時。");
-      const paused = { ...cur, accumulatedSeconds: sessionElapsedSeconds(cur), resumedAt: null, status: "paused" as const };
+      const when = clampAt(at, cur.resumedAt);
+      const paused = { ...cur, accumulatedSeconds: sessionElapsedSeconds(cur, new Date(when)), resumedAt: null, status: "paused" as const };
       commit({ ...s, sessions: s.sessions.map((x) => (x.id === cur.id ? paused : x)) });
       return ok;
     },
-    resumeTimer() {
+    resumeTimer(at) {
       const s = get();
       const cur = s.sessions.find((x) => x.userId === me());
       if (!cur || cur.status !== "paused") return fail("沒有暫停中的計時。");
-      commit({ ...s, sessions: s.sessions.map((x) => (x.id === cur.id ? { ...x, status: "running", resumedAt: nowIso() } : x)) });
+      const when = new Date(clampAt(at, null)).toISOString();
+      commit({ ...s, sessions: s.sessions.map((x) => (x.id === cur.id ? { ...x, status: "running", resumedAt: when } : x)) });
       return ok;
     },
     finishTimer(opts = {}) {

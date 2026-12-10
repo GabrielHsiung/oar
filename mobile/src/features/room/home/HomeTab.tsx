@@ -1,5 +1,5 @@
 /**
- * 房間首頁段（RN-UX §6.2）上→下：今天團隊、照片（橫捲不自動播）、共同進度、初衷、回顧／小測驗、動態。
+ * 房間首頁段（RN-UX §6.2）上→下：今天團隊、照片（橫捲不自動播）、共同進度、初衷、回顧／小測驗（原生 /room/[id]/quiz/…）、動態。
  * 每個區塊沒有內容時就不出現（照片沒有→一張「拍第一張」細卡）。
  */
 import { memo, useEffect, useMemo, useState } from "react";
@@ -32,7 +32,6 @@ import { usePendingHidden } from "@/features/social/pendingDelete";
 import { PokeSheet, type PokePerson } from "@/features/social/PokeSheet";
 import { postTime } from "@/features/social/time";
 import { haptics } from "@/lib/haptics";
-import { openWeb } from "@/lib/web";
 import { palette, radii, shadow, useTheme } from "@/theme";
 import { dur, spring } from "@/theme/motion";
 import { Avatar } from "@/ui/Avatar";
@@ -154,31 +153,81 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap }
         </Animated.View>
       )}
 
-      {openQuiz && (
-        <PressableScale
-          haptic="light"
-          scaleTo={0.98}
-          onPress={() => openWeb(`/r/${room.id}/quiz/${openQuiz.id}`)}
-          style={[styles.card, styles.rowCard, { backgroundColor: palette.sun100 }]}
-          accessibilityLabel={`小回顧：${openQuiz.title}`}
-        >
-          <Text style={{ fontSize: 26 }}>📝</Text>
-          <View style={{ flex: 1 }}>
-            <Text variant="bodyStrong" numberOfLines={1}>
-              {openQuiz.title}
-            </Text>
-            <Text variant="caption" color="textMuted">
-              房主出了一份小回顧，花一分鐘想一想
-            </Text>
-          </View>
-          <ChevronRight size={20} color={c.textMuted} />
-        </PressableScale>
-      )}
+      <QuizCard room={room} openQuizId={openQuiz?.id ?? null} admin={admin} />
 
       <Activities room={room} profiles={profiles} />
 
       <PokeSheet person={poke} onClose={() => setPoke(null)} />
       <CommentsSheet target={comments} onClose={() => setComments(null)} />
+    </View>
+  );
+});
+
+/* ───────── 回顧／小測驗 ───────── */
+
+const openQuizRoute = (roomId: string, quizId: string) => router.push({ pathname: "/room/[roomId]/quiz/[quizId]", params: { roomId, quizId } } as Href);
+
+/**
+ * 有開放、我還沒作答的 → 黃色大卡「房主出了一份小回顧」；都交了 → 最新一份「看看大家怎麼答」細卡；
+ * 房主另外有「＋ 出一份小回顧」。都沒有就不出現。
+ */
+const QuizCard = memo(function QuizCard({ room, openQuizId, admin }: { room: Room; openQuizId: string | null; admin: boolean }) {
+  const { c } = useTheme();
+  const state = useData(selectState)!;
+  const quizzes = roomQuizzes(state, room.id);
+  const open = openQuizId ? quizzes.find((q) => q.id === openQuizId) : null;
+  const latest = !open ? quizzes[0] : null;
+  if (!open && !latest && !(admin && room.status === "active")) return null;
+  const score = latest ? quizScore(state, latest.id) : null;
+  return (
+    <View style={{ gap: 10, marginTop: 18 }}>
+      {open && (
+        <PressableScale haptic="light" scaleTo={0.98} onPress={() => openQuizRoute(room.id, open.id)} style={[styles.card, styles.rowCard, { backgroundColor: palette.sun100 }]} accessibilityLabel={`小回顧：${open.title}`}>
+          <Text style={{ fontSize: 26 }}>📝</Text>
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong" numberOfLines={1}>
+              {open.title}
+            </Text>
+            <Text variant="caption" color="textMuted">
+              {open.createdBy === state.currentUserId ? "你出的小回顧，自己也可以作答" : "房主出了一份小回顧，花一分鐘想一想"}
+            </Text>
+          </View>
+          <ChevronRight size={20} color={c.textMuted} />
+        </PressableScale>
+      )}
+      {latest && (
+        <PressableScale haptic="light" scaleTo={0.98} onPress={() => openQuizRoute(room.id, latest.id)} style={[styles.card, styles.rowCard, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel={`${latest.title}，看看大家怎麼答`}>
+          <Text style={{ fontSize: 24 }}>💬</Text>
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong" numberOfLines={1}>
+              {latest.title}
+            </Text>
+            <Text variant="caption" color="textMuted">
+              {score?.submitted ? (score.choiceTotal ? `答對 ${score.correct}/${score.choiceTotal}・看看大家怎麼答` : "看看大家怎麼答") : "看看大家怎麼答"}
+            </Text>
+          </View>
+          <ChevronRight size={20} color={c.textFaint} />
+        </PressableScale>
+      )}
+      {admin && room.status === "active" && (
+        <PressableScale
+          haptic="light"
+          scaleTo={0.98}
+          onPress={() => router.push({ pathname: "/room/[roomId]/quiz/new", params: { roomId: room.id } } as Href)}
+          style={[styles.card, styles.rowCard, styles.dashed, { borderColor: c.line }]}
+          accessibilityLabel="出一份小回顧"
+        >
+          <Text style={{ fontSize: 22 }}>✍️</Text>
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong" style={{ fontSize: 15 }}>
+              ＋ 出一份小回顧
+            </Text>
+            <Text variant="caption" color="textMuted">
+              選擇題或反思題，一起回頭看看這一週
+            </Text>
+          </View>
+        </PressableScale>
+      )}
     </View>
   );
 });
@@ -346,6 +395,7 @@ const styles = StyleSheet.create({
   h: { paddingHorizontal: 20, marginBottom: 10 },
   card: { marginHorizontal: 16, marginTop: 18, borderRadius: radii.card, padding: 18 },
   rowCard: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 0 },
+  dashed: { borderWidth: 1.5, borderStyle: "dashed", paddingVertical: 14 },
   rowCardInner: { flexDirection: "row", alignItems: "center", gap: 12 },
   titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   bigRow: { flexDirection: "row", alignItems: "baseline", gap: 8, marginTop: 6 },

@@ -13,7 +13,18 @@ import { spring } from "@/theme/motion";
  *
  *   <Sheet open={open} onClose={() => setOpen(false)}>…</Sheet>
  */
-export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+export function Sheet({
+  open,
+  onClose,
+  children,
+  horizontalContent,
+}: {
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  /** 內容有橫向捲動（轉盤）：左右滑時不要被面板的下拖手勢搶走 */
+  horizontalContent?: boolean;
+}) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -44,6 +55,8 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
       onDismiss={onClose}
       enableDynamicSizing
       enablePanDownToClose
+      activeOffsetY={horizontalContent ? [-12, 12] : undefined}
+      failOffsetX={horizontalContent ? [-10, 10] : undefined}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
       android_keyboardInputMode="adjustResize"

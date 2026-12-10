@@ -5,17 +5,19 @@
  * - 打勾：大勾勾（spring.bouncy＋Success）
  * - 清單：項目列（點圈勾選）；每日計畫的項目顯示日期；「＋ 新增項目」在列表尾；項目「⋯」改名／改日期／刪除
  * - 自由：「寫下今天做了什麼」
+ * - 時間型右上「一般｜🍅 番茄」：切換不開始、不重置（v10 #2）；番茄中大數字是這一階段的倒數，下面一列可以開設定／跳過休息
  * 每張卡「⋯」：編輯、只有這天、複製到某天、刪除。今天的紀錄列在卡片下面，刪紀錄＝立刻藏起來＋5 秒復原。
  */
-import { memo, useEffect } from "react";
+import { memo, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring } from "react-native-reanimated";
-import { Check, Ellipsis, Lock, Pause, Play, Plus, X } from "lucide-react-native";
+import { Check, Ellipsis, Lock, Pause, Play, Plus, SkipForward, X } from "lucide-react-native";
 import { todayKey } from "@paipai/core/dates";
 import { formatAmount, formatMinutes, formatNumber } from "@paipai/core/format";
 import { scheduleLabel, type TaskDayProgress } from "@paipai/core/selectors";
 import type { ChecklistItem, ID, Task, TaskRecord, TaskSession } from "@paipai/core/types";
 import { ElapsedText } from "@/features/camera/ElapsedText";
+import { PomoCountdown, PomodoroSheet, PomoModeSwitch, PomoStrip, usePomodoro } from "@/features/pomodoro";
 import { haptics } from "@/lib/haptics";
 import { palette, radii, shadow, useTheme } from "@/theme";
 import { dur, spring } from "@/theme/motion";
@@ -94,6 +96,7 @@ export const TaskCard = memo(function TaskCard({ m, h, accent, offsetMs, stateRe
             </Text>
           )}
         </View>
+        {kind === "time" && !m.readOnly && !m.future && !m.busyElsewhere && <PomoModeSwitch taskId={task.id} session={m.session} dark={dark} />}
         <PressableScale haptic="select" onPress={() => h.menu(task)} hitSlop={10} accessibilityLabel={`${task.title} 更多`} style={styles.more}>
           <Ellipsis size={20} color={muted} />
         </PressableScale>
@@ -152,30 +155,7 @@ function TimeBody({ m, h, accent, offsetMs, fg, muted }: { m: TaskCardModel; h: 
   const { c } = useTheme();
   const { task, progress: p, session } = m;
   const target = p.target;
-  if (session) {
-    const paused = session.status === "paused";
-    return (
-      <View style={styles.timeRow}>
-        <View style={{ flex: 1 }}>
-          <Text variant="micro" style={{ color: paused ? palette.sun400 : palette.coral400 }}>
-            {paused ? "⏸ 休息一下" : "● 前進中"}
-          </Text>
-          <ElapsedText session={session} offsetMs={offsetMs} style={{ color: fg, fontSize: 34, lineHeight: 40, fontWeight: "800" }} />
-          <Text variant="caption" style={{ color: muted }}>
-            今天已累積 {formatMinutes(p.value)}
-          </Text>
-        </View>
-        <PressableScale onPress={paused ? h.resume : h.pause} haptic="light" style={[styles.smallRound, { backgroundColor: "rgba(255,255,255,0.14)" }]} accessibilityLabel={paused ? "繼續" : "暫停"}>
-          {paused ? <Play size={20} color="#fff" fill="#fff" /> : <Pause size={20} color="#fff" fill="#fff" />}
-        </PressableScale>
-        <RoundButton onPress={() => h.finish(task)} color={palette.coral400} label="抵達">
-          <Text variant="bodyStrong" style={{ color: "#fff" }}>
-            抵達
-          </Text>
-        </RoundButton>
-      </View>
-    );
-  }
+  if (session) return <RunningTime m={m} h={h} session={session} offsetMs={offsetMs} fg={fg} muted={muted} />;
   const ratio = target > 0 ? Math.min(1, p.value / target) : 0;
   return (
     <View style={styles.timeRow}>
@@ -198,6 +178,50 @@ function TimeBody({ m, h, accent, offsetMs, fg, muted }: { m: TaskCardModel; h: 
           {m.busyElsewhere ? <Lock size={22} color="#fff" /> : <Play size={26} color={palette.ink900} fill={palette.ink900} style={{ marginLeft: 3 }} />}
         </RoundButton>
       )}
+    </View>
+  );
+}
+
+/** 計時中（一般或番茄）：番茄時大數字＝這一階段的倒數，下面一列看輪數、開設定、跳過休息 */
+function RunningTime({ m, h, session, offsetMs, fg, muted }: { m: TaskCardModel; h: TaskCardHandlers; session: TaskSession; offsetMs: number; fg: string; muted: string }) {
+  const { task, progress: p } = m;
+  const pomo = usePomodoro(session);
+  const [sheet, setSheet] = useState(false);
+  const pst = pomo.active ? pomo.state : null;
+  const resting = !!pst && pst.phase !== "work";
+  const paused = session.status === "paused";
+  const big = { color: fg, fontSize: 34, lineHeight: 40, fontWeight: "800" as const };
+  return (
+    <View>
+      <View style={styles.timeRow}>
+        <View style={{ flex: 1 }}>
+          <Text variant="micro" style={{ color: resting ? palette.leaf300 : paused ? palette.sun400 : palette.coral400 }}>
+            {pst ? (pst.phase === "work" ? `🍅 第 ${pst.round} 輪${paused ? "・暫停" : "・專注中"}` : pst.phase === "break" ? "☕ 休息中" : "休息結束了") : paused ? "⏸ 休息一下" : "● 前進中"}
+          </Text>
+          {pst ? <PomoCountdown state={pst} session={session} offsetMs={pomo.offsetMs} style={big} /> : <ElapsedText session={session} offsetMs={offsetMs} style={big} />}
+          <Text variant="caption" style={{ color: muted }}>
+            {pst ? "已專注 " : ""}
+            {pst ? <ElapsedText session={session} offsetMs={offsetMs} style={{ color: muted, fontSize: 13, lineHeight: 18 }} /> : null}
+            {pst ? " · " : ""}今天已累積 {formatMinutes(p.value)}
+          </Text>
+        </View>
+        {resting ? (
+          <PressableScale onPress={pomo.nextRound} haptic={false} style={[styles.smallRound, { backgroundColor: palette.sun400 }]} accessibilityLabel="開始下一輪">
+            <SkipForward size={20} color={palette.ink900} />
+          </PressableScale>
+        ) : (
+          <PressableScale onPress={paused ? h.resume : h.pause} haptic="light" style={[styles.smallRound, { backgroundColor: "rgba(255,255,255,0.14)" }]} accessibilityLabel={paused ? "繼續" : "暫停"}>
+            {paused ? <Play size={20} color="#fff" fill="#fff" /> : <Pause size={20} color="#fff" fill="#fff" />}
+          </PressableScale>
+        )}
+        <RoundButton onPress={() => h.finish(task)} color={palette.coral400} label="抵達">
+          <Text variant="bodyStrong" style={{ color: "#fff" }}>
+            抵達
+          </Text>
+        </RoundButton>
+      </View>
+      {pst && <PomoStrip session={session} pomo={pomo} onSettings={() => setSheet(true)} style={{ alignSelf: "flex-start", marginTop: 10 }} />}
+      <PomodoroSheet open={sheet} onClose={() => setSheet(false)} session={session} title={task.title} />
     </View>
   );
 }

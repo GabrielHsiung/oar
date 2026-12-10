@@ -354,5 +354,34 @@ supabase functions deploy send-push --project-ref njycmcbibxgbeqhdksrp --no-veri
 - 沒有在實機收過推播（沒有 Firebase 專案與 Apple 帳號、本機沒有 Android SDK）；第一次請照上面步驟 7 測：前景橫幅、背景系統通知、點通知跳轉（含 App 被關掉時）、登出後不再收到。
 - Android 背景時是系統顯示 FCM 通知（notification＋data 訊息）；同一個 tag 會取代舊的那則。沒有做通知分組摘要、沒有 iOS 角標數字。
 - 「朋友剛拍了」的開關目前是每個旅程各自的（旅程設定 › 我的通知）；網頁版的房間通知設定還沒有這一列（網頁收到的推播也照這個設定）。
-- 設定頁「被敲時推播通知我」的說明文字還寫著「（推播開放後）」，這次只改了推播區塊，沒有動它。
+- ~~設定頁「被敲時推播通知我」的說明文字還寫著「（推播開放後）」~~ → 2026-12-10 改成依這台裝置的推播狀態顯示。
 - 出發照（計時開始）不會單獨送「朋友剛拍了」（已經有「夥伴開始了」通知）；抵達後的紀錄帶著照片才送。
+
+---
+
+## M2 收尾：原生補齊（2026-12-10）
+
+> 目標：除了法律文件／關於頁的「在瀏覽器打開」，App 裡不再用 openWeb。
+
+| 功能 | 檔案 | 重點 |
+|---|---|---|
+| 公開房間 `/explore` | `app/explore.tsx`、`src/features/explore/*` | 搜尋＋篩選膠囊（全部／有空位／快要出發／清單裡有的目標類型）、兩欄歪拍立得（Animated.ScrollView，依估計高度分欄）、骨架、預覽 Sheet（申請／取消申請／進房間／滿員）、到上限 → RoomLimitSheet、申請通過 Toast＋Success、`/explore?room=<id>` 深連結 |
+| 小測驗 | `app/room/[roomId]/quiz/[quizId].tsx`、`quiz/new.tsx`、`src/features/quiz/*` | 一題一頁作答、分數圓環＋全對彩帶、逐題回顧（正確答案作答後才有）、房主「全員結果」＋刪除；出題（選擇／反思、上下移、截止日、「用本週回顧產生」）。房間首頁卡片：待作答／最新一份／房主「＋ 出一份小回顧」 |
+| 旅程成果 | `app/room/[roomId]/summary.tsx`、`src/features/summary/*` | 封面視差、數字 CountUp、共同進度條、照片拼貼（回應最多＋第一張＋最後一張，每人最多 2 張）、夥伴（有紀錄天數環、貢獻、照片數，不排名）、里程碑、心得、重要時刻；成果卡用 view-shot 擷取 1080×1350 PNG → **expo-sharing**（新增依賴 `~58.0.24`，原生模組：下一支 APK 才有；iOS 沒有時退回 RN Share） |
+| 番茄鐘 | `src/features/pomodoro/*`；`camera/RunningOverlay.tsx`、`room/tasks/TaskCard.tsx` 小改 | 見下 |
+| 敲一下橫幅 | `src/features/social/PokeKnock.tsx`（`app/_layout.tsx` 掛一次） | useIncomingPoke 接走（不顯示預設橫幅）：卡片彈下來、海豹叩叩兩下＋「叩」泡泡、Light×2 觸感、往上滑關閉、點了照 route 去相機 |
+| 小工具 | `src/features/widgets/WidgetSync.tsx` | 前景收到 friend_posted → refresh() → publishFromState(force) |
+| 邀請碼預覽 | `src/features/room/join/JoinScreen.tsx` | 6 碼填完先呼叫 `preview_room_by_code`（v18）：拍立得掉下來＋人數＋「加入」；已在裡面／滿員／結束各有說明；RPC 拿不到就照舊直接加入 |
+
+### 番茄鐘
+- 純邏輯 `model.ts`（advance／upcoming／switchMode…），**全部從時間戳算**：App 在背景錯過的轉換，回前景時依序補上，暫停／繼續的時間算在「該發生的那一刻」。
+- 為此 core 的 `pauseTimer(at?)`／`resumeTimer(at?)` 多了選填的時間（伺服器時鐘 ISO；夾在 [這段開始, 現在]），引擎送 `pause_timer_v2／resume_timer_v2(p_at)`（v16 已經支援，**不用改資料庫**）。不給時行為和以前一樣（網頁不受影響）。測試：`live-engine.test.ts` 7e-2。
+- `PomodoroDriver`（`app/_layout.tsx`）：只設「下一次轉換」的 setTimeout，不每秒跑；計時／設定／回前景時重算；前景時 Toast＋Success 觸感。
+- 本機通知（`notify.ts`，`scheduleNotificationAsync` DATE trigger，Android 頻道 `timer`）：排接下來的專注結束／休息結束（自動接下一輪時往後排最多 8 個）；計劃沒變不重排；`data.kind = "pomodoro"` 的通知在前景時從 App 內橫幅攔掉，點了回相機。第一次打開番茄鐘時問一次通知權限。
+- 狀態存主 MMKV：`pomo:s:<sessionId>`、`pomo:prefs`（專注／休息分鐘、自動開始）、`pomo:task:<taskId>`（任務卡「一般｜番茄」切換，**切換不開始、不重置**）。
+- 橫向轉盤 `WheelPicker`：每格縮放／淡出／rotateY 都在 UI 執行緒；滑過一格 selection 觸感；放在 Sheet 裡時 Sheet 用 `horizontalContent`（左右滑不被下拖手勢搶走）。
+
+### 已知缺口
+- 沒有在實機跑過：轉盤在 Sheet 裡的手勢、view-shot＋expo-sharing、本機通知（Android 12+ 沒有精確鬧鐘權限時系統可能晚幾分鐘送；回到 App 時畫面一定是對的）。
+- 沒有每週回顧頁（網頁 /r/[roomId]/review）：小測驗從房間首頁進。
+- 成果卡沒有網頁版的船（統一成共同進度條，RN-UX「不用船的比喻」）。

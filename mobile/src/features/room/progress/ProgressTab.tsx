@@ -18,7 +18,7 @@ import { selectState, useData } from "@/data/store";
 import { CommentsSheet, type CommentTarget } from "@/features/social/CommentsSheet";
 import { PhotoImage } from "@/features/social/PhotoImage";
 import { postTime } from "@/features/social/time";
-import { openWeb } from "@/lib/web";
+import { router, type Href } from "expo-router";
 import { palette, radii, shadow, useTheme } from "@/theme";
 import { dur, ease } from "@/theme/motion";
 import { Avatar } from "@/ui/Avatar";
@@ -133,7 +133,7 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
   return (
     <View style={{ paddingTop: 12 }}>
       {room.status !== "active" && (
-        <PressableScale haptic="light" onPress={() => openWeb(`/r/${room.id}/summary`)} style={[styles.card, { backgroundColor: palette.leaf50 }]} accessibilityLabel="看旅程成果">
+        <PressableScale haptic="light" onPress={() => router.push({ pathname: "/room/[roomId]/summary", params: { roomId: room.id } } as Href)} style={[styles.card, { backgroundColor: palette.leaf50 }]} accessibilityLabel="看旅程成果">
           <Text variant="bodyStrong" style={{ color: palette.leaf600 }}>
             旅程完成 🎉 看成果 ›
           </Text>

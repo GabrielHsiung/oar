@@ -455,6 +455,34 @@ const goOnline = () => {
   await sleep(30);
   b.engine.setClockOffset(0);
 
+  // 7e-2. 番茄鐘補算：pauseTimer(at)／resumeTimer(at) 帶「該發生的時間」（伺服器時鐘），本地累積與 RPC 都用那一刻
+  rpcArgs.length = 0;
+  assert(b.actions.startTimer("r1", "t1").ok, "start (pomodoro backfill)");
+  await sleep(50);
+  setStarted(30);
+  db.task_sessions = (db.task_sessions ?? []).map((x) => ({ ...x, start_time: b.engine.get().sessions[0].startTime, resumed_at: b.engine.get().sessions[0].startTime }));
+  const st0 = Date.parse(b.engine.get().sessions[0].startTime);
+  const workEnd = new Date(st0 + 25 * 60_000).toISOString();
+  assert(b.actions.pauseTimer(workEnd).ok, "backdated pause");
+  const bp = b.engine.get().sessions[0];
+  assert(bp.status === "paused" && Math.abs(bp.accumulatedSeconds - 1500) < 1, `backdated pause: local accumulated = 25 min (${bp.accumulatedSeconds.toFixed(1)}s)`);
+  await sleep(30);
+  const bpCall = rpcArgs.find((x) => x.fn === "pause_timer_v2");
+  assert(bpCall && String(bpCall.args?.p_at) === workEnd, "backdated pause → pause_timer_v2(p_at = work end, server clock)");
+  const breakEnd = new Date(st0 + 30 * 60_000 - 1000).toISOString();
+  assert(b.actions.resumeTimer(breakEnd).ok, "backdated resume");
+  await sleep(30);
+  const br = b.engine.get().sessions[0];
+  assert(br.status === "running" && br.resumedAt === breakEnd, "backdated resume: local resumedAt = break end");
+  const brCall = rpcArgs.find((x) => x.fn === "resume_timer_v2");
+  assert(brCall && String(brCall.args?.p_at) === breakEnd, "backdated resume → resume_timer_v2(p_at = break end)");
+  const future = new Date(Date.now() + 60_000).toISOString();
+  assert(b.actions.pauseTimer(future).ok, "pause with a future time");
+  const fp = b.engine.get().sessions[0];
+  assert(fp.accumulatedSeconds > 1500 && fp.accumulatedSeconds < 1500 + 3, `future pause time is clamped to now (${fp.accumulatedSeconds.toFixed(1)}s)`);
+  assert(b.actions.cancelTimer().ok, "cancel (pomodoro backfill)");
+  await sleep(30);
+
   // 7f. 開始時間早於 12 小時（伺服器會夾住）→ 結束時以手機為準
   calls.length = 0;
   goOffline();

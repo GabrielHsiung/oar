@@ -1,0 +1,287 @@
+/**
+ * 公開房間 `/explore`（RN-UX §2.2，原生 push）：找到一起前進的夥伴。
+ *
+ * - 上：大標＋搜尋（房名、說明、使命、初衷、房主）＋篩選膠囊（全部／有空位／快要出發／清單裡有的目標類型）。
+ * - 中：兩欄錯落的拍立得（和旅程牆同一套語彙；依估計高度分欄，不會一邊長一邊短）。第一次出現依序浮現。
+ * - 點一張 → RoomPreviewSheet（說明、目標、申請加入／取消申請／進房間）。
+ * - 同時參加的旅程到上限 → RoomLimitSheet（升級 Plus／先封存一個），不讓人填完才被擋。
+ * - 狀態：第一次載入＝歪的拍立得骨架；沒網路＝海豹＋「連上網路才看得到公開房間」；沒有房間／搜尋不到＝各自的空狀態。
+ * - 申請中 → 已加入：Success 觸感＋Toast「已加入「讀經小組」！」。下拉重整（原生 RefreshControl）。
+ * - 深連結 /explore?room=<id>：直接打開那個房間的預覽。
+ * 列表通常幾十筆，用 Animated.ScrollView 兩欄（頂列跟著捲動在 UI 執行緒淡入）；不用 FlashList。
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
+import { router, useLocalSearchParams, type Href } from "expo-router";
+import Animated, { FadeIn, FadeInDown, LinearTransition, useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Plus, Search, X } from "lucide-react-native";
+import { canJoinAnotherRoom } from "@paipai/core/plans";
+import type { PublicRoom } from "@paipai/core/types";
+import { selectState, useData } from "@/data/store";
+import { RoomLimitSheet } from "@/features/room/PlusSheets";
+import { seeded } from "@/features/rooms/RoomPolaroid";
+import { haptics } from "@/lib/haptics";
+import { palette, radii, shadow, space, useTheme } from "@/theme";
+import { dur } from "@/theme/motion";
+import { Button } from "@/ui/Button";
+import { Mascot } from "@/ui/Mascot";
+import { PAGE_HEADER_H, PageHeader } from "@/ui/PageHeader";
+import { PressableScale } from "@/ui/PressableScale";
+import { Screen } from "@/ui/Screen";
+import { Text } from "@/ui/Text";
+import { useToast } from "@/ui/Toast";
+import { filtersFor, matchesFilter, matchesQuery, type ExploreFilter } from "./meta";
+import { PublicRoomPolaroid, PublicRoomSkeleton } from "./PublicRoomPolaroid";
+import { RoomPreviewSheet } from "./RoomPreviewSheet";
+import { usePublicRooms } from "./usePublicRooms";
+
+/** 估計卡片高度（分欄用；不用量版面，第一次就排好） */
+function estimate(r: PublicRoom, colW: number) {
+  const photo = colW / (seeded(r.id, 3) > 0.2 ? 0.82 : 1);
+  return photo + 70 + (r.description ? 34 : 0) + (r.name.length > 9 ? 20 : 0) + (r.ownerName ? 16 : 0);
+}
+
+export function ExploreScreen() {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const toast = useToast();
+  const params = useLocalSearchParams<{ room?: string }>();
+  const state = useData(selectState);
+  const { rooms, refresh, online } = usePublicRooms({
+    onApproved: (r) => {
+      haptics.success();
+      toast(`已加入「${r.name}」！🎉`);
+    },
+    onRejected: (r) => toast(`「${r.name}」這次沒有通過你的申請`),
+  });
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<ExploreFilter>("all");
+  const [openId, setOpenId] = useState<string | null>(params.room ?? null);
+  const [sheet, setSheet] = useState(!!params.room);
+  const [limit, setLimit] = useState(false);
+  const [pulling, setPulling] = useState(false);
+  const y = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    y.value = e.contentOffset.y;
+  });
+
+  const filters = useMemo(() => filtersFor(rooms ?? []), [rooms]);
+  useEffect(() => {
+    if (!filters.some((f) => f.key === filter)) setFilter("all");
+  }, [filters, filter]);
+  const list = useMemo(() => rooms?.filter((r) => matchesQuery(r, query) && matchesFilter(r, filter)) ?? null, [rooms, query, filter]);
+  const selected = rooms?.find((r) => r.id === openId) ?? null;
+
+  // 兩欄：依估計高度放進比較短的那一欄
+  const colW = (width - space.md * 2) / 2 - 16;
+  const columns = useMemo(() => {
+    const cols: PublicRoom[][] = [[], []];
+    const h = [0, 28];
+    for (const r of list ?? []) {
+      const i = h[0] <= h[1] ? 0 : 1;
+      cols[i].push(r);
+      h[i] += estimate(r, colW);
+    }
+    return cols;
+  }, [list, colW]);
+
+  // 依序浮現只在第一次有資料時
+  const intro = useRef(true);
+  useEffect(() => {
+    if (!rooms) return;
+    const t = setTimeout(() => (intro.current = false), 900);
+    return () => clearTimeout(t);
+  }, [rooms === null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onRefresh = useCallback(async () => {
+    setPulling(true);
+    haptics.light();
+    await Promise.all([refresh(), new Promise((r) => setTimeout(r, 400))]);
+    setPulling(false);
+  }, [refresh]);
+
+  const open = useCallback((id: string) => {
+    setOpenId(id);
+    setSheet(true);
+  }, []);
+
+  const onLimit = useCallback(() => {
+    setSheet(false);
+    setTimeout(() => setLimit(true), 220);
+  }, []);
+
+  const limitInfo = state ? canJoinAnotherRoom(state) : null;
+  const searching = !!query.trim() || filter !== "all";
+
+  return (
+    <Screen edges={[]}>
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: insets.top + PAGE_HEADER_H, paddingBottom: insets.bottom + 40 }}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={palette.sea500} colors={[palette.sea500]} progressBackgroundColor={c.surface} progressViewOffset={insets.top + PAGE_HEADER_H} />}
+      >
+        <View style={styles.head}>
+          <Text variant="title" accessibilityRole="header">
+            公開房間
+          </Text>
+          <Text variant="callout" color="textMuted" style={{ marginTop: 2 }}>
+            找到一起前進的夥伴
+          </Text>
+        </View>
+
+        <View style={[styles.search, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
+          <Search size={20} color={c.textFaint} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="搜尋房名、說明、使命"
+            placeholderTextColor={c.textFaint}
+            selectionColor={c.primary}
+            cursorColor={c.primary}
+            returnKeyType="search"
+            autoCorrect={false}
+            style={[styles.searchInput, { color: c.text }]}
+            accessibilityLabel="搜尋公開房間"
+          />
+          {!!query && (
+            <PressableScale haptic="select" onPress={() => setQuery("")} hitSlop={8} accessibilityLabel="清除搜尋" style={styles.clear}>
+              <X size={18} color={c.textMuted} />
+            </PressableScale>
+          )}
+        </View>
+
+        {rooms && rooms.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} keyboardShouldPersistTaps="handled">
+            {filters.map((f) => {
+              const on = f.key === filter;
+              return (
+                <PressableScale
+                  key={f.key}
+                  haptic={on ? false : "select"}
+                  scaleTo={0.95}
+                  onPress={() => setFilter(f.key)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={f.label}
+                  style={[styles.chip, { backgroundColor: on ? c.text : c.surface }, !on && shadow("press", c.shadow)]}
+                >
+                  <Text variant="caption" style={{ color: on ? c.bg : c.text, fontWeight: on ? "800" : "600" }}>
+                    {f.label}
+                  </Text>
+                </PressableScale>
+              );
+            })}
+          </ScrollView>
+        )}
+
+        {limitInfo && !limitInfo.ok && rooms && rooms.length > 0 && (
+          <PressableScale haptic="light" scaleTo={0.98} onPress={() => setLimit(true)} style={[styles.limit, { backgroundColor: palette.sun100 }]} accessibilityLabel="同時進行的旅程滿了，了解更多">
+            <Text style={{ fontSize: 20 }}>✨</Text>
+            <Text variant="caption" style={{ flex: 1, color: palette.sun700, fontWeight: "700" }}>
+              你同時參加 {limitInfo.used} 個旅程了（免費版上限 {limitInfo.max}）。可以先看看，想加入時再決定 ›
+            </Text>
+          </PressableScale>
+        )}
+
+        {list === null ? (
+          online ? (
+            <View style={styles.cols} accessibilityLabel="載入中" accessibilityState={{ busy: true }}>
+              {[0, 1].map((col) => (
+                <View key={col} style={[styles.col, col === 1 && { marginTop: 28 }]}>
+                  <PublicRoomSkeleton seed={`e${col}a`} />
+                  <PublicRoomSkeleton seed={`e${col}b`} />
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Empty mood="sleepy" title="現在沒有網路" body="連上網路才看得到公開房間" />
+          )
+        ) : list.length === 0 ? (
+          !online ? (
+            <Empty mood="sleepy" title="現在沒有網路" body="連上網路才看得到公開房間，下拉可以重新整理" />
+          ) : searching ? (
+            <Empty mood="wow" title={query.trim() ? `找不到「${query.trim()}」` : "這個分類還沒有房間"} body="換個關鍵字或分類試試看" action={<Button title="看全部" variant="secondary" onPress={() => (setQuery(""), setFilter("all"))} />} />
+          ) : (
+            <Empty
+              mood="wave"
+              title="還沒有公開的房間"
+              body="自己開一個，設定「公開到探索」，讓大家來找你"
+              action={<Button title="建立房間" icon={<Plus size={18} color="#fff" />} onPress={() => router.push("/room/new" as Href)} />}
+            />
+          )
+        ) : (
+          <>
+            <Text variant="caption" color="textMuted" tabular style={styles.count}>
+              {searching ? `找到 ${list.length} 個房間` : `${list.length} 個公開房間`}
+            </Text>
+            <Animated.View layout={LinearTransition.duration(dur.base)} style={styles.cols}>
+              {columns.map((col, ci) => (
+                <View key={ci} style={[styles.col, ci === 1 && { marginTop: 28 }]}>
+                  {col.map((r, i) => (
+                    <Animated.View
+                      key={r.id}
+                      entering={intro.current && i < 4 ? FadeInDown.delay((i * 2 + ci) * 30).springify().damping(18) : FadeIn.duration(dur.fast)}
+                      layout={LinearTransition.duration(dur.base)}
+                    >
+                      <PublicRoomPolaroid room={r} onOpen={open} />
+                    </Animated.View>
+                  ))}
+                </View>
+              ))}
+            </Animated.View>
+            <PressableScale haptic="light" scaleTo={0.98} onPress={() => router.push("/room/new" as Href)} style={[styles.own, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel="自己開一個公開房間">
+              <Mascot mood="clap" size={48} />
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong">沒有喜歡的？自己開一個</Text>
+                <Text variant="caption" color="textMuted">
+                  建房時選「公開到探索」，讓大家來找你
+                </Text>
+              </View>
+            </PressableScale>
+          </>
+        )}
+      </Animated.ScrollView>
+
+      <PageHeader title="公開房間" y={y} threshold={44} />
+
+      <RoomPreviewSheet room={selected} open={sheet && !!selected} onClose={() => setSheet(false)} onChanged={() => void refresh()} onLimit={onLimit} />
+      <RoomLimitSheet open={limit} onClose={() => setLimit(false)} />
+    </Screen>
+  );
+}
+
+function Empty({ mood, title, body, action }: { mood: "sleepy" | "wow" | "wave"; title: string; body: string; action?: React.ReactNode }) {
+  return (
+    <Animated.View entering={FadeIn.duration(dur.slow)} style={styles.empty}>
+      <Mascot mood={mood} size={112} />
+      <Text variant="headline" align="center" style={{ marginTop: 14 }}>
+        {title}
+      </Text>
+      <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 6 }}>
+        {body}
+      </Text>
+      {action ? <View style={{ marginTop: 20, alignSelf: "stretch" }}>{action}</View> : null}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { paddingHorizontal: space.page, paddingTop: 4 },
+  search: { marginHorizontal: space.md, marginTop: 16, height: 52, borderRadius: radii.lg, flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 6, gap: 10 },
+  searchInput: { flex: 1, fontSize: 16, height: 52, padding: 0 },
+  clear: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  filters: { paddingHorizontal: space.md, paddingTop: 14, paddingBottom: 4, gap: 8 },
+  chip: { height: 36, paddingHorizontal: 14, borderRadius: radii.pill, alignItems: "center", justifyContent: "center" },
+  limit: { marginHorizontal: space.md, marginTop: 12, padding: 12, borderRadius: radii.lg, flexDirection: "row", alignItems: "center", gap: 10 },
+  count: { paddingHorizontal: space.page, marginTop: 14 },
+  cols: { flexDirection: "row", paddingHorizontal: space.md, marginTop: 4 },
+  col: { flex: 1 },
+  own: { marginHorizontal: space.md + 8, marginTop: 8, padding: 14, borderRadius: radii.card, flexDirection: "row", alignItems: "center", gap: 12 },
+  empty: { alignItems: "center", paddingTop: 40, paddingHorizontal: space.xl },
+});

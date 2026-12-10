@@ -9,7 +9,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { DataProvider } from "@/data/store";
 import { SyncErrorToast } from "@/data/SyncErrorToast";
+import { PomodoroDriver } from "@/features/pomodoro";
 import { PushProvider } from "@/features/push";
+import { PokeKnock } from "@/features/social/PokeKnock";
 import { WidgetSync } from "@/features/widgets/WidgetSync";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ThemeProvider, useTheme } from "@/theme";
@@ -32,9 +34,13 @@ export default function RootLayout() {
                     <SyncErrorToast />
                     {/* 桌面小工具（M3）：資料變了就更新 Android／iOS 小工具 */}
                     <WidgetSync />
+                    {/* 番茄鐘：到點自動暫停／繼續（從時間戳算，背景也準）＋本機通知（src/features/pomodoro） */}
+                    <PomodoroDriver />
                     {/* 推播（M3）：權限、token、前景橫幅、點通知跳轉（src/features/push） */}
                     <PushProvider>
                       <RootStack />
+                      {/* 收到敲一下：海豹叩叩＋雙觸感的頂部卡片（取代預設橫幅，src/features/social/PokeKnock） */}
+                      <PokeKnock />
                     </PushProvider>
                   </ToastProvider>
                 </BottomSheetModalProvider>
@@ -73,6 +79,8 @@ function RootStack() {
         <Stack.Screen name="plus" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
         {/* 房間（RN-UX §6.2，原生 push；裡面的設定／初衷在 app/room/[roomId]/_layout.tsx）；建房與加入是 modal（§6.6／§6.7） */}
         <Stack.Screen name="room/[roomId]" options={{ animation: "slide_from_right", gestureEnabled: true }} />
+        {/* 公開房間（RN-UX §2.2 explore，原生 push） */}
+        <Stack.Screen name="explore" options={{ animation: "slide_from_right", gestureEnabled: true }} />
         <Stack.Screen name="room/new" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
         <Stack.Screen name="join" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
         <Stack.Screen name="join/[code]" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />

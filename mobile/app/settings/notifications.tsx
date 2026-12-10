@@ -3,6 +3,7 @@ import { View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { AlarmClock, BellRing, Hand } from "lucide-react-native";
 import { getMyRooms } from "@paipai/core/selectors";
+import { usePushStatus } from "@/features/push";
 import { PushSettingsGroup } from "@/features/push/PushSettingsGroup";
 import { useMe } from "@/features/settings/hooks";
 import { clockLabel, NUDGE_GAPS } from "@/features/settings/prefs";
@@ -36,6 +37,8 @@ export default function NotificationsScreen() {
   const gap = me?.nudgeGapSeconds ?? 0;
   const off = gap === -1;
   const push = me?.nudgePush ?? true;
+  // 這台裝置現在收不收得到推播（上面「推播到這台裝置」的狀態）：說明文字照實講
+  const device = usePushStatus().registered;
 
   const save = (patch: { nudgeGapSeconds?: number; nudgePush?: boolean }, msg: string) => {
     const r = actions.updateProfile(patch);
@@ -75,7 +78,7 @@ export default function NotificationsScreen() {
           icon={off ? Hand : BellRing}
           iconColor={push && !off ? ICON.leaf : ICON.gray}
           title="被敲時推播通知我"
-          subtitle={off ? "目前不接受敲一下" : push ? "手機會跳通知（推播開放後）" : "只留在 App 的通知裡"}
+          subtitle={off ? "目前不接受敲一下" : push ? (device ? "手機會跳通知" : "開啟上面的「推播到這台裝置」後，手機就會跳通知") : "只留在 App 的通知裡"}
           on={push && !off}
           disabled={off || !me}
           onChange={(v) => save({ nudgePush: v }, v ? "被敲時會推播通知你" : "被敲時不推播，只留在通知裡")}

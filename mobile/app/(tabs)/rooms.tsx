@@ -10,7 +10,6 @@ import { buildRoomCards, type RoomCard } from "@/features/rooms/roomCards";
 import { RoomPolaroid, RoomPolaroidSkeleton } from "@/features/rooms/RoomPolaroid";
 import { haptics } from "@/lib/haptics";
 import { router, type Href } from "expo-router";
-import { openWeb } from "@/lib/web";
 import { palette, radii, space, useTheme } from "@/theme";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -22,7 +21,7 @@ import { Text } from "@/ui/Text";
 
 /**
  * 旅程牆：兩欄錯落的拍立得（FlashList v2 masonry）。資料來自 core selectors。
- * 點房間 → 原生房間頁；建立／邀請碼 → 原生建房精靈與加入（公開房間還是網頁版）。
+ * 點房間 → 原生房間頁；建立／邀請碼 → 原生建房精靈與加入；公開房間 → 原生探索頁（/explore）。
  */
 export default function RoomsScreen() {
   const { c } = useTheme();
@@ -90,7 +89,7 @@ export default function RoomsScreen() {
           <ChevronRight size={18} color={c.textMuted} style={{ transform: [{ rotate: showEnded ? "-90deg" : "90deg" }] }} />
         </PressableScale>
       )}
-      <ActionRow icon={Compass} tone="leaf" title="找新夥伴" line="逛逛公開房間" onPress={() => openWeb("/explore")} />
+      <ActionRow icon={Compass} tone="leaf" title="找新夥伴" line="逛逛公開房間" onPress={() => router.push("/explore" as Href)} />
     </View>
   ) : null;
 
@@ -141,7 +140,7 @@ export default function RoomsScreen() {
         <View style={{ gap: 10 }}>
           <ActionRow icon={Plus} tone="sea" title="建立新旅程" line="找幾個朋友，一起出發" onPress={() => (setActions(false), router.push("/room/new" as Href))} />
           <ActionRow icon={Ticket} tone="sun" title="輸入邀請碼" line="朋友給你的 6 碼" onPress={() => (setActions(false), router.push("/join" as Href))} />
-          <ActionRow icon={Compass} tone="leaf" title="逛逛公開房間" line="找新夥伴" onPress={() => (setActions(false), openWeb("/explore"))} />
+          <ActionRow icon={Compass} tone="leaf" title="逛逛公開房間" line="找新夥伴" onPress={() => (setActions(false), router.push("/explore" as Href))} />
         </View>
       </Sheet>
     </Screen>

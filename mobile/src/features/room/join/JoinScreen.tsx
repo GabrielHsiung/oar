@@ -2,6 +2,8 @@
  * 加入 `/join`（modal，RN-UX §6.7）：
  * - 大標「輸入邀請碼」＋6 格（大寫英數、自動跳格、貼上整串自動填、退格回上一格）；第 6 格填完自動送出
  * - 驗證中：格子依序上下跳（wave，每格延遲 40ms）；錯誤：格子左右抖＋Warning＋「找不到這個邀請碼，再確認一次？」
+ * - 第 6 格填完先「看一眼」（RPC preview_room_by_code，v18）：房間拍立得掉下來＋名字＋人數＋「加入」，按了才真的加入；
+ *   已經在裡面 → 「進房間」；已滿員／已結束 → 說明。預覽拿不到（舊後端、網路問題）就照舊直接加入。
  * - 成功：房間拍立得掉進畫面＋彩帶＋「歡迎加入「讀經小組」！」＋「去打個招呼」（→ 房間聊天）／「先去拍一張」
  * - 公開房間（/join?room=<id>）：先看預覽，「申請加入」→「已送出申請，房主同意後就會出現在旅程裡」
  * - 同時參加的旅程到上限：友善的 RoomLimitSheet（升級 Plus／先封存一個）
@@ -25,9 +27,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 import { canJoinAnotherRoom } from "@paipai/core/plans";
 import { getRoom, getRoomMembers, myJoinRequests } from "@paipai/core/selectors";
-import type { PublicRoom } from "@paipai/core/types";
+import type { CoverKey, PublicRoom } from "@paipai/core/types";
 import { selectState, useActions, useData } from "@/data/store";
 import { haptics } from "@/lib/haptics";
+import { supabase } from "@/lib/supabase";
 import { palette, radii, shadow, useTheme } from "@/theme";
 import { spring } from "@/theme/motion";
 import { Avatar } from "@/ui/Avatar";
@@ -44,7 +47,30 @@ import { Confetti } from "../motion";
 import { isRoomLimitError, RoomLimitSheet } from "../PlusSheets";
 import { snapInRoom } from "../RoomScreen";
 
-type Phase = "input" | "checking" | "joined" | "requested";
+type Phase = "input" | "checking" | "preview" | "joined" | "requested";
+
+/** preview_room_by_code 的回傳（只有加入前該看到的欄位） */
+interface CodePreview {
+  id: string;
+  name: string;
+  cover: CoverKey;
+  theme: string | null;
+  members: number;
+  memberLimit: number;
+  status: string;
+  joined: boolean;
+}
+
+/** null＝找不到；undefined＝沒辦法預覽（舊後端、網路錯誤）→ 直接加入 */
+async function previewByCode(code: string): Promise<CodePreview | null | undefined> {
+  try {
+    const { data, error } = await supabase.rpc("preview_room_by_code", { p_code: code });
+    if (error) return undefined;
+    return (data as CodePreview | null) ?? null;
+  } catch {
+    return undefined;
+  }
+}
 
 function Box({ ch, i, focused, invalid, wave }: { ch: string; i: number; focused: boolean; invalid: boolean; wave: boolean }) {
   const { c } = useTheme();
@@ -99,23 +125,32 @@ export function JoinScreen({ initialCode, publicRoomId }: { initialCode?: string
     if (state && !canJoinAnotherRoom(state).ok && phase === "input") setLimit(true);
   }, [!!state]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const submit = useCallback(
+  const [preview, setPreview] = useState<CodePreview | null>(null);
+
+  const fail = useCallback(
+    (msg: string) => {
+      setPhase("input");
+      haptics.warning();
+      setError(msg);
+      if (!reduce) shake.value = withSequence(withTiming(-10, { duration: 50 }), withTiming(10, { duration: 50 }), withTiming(-8, { duration: 50 }), withTiming(8, { duration: 50 }), withTiming(0, { duration: 50 }));
+    },
+    [reduce, shake],
+  );
+
+  const join = useCallback(
     async (value: string) => {
-      if (value.length !== CODE_LENGTH || phase === "checking") return;
-      submitted.current = value;
       setError(null);
       setPhase("checking");
       const r = await actions.joinRoom(value);
       if (!r.ok || !r.roomId) {
-        setPhase("input");
-        haptics.warning();
         if (!r.ok && isRoomLimitError(r.error)) {
+          setPhase(preview ? "preview" : "input");
+          haptics.warning();
           setLimit(true);
           return;
         }
-        const msg = !r.ok && /找不到/.test(r.error) ? "找不到這個邀請碼，再確認一次？" : r.ok ? "找不到這個邀請碼，再確認一次？" : r.error;
-        setError(msg);
-        if (!reduce) shake.value = withSequence(withTiming(-10, { duration: 50 }), withTiming(10, { duration: 50 }), withTiming(-8, { duration: 50 }), withTiming(8, { duration: 50 }), withTiming(0, { duration: 50 }));
+        setPreview(null);
+        fail(!r.ok && /找不到/.test(r.error) ? "找不到這個邀請碼，再確認一次？" : r.ok ? "找不到這個邀請碼，再確認一次？" : r.error);
         return;
       }
       haptics.success();
@@ -123,7 +158,26 @@ export function JoinScreen({ initialCode, publicRoomId }: { initialCode?: string
       setJoined({ roomId: r.roomId, name: r.roomName ?? "旅程" });
       setPhase("joined");
     },
-    [actions, phase, reduce, shake],
+    [actions, fail, preview],
+  );
+
+  /** 6 碼填完：先看一眼房間（拿不到預覽就直接加入） */
+  const submit = useCallback(
+    async (value: string) => {
+      if (value.length !== CODE_LENGTH || phase === "checking") return;
+      submitted.current = value;
+      setError(null);
+      setPhase("checking");
+      const p = await previewByCode(value);
+      if (submitted.current !== value) return;
+      if (p === undefined) return void join(value);
+      if (p === null) return fail("找不到這個邀請碼，再確認一次？");
+      haptics.light();
+      inputRef.current?.blur();
+      setPreview(p);
+      setPhase("preview");
+    },
+    [phase, join, fail],
   );
 
   // 深連結帶進來、或第 6 格填完：自動送出（同一串只送一次）
@@ -138,6 +192,7 @@ export function JoinScreen({ initialCode, publicRoomId }: { initialCode?: string
   const close = () => (router.canGoBack() ? router.back() : router.replace("/rooms" as Href));
 
   if (phase === "joined" && joined) return <Joined roomId={joined.roomId} name={joined.name} />;
+  const showPreview = !publicRoomId && !!preview && (phase === "preview" || phase === "checking");
 
   return (
     <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16 }]}>
@@ -147,7 +202,20 @@ export function JoinScreen({ initialCode, publicRoomId }: { initialCode?: string
         </PressableScale>
       </View>
 
-      {publicRoomId ? (
+      {showPreview && preview ? (
+        <CodePreviewCard
+          p={preview}
+          busy={phase === "checking"}
+          onJoin={() => void join(code)}
+          onChange={() => {
+            setPreview(null);
+            setPhase("input");
+            setCode("");
+            submitted.current = null;
+            setTimeout(() => inputRef.current?.focus(), 200);
+          }}
+        />
+      ) : publicRoomId ? (
         <PublicPreview roomId={publicRoomId} onLimit={() => setLimit(true)} onDone={() => setPhase("requested")} requested={phase === "requested"} />
       ) : (
         <View style={styles.body}>
@@ -184,7 +252,7 @@ export function JoinScreen({ initialCode, publicRoomId }: { initialCode?: string
             autoComplete="off"
             keyboardType="default"
             maxLength={CODE_LENGTH + 4}
-            editable={phase !== "checking"}
+            editable={phase === "input"}
             caretHidden
             style={styles.hidden}
             accessibilityLabel="邀請碼"
@@ -197,6 +265,49 @@ export function JoinScreen({ initialCode, publicRoomId }: { initialCode?: string
         </View>
       )}
       <RoomLimitSheet open={limit} onClose={() => setLimit(false)} onArchive={() => router.dismissTo("/rooms" as Href)} />
+    </View>
+  );
+}
+
+/** 邀請碼預覽：房間拍立得從上面掉下來（spring.bouncy，微歪）＋名字＋人數，「加入」才真的加入 */
+function CodePreviewCard({ p, busy, onJoin, onChange }: { p: CodePreview; busy: boolean; onJoin: () => void; onChange: () => void }) {
+  const { c } = useTheme();
+  const reduce = useReducedMotion();
+  const y = useSharedValue(reduce ? 0 : -320);
+  const r = useSharedValue(reduce ? -2 : -12);
+  useEffect(() => {
+    if (reduce) return;
+    y.value = withSpring(0, spring.bouncy);
+    r.value = withSpring(-2, spring.bouncy);
+  }, [reduce, r, y]);
+  const drop = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }, { rotate: `${r.value}deg` }] }));
+  const full = !p.joined && p.members >= p.memberLimit;
+  const ended = !p.joined && p.status !== "active";
+  return (
+    <View style={styles.body}>
+      <Animated.View style={[styles.polaroid, { backgroundColor: c.paper }, shadow("float", c.shadow), drop]}>
+        <View style={styles.polaroidPhoto}>
+          <CoverArt cover={p.cover} theme={p.theme} iconSize={56} />
+        </View>
+        <Text variant="bodyStrong" align="center" numberOfLines={1} style={{ marginTop: 10, fontSize: 15 }}>
+          {p.name}
+        </Text>
+      </Animated.View>
+      <Text variant="title" align="center" style={{ marginTop: 24 }} numberOfLines={2}>
+        {p.joined ? "你已經在這裡了" : ended ? "這段旅程已經結束了" : full ? "這個房間滿員了" : `加入「${p.name}」？`}
+      </Text>
+      <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 6 }} tabular>
+        {p.joined ? "直接進去看看大家吧" : ended ? "可以問問朋友有沒有新的旅程" : full ? `${p.members} / ${p.memberLimit} 人，等有空位再來` : `${p.members} / ${p.memberLimit} 人・一起出發吧`}
+      </Text>
+      <View style={{ flex: 1 }} />
+      <View style={{ gap: 10, alignSelf: "stretch" }}>
+        {p.joined ? (
+          <Button title="進房間" onPress={() => router.replace({ pathname: "/room/[roomId]", params: { roomId: p.id } } as Href)} />
+        ) : !full && !ended ? (
+          <Button title={busy ? "加入中…" : "加入"} busy={busy} onPress={onJoin} />
+        ) : null}
+        <Button title="換一個邀請碼" variant="secondary" onPress={onChange} disabled={busy} />
+      </View>
     </View>
   );
 }

@@ -5,10 +5,13 @@
  * - App 到背景 → 立刻強制重畫（使用者回到桌面時，「3 分鐘前」與計時狀態是新的）。
  * - 登出 → 小工具變成「打開拍拍」，縮圖刪掉。
  * - 第一次登入、還沒讀到資料（state === null）時不發佈（避免把小工具洗成空的）。
+ * - 前景收到「朋友剛拍了」（friend_posted 推播或 Realtime）→ 等資料重讀完（最多 8 秒）立刻強制重畫，
+ *   不用等 Realtime／debounce；小工具上馬上是那張新照片。不攔截預設橫幅（回傳 false）。
  */
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
-import { useData } from "@/data/store";
+import { useData, useRefresh } from "@/data/store";
+import { useIncomingPush } from "@/features/push";
 import { useAuth } from "@/lib/auth";
 import { publishFromState } from "./sync";
 
@@ -38,6 +41,24 @@ export function WidgetSync() {
     });
     return () => sub.remove();
   }, [ready]);
+
+  // 朋友剛拍了：重讀（拿到新照片）→ 強制重畫小工具
+  const refresh = useRefresh();
+  const busy = useRef(false);
+  useIncomingPush((p) => {
+    if (p.topic !== "friend_posted" || busy.current) return false;
+    busy.current = true;
+    void refresh()
+      .catch(() => undefined)
+      .then(() => {
+        const l = latest.current;
+        return publishFromState(l.state, l.signedIn, l.offset, true);
+      })
+      .finally(() => {
+        busy.current = false;
+      });
+    return false;
+  }, ready && !!userId);
 
   return null;
 }

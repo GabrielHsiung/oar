@@ -1,4 +1,4 @@
-import { memo, useEffect } from "react";
+import { memo, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -13,7 +13,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import { Pause, Play } from "lucide-react-native";
+import { Pause, Play, SkipForward } from "lucide-react-native";
 import type { TaskSession } from "@paipai/core/types";
 import { palette, radii, shadow } from "@/theme";
 import { dur } from "@/theme/motion";
@@ -22,6 +22,7 @@ import { Text } from "@/ui/Text";
 import { ElapsedText } from "./ElapsedText";
 import { EncourageLine } from "@/ui/EncourageLine";
 import { PhotoImage } from "./PhotoImage";
+import { PomoCountdown, PomodoroSheet, PomoStrip, usePomodoro } from "@/features/pomodoro";
 
 /**
  * 計時中疊在方框上（docs/RN-UX.md §5.1）：相機照常開著（要拍抵達照）。
@@ -29,6 +30,8 @@ import { PhotoImage } from "./PhotoImage";
  * - 右上：暫停／繼續
  * - 中間：任務名＋大大的經過時間（ElapsedText 只重繪自己）＋每日一句（focus，salt＝session id）
  * - compact（已經拍了抵達照、正在寫一句話）：只留頂部中間的小計時膠囊，不擋照片
+ * - 番茄鐘（src/features/pomodoro）：大數字換成這一階段的倒數、下面一行「已專注」＋狀態膠囊（點開設定）；
+ *   休息中右上的按鈕變「下一輪」。沒開番茄時，下面有一顆「🍅 番茄鐘」小膠囊可以打開。
  */
 export const RunningOverlay = memo(function RunningOverlay({
   session,
@@ -44,6 +47,10 @@ export const RunningOverlay = memo(function RunningOverlay({
   onToggle: () => void;
 }) {
   const running = session.status === "running";
+  const pomo = usePomodoro(session);
+  const [pomoSheet, setPomoSheet] = useState(false);
+  const pst = pomo.active ? pomo.state : null;
+  const resting = !!pst && pst.phase !== "work";
 
   if (compact) {
     return (
@@ -53,7 +60,11 @@ export const RunningOverlay = memo(function RunningOverlay({
           <Text variant="callout" numberOfLines={1} style={styles.compactTitle}>
             {title} ·{" "}
           </Text>
-          <ElapsedText session={session} offsetMs={offsetMs} style={styles.compactTime} />
+          {pst ? (
+            <PomoCountdown state={pst} session={session} offsetMs={pomo.offsetMs} style={styles.compactTime} />
+          ) : (
+            <ElapsedText session={session} offsetMs={offsetMs} style={styles.compactTime} />
+          )}
         </View>
       </Animated.View>
     );
@@ -64,14 +75,20 @@ export const RunningOverlay = memo(function RunningOverlay({
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim]} />
       {session.startPhoto ? <StartPolaroid photo={session.startPhoto} id={session.id} /> : null}
       <PressableScale
-        onPress={onToggle}
-        haptic="light"
-        accessibilityLabel={running ? "暫停計時" : "繼續計時"}
-        style={styles.toggle}
+        onPress={resting ? pomo.nextRound : onToggle}
+        haptic={resting ? false : "light"}
+        accessibilityLabel={resting ? "開始下一輪" : running ? "暫停計時" : "繼續計時"}
+        style={[styles.toggle, resting && { backgroundColor: palette.sun400 }]}
       >
-        {running ? <Pause size={16} color={palette.white} fill={palette.white} /> : <Play size={16} color={palette.white} fill={palette.white} />}
-        <Text variant="caption" style={{ color: palette.white, fontWeight: "700" }}>
-          {running ? "暫停" : "繼續"}
+        {resting ? (
+          <SkipForward size={16} color={palette.ink900} />
+        ) : running ? (
+          <Pause size={16} color={palette.white} fill={palette.white} />
+        ) : (
+          <Play size={16} color={palette.white} fill={palette.white} />
+        )}
+        <Text variant="caption" style={{ color: resting ? palette.ink900 : palette.white, fontWeight: "700" }}>
+          {resting ? "下一輪" : running ? "暫停" : "繼續"}
         </Text>
       </PressableScale>
 
@@ -79,12 +96,41 @@ export const RunningOverlay = memo(function RunningOverlay({
         <View style={styles.status} pointerEvents="none">
           <Blink on={running} />
           <Text variant="callout" numberOfLines={1} style={[styles.onPhoto, { fontWeight: "600" }]}>
-            {running ? `${title} · 前進中` : `${title} · 暫停中`}
+            {pst
+              ? pst.phase === "work"
+                ? `${title} · 🍅 第 ${pst.round} 輪${running ? "" : "（暫停）"}`
+                : pst.phase === "break"
+                  ? `${title} · ☕ 休息一下`
+                  : `${title} · 休息結束了`
+              : running
+                ? `${title} · 前進中`
+                : `${title} · 暫停中`}
           </Text>
         </View>
-        <ElapsedText session={session} offsetMs={offsetMs} style={[styles.big, styles.onPhoto]} />
-        <EncourageLine ctx="focus" salt={session.id} tone="light" style={styles.line} />
+        {pst ? (
+          <>
+            <PomoCountdown state={pst} session={session} offsetMs={pomo.offsetMs} style={[styles.big, styles.onPhoto]} />
+            <View style={styles.pomoSub} pointerEvents="none">
+              <Text variant="caption" style={[styles.onPhoto, { opacity: 0.85 }]}>
+                已專注{" "}
+              </Text>
+              <ElapsedText session={session} offsetMs={offsetMs} style={[styles.onPhoto, styles.pomoElapsed]} />
+            </View>
+            <PomoStrip session={session} pomo={pomo} onSettings={() => setPomoSheet(true)} style={styles.line} />
+          </>
+        ) : (
+          <>
+            <ElapsedText session={session} offsetMs={offsetMs} style={[styles.big, styles.onPhoto]} />
+            <EncourageLine ctx="focus" salt={session.id} tone="light" style={styles.line} />
+            <PressableScale haptic="select" onPress={() => setPomoSheet(true)} style={styles.pomoChip} accessibilityLabel="番茄鐘" accessibilityHint="專注、休息交替計時">
+              <Text variant="micro" style={{ color: palette.white }}>
+                🍅 番茄鐘
+              </Text>
+            </PressableScale>
+          </>
+        )}
       </View>
+      <PomodoroSheet open={pomoSheet} onClose={() => setPomoSheet(false)} session={session} title={title} />
     </Animated.View>
   );
 });
@@ -154,6 +200,9 @@ const styles = StyleSheet.create({
   },
   polaroid: { position: "absolute", left: 14, top: 14, width: 72, height: 84, padding: 5, paddingBottom: 13, borderRadius: 10, backgroundColor: "#fffdf8" },
   polaroidPhoto: { flex: 1, borderRadius: 6 },
+  pomoSub: { flexDirection: "row", alignItems: "baseline", marginTop: -2 },
+  pomoElapsed: { fontSize: 13, lineHeight: 18, fontWeight: "700" },
+  pomoChip: { marginTop: 10, height: 28, paddingHorizontal: 12, borderRadius: radii.pill, justifyContent: "center", backgroundColor: "rgba(12,24,36,0.42)" },
   compactWrap: { position: "absolute", top: 14, left: 0, right: 0, alignItems: "center" },
   compact: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: "rgba(12,24,36,0.55)", maxWidth: "62%" },
   compactTitle: { color: palette.white, fontWeight: "600", flexShrink: 1 },
