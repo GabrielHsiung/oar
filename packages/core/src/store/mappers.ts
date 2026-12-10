@@ -83,7 +83,7 @@ const prefsOf = (v: unknown): RoomMember["notifyPrefs"] => {
       o = {};
     }
   } else if (v && typeof v === "object") o = v as Record<string, unknown>;
-  return { started: o.started !== false, done: o.done !== false, chat: o.chat !== false };
+  return { started: o.started !== false, done: o.done !== false, chat: o.chat !== false, posted: o.posted !== false };
 };
 
 /* ───────── row → 型別 ───────── */

@@ -181,3 +181,178 @@ const uri = usePhotoUri(ref);                         // 本機 file:// 或簽�
 - `finish_timer_v3` 沒有時間參數：結束晚送（> 20 秒）時仍用 cancel_timer＋直接寫入手機算的紀錄。之後可加 `finish_timer_v4(p_at)` 讓這條路也走 RPC。
 - 照片上傳前不壓縮（交給呼叫端，RN-UX §5.1 用 expo-image-manipulator）；頭像、回饋截圖的上傳還沒做（M2）。
 - Realtime 斷線重連靠 supabase-js；背景時直接取消訂閱，回前景整份重讀。
+
+---
+
+## M3 桌面小工具（2026-12-10）
+
+> 像 Locket 的桌面小工具。Android 是主要目標（擁有者的手機）；iOS 原始碼與設定都寫好了，但**沒有 Apple 帳號，未建置、未測試**。
+
+### 兩個小工具
+| 小工具 | Android | iOS | 內容 | 點一下 |
+|---|---|---|---|---|
+| 朋友的瞬間 `PaipaiFriend` | 2×2，可拉成 4×2 | systemSmall／systemMedium | 最新一張朋友照片（拍立得：相紙、紙膠帶、圓角）＋名字・「3 分鐘前」＋旅程；寬版多任務名稱與說明 | 24 小時內 → `app.paipai.social://story/<userId>`（那位朋友的限時動態）；更早 → `…://feed` |
+| 今天 `PaipaiToday` | 2×1，可拉成 4×1 | systemSmall／systemMedium／鎖定畫面 accessoryRectangular | 🔥 連續天數（`bestStreak`）＋狀態：計時中（任務＋「下午 2:05 出發」）、暫停中（已累積）、今天拍過了 ✓、還沒拍今天的＋天空藍快門 | `app.paipai.social://`（相機；計時中時相機頁就是計時畫面） |
+
+- 外觀＝App 的 token（`src/theme/tokens.ts`）：相紙 `#fffdf8`、天空藍 sea500、陽光黃 sun400／sun100、膠帶 rgba 黃、圓角 22–24。**深淺色都有**：Android 每次畫都給 `{ light, dark }` 兩份，系統自己挑；iOS 用具名顏色（light／dark）。
+- 沒有朋友照片：天空→陽光漸層＋🦭「還沒有朋友的瞬間／邀朋友一起拍拍 ›」。登出：「打開拍拍」。
+- 計時：Android 小工具不能便宜地每秒更新（react-native-android-widget 也沒有 Chronometer），所以主文字是**出發時間**（不會過時）；iOS 用 `Text(date, style: .timer)` 每秒自己跳。
+
+### 為什麼選 react-native-android-widget（Android）
+- 有官方 Expo config plugin（prebuild 產生 AppWidgetProvider、`<receiver>`、`res/xml/widgetprovider_*.xml`、預覽圖、描述字串），**不用自己維護 Kotlin／Glance 與 manifest 合併**，`expo prebuild --clean` 每次都重來也不會掉。
+- 版本 0.26.1（2026-12 仍在更新，peer `expo >= 54`，開發用 RN 0.88.1＝我們的版本）；支援新架構（TurboModule）。
+- 小工具畫面用 JSX 描述（FlexWidget／TextWidget／ImageWidget／OverlapWidget），和 App 共用 TypeScript、token、`@paipai/core` selectors；圓角、漸層、旋轉（紙膠帶）、深淺色都支援。
+- 背景畫圖用 WorkManager 跑 headless JS（`RNWidgetBackgroundTask`），不用常駐服務。
+- 自己寫 Glance 的代價：Kotlin＋Compose 編譯設定、資料要經 SharedPreferences 再寫一份 Kotlin 版的格式與文案、深連結與圖片載入全部重寫；目前一個人維護不划算。
+- iOS 用 **@bacons/apple-targets 5.0**：把 `mobile/targets/widget`（SwiftUI）在 prebuild 時接成 Xcode target（同步資料夾，不用改 ios/），並提供 `ExtensionStorage`（App Group UserDefaults＋`reloadWidget`）。
+
+### 資料流
+```
+store（useData）──1.5 秒 debounce──▶ buildWidgetData(state)   ← src/features/widgets/data.ts（純函式，只用 @paipai/core）
+   │                                        │ 內容（不含 updatedAt）沒變 → 不寫
+   │ App 到背景 → 強制重畫                   ▼
+   │                         publishWidgets()（src/features/widgets/sync.ts，依序執行）
+   │                           ├─ 朋友照片換了 → 簽名網址下載 → expo-image-manipulator 480px JPEG 0.75
+   │                           │    → Paths.document/widget/friend-<postId>.jpg（只留一張）
+   │                           ├─ MMKV `paipai-widget`：data（JSON）、image／imageRef
+   │                           ├─ Android：requestWidgetUpdate（兩個小工具，依各自尺寸畫）
+   │                           └─ iOS：App Group `group.app.paipai.social` 的 `widget.data`／`widget.image`（base64）＋ reloadWidget
+Android 系統（每 30 分鐘 WIDGET_UPDATE、放上去 WIDGET_ADDED、改尺寸 WIDGET_RESIZED）
+   └─ headless JS：mobile/index.ts → widgetTaskHandler（src/features/widgets/android/taskHandler.tsx）
+        ├─ 先用存著的資料畫（「3 分鐘前」、跨日狀態重算）
+        ├─ App 不在前景且資料 > 25 分鐘 → refreshInBackground()：Supabase loadTables（同一套 mappers）→ buildWidgetData → 重畫
+        └─ 剛放上「朋友的瞬間」但還沒有縮圖 → 補下載
+```
+- **WidgetData 格式**（Android／iOS 共用，`v: 1`）：`signedIn`、`updatedAt`、`day`（寫入時的今天）、`friend { postId, userId, name, room, task, caption, createdAt, photoRef }`、`streak`、`doneToday`、`session { task, running, accumulatedSec, resumedAt, startedAt }`（裝置時鐘 ms；state 裡是伺服器時鐘，用 `sync.clockOffsetMs` 換回來）。
+- 跨日但還沒更新：「今天」一律當還沒拍；連續天數只有資料是昨天寫的而且昨天有拍才沿用，否則顯示 0（可能已經斷了）。
+- 進入點改成 `mobile/index.ts`（`package.json` 的 `main`）：先 `import "expo-router/entry"`，Android 再 `registerWidgetTaskHandler`。
+- `<WidgetSync />` 掛在 `app/_layout.tsx`（DataProvider 裡、不畫東西）。第一次登入還沒讀到資料（`state === null`）時不發佈，免得把小工具洗成空的。
+
+### 隱私
+- 朋友照片只從 core `snapFeed` 拿：已排除**雙向封鎖**的人、我檢舉過的貼文、**別人的私人任務**；只取 `sb:` 參照（別台裝置還沒上傳的照片本來就看不到）。
+- 我自己的計時如果是私人任務，桌面只寫「私人任務」（桌面、鎖定畫面別人看得到）。
+- 不存網址、token；縮圖在 App 私有資料夾（Android）／App Group（iOS）。沒有朋友照片（登出、封鎖、換帳號）時縮圖一律刪掉；登出後小工具顯示「打開拍拍」。
+
+### 檔案
+| 檔案 | 內容 |
+|---|---|
+| `mobile/src/features/widgets/data.ts` | `buildWidgetData`、`todayView`、`friendTime`、深連結 `links`（純函式） |
+| `mobile/src/features/widgets/storage.ts` | MMKV `paipai-widget`、縮圖檔、App Group 鍵名 |
+| `mobile/src/features/widgets/sync.ts` | `publishWidgets`／`publishFromState`／`refreshInBackground`／`fillMissingImage`／`renderCached`、`WIDGET_NAMES` |
+| `mobile/src/features/widgets/WidgetSync.tsx` | App 裡的 debounce 發佈與背景時重畫 |
+| `mobile/src/features/widgets/android/{FriendWidget,TodayWidget,theme}.tsx?` | Android 小工具畫面（light／dark） |
+| `mobile/src/features/widgets/android/taskHandler.tsx` | headless 處理 |
+| `mobile/index.ts` | 進入點（expo-router＋註冊 headless 任務） |
+| `mobile/plugins/widgets.js` | config plugins：Android 小工具宣告、iOS App Group＋apple-targets（`app.config.ts` 用 `...widgetPlugins()` 展開） |
+| `mobile/assets/widgets/*-preview.png` | Android 小工具挑選畫面的預覽圖 |
+| `mobile/targets/widget/` | iOS WidgetKit：`expo-target.config.js`（顏色、App Group、iOS 17）、`index.swift`、`Shared.swift`（讀資料、Timeline）、`FriendWidget.swift`、`TodayWidget.swift` |
+
+### 驗證（2026-12-10，本機）
+- `npx tsc --noEmit`：小工具相關檔案沒有錯誤。
+- `buildWidgetData` 用 core 的 seed 資料跑：最新朋友照片、封鎖後消失、私人任務照片消失、自己的私人計時顯示「私人任務」、計時換算裝置時鐘、跨日變「還沒拍今天的」都正確。
+- 用 esbuild（假 react-native）把 8 種狀態（朋友：窄／寬／沒照片／登出／沒資料；今天：窄／寬待拍／計時）丟進 react-native-android-widget 的 `buildWidgetTree`，light／dark 都能轉成原生描述。
+- `npx expo export --platform android` 成功（bundle 進入點變成 index.ts，含 `RNWidgetBackgroundTask`）。
+- `npx expo prebuild --platform android --clean` 成功：`AndroidManifest.xml` 有 `.widget.PaipaiFriend`／`.widget.PaipaiToday` 兩個 `<receiver>`；`res/xml/widgetprovider_paipaifriend.xml`、`widgetprovider_paipaitoday.xml`；`java/app/paipai/social/widget/*.java`；`drawable/*_preview.png`；描述字串。只會多一行 apple-targets 缺 `ios.appleTeamId` 的警告（無害）。
+- `npx expo prebuild --platform ios --no-install`（Linux 上只產生專案、不 pod install）也成功：多一個 `PaipaiWidgets` target（`app.paipai.social.widgets`、iOS 17、連到 `targets/widget` 同步資料夾），主 App 與小工具的 entitlements 都有 `group.app.paipai.social`。產生完已刪掉 `ios/`。
+- **沒有跑 Gradle**（沒有 Android SDK）；第一支 APK 由 GitHub Actions 建（workflow 不用改：`npm ci` → prebuild → assembleRelease）。
+
+### 怎麼加到桌面（Android）
+長按桌面空白處 → 小工具 → 找「拍拍」→ 拖「朋友的瞬間」或「今天」到桌面，長按可以拉大（4×2／4×1）。第一次放上去之前請先打開 App 一次（登入、讓資料寫進來）。
+
+### 已知缺口／待辦
+- **要在實機驗證**：headless JS 在 WorkManager 裡載入整個 bundle（expo-router entry）是否順利、`file://` 縮圖解碼、深連結 `story/<id>` 從冷啟動打開、深色模式切換、Android 16 鎖定畫面小工具（宣告了 `home_screen|keyguard`）。
+- Android 最快 30 分鐘才會自己更新（系統限制）；App 開著時資料一變 1.5 秒內更新、到背景時再畫一次。背景重讀會載入整份資料（和 App 開啟時一樣大），只在資料超過 25 分鐘、App 不在前景時才做；之後可換成一個只回最新朋友照片＋連續天數的 RPC。
+- 推播「朋友剛拍了」收到時目前不會主動更新小工具；之後推播處理可以呼叫 `publishWidgets`（或 refreshInBackground）。
+- iOS：需要 Apple Developer 帳號（App Group 要在 Apple 後台開）、`APPLE_TEAM_ID` 環境變數、macOS／EAS 建置；Swift 沒有編譯過。只有主 App 寫資料時會 `reloadAllTimelines`，背景沒有自己抓資料（之後可用 App Intents／背景推播）。
+- 沒有 App 內的「加到桌面」按鈕（react-native-android-widget 有 `requestPinWidget`，之後可以放在設定或「我」頁）。
+- 不想要 iOS 小工具（例如 iOS 建置出問題時）：`PAIPAI_IOS_WIDGETS=0 npx expo prebuild`。
+
+---
+
+## M3 推播（2026-12-10）
+
+> 範圍：Android（FCM）＋ iOS（APNs）原生推播，沿用既有的通知管線（`notifications` insert → trigger `push_notification()` → pg_net → Edge Function `send-push`）。**不經過 Expo 推播服務、不需要 Expo 帳號**：App 拿原生 token（`getDevicePushTokenAsync`），伺服器直接打 FCM HTTP v1／APNs。
+> 狀態：程式、migration、Edge Function 都寫好並在本機驗證；**migration 還沒套用到正式資料庫、Edge Function 還沒部署**，金鑰也還沒設定（見下面「擁有者要做的事」）。沒設定的平台會安靜略過，網頁推播照舊。
+
+### 資料流
+1. App 登入後（已授權、沒在設定裡關掉）→ `register_push_token(token, 'android'|'ios', app_version)` → `native_push_tokens`（token unique；同一支手機換帳號時 token 轉給新的人；每人最多留 10 支）。登出前 `unregister_push_token(token)`。
+2. 任何通知寫進 `notifications` → `push_notification()`：收件人有網頁訂閱**或**原生 token（`has_push_target`）才呼叫 `send-push`（敲一下推播關掉的人照舊不送）。
+3. `send-push`：Web Push（`push_subscriptions`）＋ FCM（Android token）＋ APNs（iOS token）平行送出。失效的 token（FCM 404／`UNREGISTERED`／`SENDER_ID_MISMATCH`、APNs 410／`BadDeviceToken`／`DeviceTokenNotForTopic`）自動刪掉。APNs 遇到 `BadDeviceToken` 會先換另一個環境（sandbox↔正式）再試一次，開發版和 TestFlight 版的 token 可以混用。
+4. 推播帶的資料（全是字串）：`notification_id、room_id、kind、topic、sender_id、route、url、channel`。Android 放在 FCM `data`（另外 `data.body`＝同一份 JSON 字串，expo-notifications 的慣例），iOS 放在 payload 的 `body`。
+
+| 通知 | 標題 | Android 頻道 | 點了去（App） |
+|---|---|---|---|
+| 敲一下（有寄件人的 nudge） | 「小明 敲了你一下 👋」＋【房名】快速訊息 | `poke`（敲一下） | `/?room=<id>`（相機預選房間，`dismissTo`） |
+| 每日提醒（沒有寄件人的 nudge） | 每日提醒 ⏰ | `reminder`（提醒） | `/?room=<id>` |
+| 朋友剛拍了（topic `friend_posted`） | 朋友剛拍了 📸 | `friend_posted`（朋友剛拍了） | `/story/<寄件人>` |
+| 聊天 | 聊天室新訊息 💬 | `social`（互動） | `/room/<id>?tab=chat` |
+| 夥伴開始／完成 | 夥伴開始了 ⛵／夥伴完成今天的目標 🎉 | `social` | `/feed?room=<id>` |
+| 申請加入／通過／沒通過／出題 | 有人想加入 🙋… | `social` | `/room/<id>/settings`、`/room/<id>`、`/rooms`、`/room/<id>` |
+
+### 「朋友剛拍了」（新）
+- 同房間的人發了**有照片**的貼文：行動紀錄（`photo` 或出發照 `start_photo`，insert 或之後補上照片）、分享到房間（`visibility = 'room'`）的照片心得。
+- 寫成 `notifications`（kind `posted`、topic `friend_posted`）→ 走同一條推播管線。**這種通知只推播、不進 App 內通知列表**（`notifications_select` policy 排除；舊版網頁／App 不會看到不認得的類型）。
+- 節流：同一個人、同一個房間，對同一個收件人 **30 分鐘最多一則**；收件人那個房間的 `notify_prefs.posted = false` 不送（App：旅程設定 › 我的通知 ›「朋友剛拍了（推播）」）；任一方封鎖不送；私人任務的紀錄不送；收件人沒有任何推播裝置就不建；一天以前的 friend_posted 紀錄順手清掉。trigger 出錯只會 warning，不會讓紀錄存不進去。
+
+### App（`mobile/`）
+| 檔案 | 內容 |
+|---|---|
+| `src/lib/push.ts` | 權限、`getDevicePushTokenAsync`、註冊／刪除 token、Android 頻道（互動／敲一下／提醒／朋友剛拍了）、推播資料解析 `readPushData`、`routeFor`。這台裝置的開關與「問過幾次」存在獨立 MMKV `paipai-push`（登出不清） |
+| `src/features/push/PushProvider.tsx` | 掛在 `app/_layout.tsx`：登入／回前景時同步權限與 token、token 換了重新註冊、前景不跳系統通知（`setNotificationHandler` 全 false）改成頂部 `InAppBanner`、點系統通知跳 route（冷啟動等登入狀態讀完才跳）、**拍完照片後**（自己的照片數變多）用 `PushAskSheet` 問一次（最多 2 次、隔 5 天），按「開啟通知」才跳系統詢問。**第一次打開 App 不問。** |
+| `src/features/push/index.ts` | 對外介面：`useIncomingPush(handler)`、`useIncomingPoke(handler)`（回傳 true＝自己顯示，不用預設橫幅；社交畫面的敲一下橫幅用這個）、`usePushStatus()`、`enablePush`／`disablePush`／`openPushSettings`、`openPushRoute` |
+| `src/features/push/state.ts` | 狀態 store、前景事件（推播與 Realtime 兩個來源，同一個 notification id 只處理一次） |
+| `src/features/push/PushSettingsGroup.tsx` | 設定 › 通知與敲一下 ›「推播到這台裝置」開關（模擬器／沒有 Firebase 的建置會說明；系統設定關掉了 → 帶去系統設定） |
+| `app.config.ts` | `expo-notifications` 外掛（白色海豹小圖示 `assets/notification-icon.png`、顏色 #1f95f2、預設頻道 `social`、iOS `aps-environment` 由 `IOS_APS_ENVIRONMENT` 決定）；有 `google-services.json` 才設 `android.googleServicesFile`；`extra.androidPush` 告訴 App 這次建置有沒有 FCM |
+| `src/lib/auth.tsx` | `signOut` 先刪 token（最多等 3 秒）再登出 |
+
+前景橫幅也接 Realtime：推播沒設定好時，App 開著仍然會跳橫幅（90 秒內的新通知；剛回前景 5 秒內的整份重讀不跳；正在看那個房間聊天／那個人的限時動態時不跳）。
+
+### 擁有者要做的事
+**0. 套用 migration、部署 Edge Function**（主線處理）
+```bash
+# migration（依序）：20261210040000_m3_native_push_tokens、20261210040100_m3_push_fanout、20261210040200_m3_friend_posted
+supabase db push --project-ref njycmcbibxgbeqhdksrp
+# Edge Function（和現在一樣不驗 JWT：trigger 用 x-push-secret 驗證）
+supabase functions deploy send-push --project-ref njycmcbibxgbeqhdksrp --no-verify-jwt
+```
+只部署 function、還沒設金鑰也沒關係：網頁推播照舊，Android／iOS 會在回應的 `skipped` 寫原因。
+
+**1. Firebase（Android 推播）— 加到「既有的」Google Cloud 專案**
+你的 Google Cloud 專案配額到 1/8 前都是滿的，新建 Firebase 專案會失敗（新 Firebase 專案＝新 GCP 專案）。改成把 Firebase 加到一個**已經存在**的 GCP 專案（不會多佔配額），建議用 Google 登入那個 OAuth 用的專案：
+1. 開 https://console.firebase.google.com → 「建立專案／Add project」→ 在專案名稱那一步，點下方的「**將 Firebase 新增至 Google Cloud 專案**」（或直接在名稱欄的下拉選單選既有專案）→ 選那個 GCP 專案 → Google Analytics 可以不開 → 完成。
+2. 專案設定 › 一般 › 「新增應用程式」→ Android，套件名稱 **`app.paipai.social`**（SHA-1 推播不需要，可留空）→ 下載 **`google-services.json`**。
+3. 放到 **`mobile/google-services.json`** 並 **commit**。這個檔案不是機密（只有專案識別碼與一把限定給 Firebase 用的 API key，本來就會打包進 APK），Expo／Firebase 的一般做法就是 commit。不想 commit 的話：GitHub repo secret **`GOOGLE_SERVICES_JSON`**（檔案原文或 base64），`mobile-android.yml` 會在 prebuild 前寫出來；EAS 用 file secret 並設環境變數 `GOOGLE_SERVICES_JSON=<路徑>`。
+   - 沒有這個檔案：CI 照樣建置成功（會出現一則 notice），App 的推播開關顯示「這個測試版還沒開推播」。
+4. 確認 Cloud Messaging API 有開：Firebase 專案設定 › Cloud Messaging 應顯示「Firebase Cloud Messaging API (V1)：已啟用」；若是停用，到 GCP Console › API 和服務 啟用 **Firebase Cloud Messaging API**（`fcm.googleapis.com`）。舊版（Legacy）API 不需要。
+5. 服務帳戶金鑰：Firebase 專案設定 › 服務帳戶 › 「產生新的私密金鑰」→ 下載 JSON（**這個是機密，不要 commit**）。
+   （想要最小權限：GCP › IAM › 服務帳戶 新建一個，只給「Firebase Cloud Messaging API 管理員」角色再建金鑰。若組織政策禁止建立金鑰，需要先在 IAM › 組織政策 放行 `iam.disableServiceAccountKeyCreation`。）
+6. 設到 Supabase（base64 避免換行與引號問題；原文 JSON 也收）：
+   ```bash
+   supabase secrets set --project-ref njycmcbibxgbeqhdksrp FCM_SERVICE_ACCOUNT="$(base64 -w0 paipai-firebase-adminsdk.json)"   # macOS：base64 -i 檔名
+   ```
+   然後刪掉電腦上的金鑰檔（或收進密碼管理器）。secrets 設好後不用重新部署 function。
+7. 下一支 APK（`mobile-android-latest`）就有推播。測試：手機裝新版 → 登入 → 我 › 通知與敲一下 › 打開「推播到這台裝置」→ 請另一個帳號敲你一下。
+
+**2. iOS（需要 Apple Developer Program，年費 US$99）**
+1. developer.apple.com › Certificates, IDs & Profiles › Identifiers：App ID **`app.paipai.social`**，勾 **Push Notifications**。
+2. Keys › 「+」→ 勾 **Apple Push Notifications service (APNs)** → 下載 **`AuthKey_XXXXXXXXXX.p8`**（只能下載一次；這個是機密）。記下 **Key ID**（10 碼）與右上角的 **Team ID**。
+3. 設到 Supabase：
+   ```bash
+   supabase secrets set --project-ref njycmcbibxgbeqhdksrp \
+     APNS_KEY="$(base64 -w0 AuthKey_XXXXXXXXXX.p8)" APNS_KEY_ID=XXXXXXXXXX APNS_TEAM_ID=YYYYYYYYYY \
+     APNS_BUNDLE_ID=app.paipai.social APNS_PRODUCTION=true
+   ```
+   `APNS_PRODUCTION=true`＝TestFlight／App Store；Xcode 直接裝的開發版是 sandbox（function 會自動換另一邊再試，所以設 true 也能收到開發版）。
+4. 建置：iOS 不需要 Firebase（不用 GoogleService-Info.plist）。`expo prebuild --platform ios` 會加上 `aps-environment` entitlement；送 TestFlight／App Store 的建置設環境變數 **`IOS_APS_ENVIRONMENT=production`**（Xcode Archive 匯出 App Store 版時也會自動換成 production）。需要 macOS（Xcode）或 EAS Build，Provisioning Profile 要包含 Push Notifications。
+
+### 驗證（2026-12-10，本機）
+- `bash supabase/tests/run-local.sh`：全部通過（新增第 24 段：token 只能用 RPC 註冊、看不到別人的、不能改給別人、換帳號轉移、friend_posted 節流 30 分鐘、`notify_prefs.posted`、封鎖、私人心得／沒照片不送、沒有推播裝置不建、friend_posted 不出現在 App 通知列表、其他通知照常看得到）。
+- `deno check`（Deno 2.9）`send-push/index.ts` 通過；另用假 fetch 跑過一次：錯的 x-push-secret → 403；FCM OAuth JWT（RS256）與 APNs JWT（ES256）簽章用公鑰驗證通過；FCM 404 `UNREGISTERED`、APNs 400 `BadDeviceToken`（兩個環境都失敗）的 token 被刪掉；APNs header（topic、push-type、collapse-id）正確。
+- App：`npx tsc --noEmit` 通過、`npx expo export --platform android` 成功；`expo prebuild --platform android` 在**沒有** google-services.json 時不套用 google-services 外掛（照樣建置）、**有**的時候複製到 `android/app/` 並套用；manifest 有 FCM 預設頻道／小圖示／顏色。網頁 `npx tsc --noEmit`、`npx tsc -p packages/core`、`packages/core/tests/live-engine.test.ts` 通過。
+
+### 已知缺口
+- 沒有在實機收過推播（沒有 Firebase 專案與 Apple 帳號、本機沒有 Android SDK）；第一次請照上面步驟 7 測：前景橫幅、背景系統通知、點通知跳轉（含 App 被關掉時）、登出後不再收到。
+- Android 背景時是系統顯示 FCM 通知（notification＋data 訊息）；同一個 tag 會取代舊的那則。沒有做通知分組摘要、沒有 iOS 角標數字。
+- 「朋友剛拍了」的開關目前是每個旅程各自的（旅程設定 › 我的通知）；網頁版的房間通知設定還沒有這一列（網頁收到的推播也照這個設定）。
+- 設定頁「被敲時推播通知我」的說明文字還寫著「（推播開放後）」，這次只改了推播區塊，沒有動它。
+- 出發照（計時開始）不會單獨送「朋友剛拍了」（已經有「夥伴開始了」通知）；抵達後的紀錄帶著照片才送。

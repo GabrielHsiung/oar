@@ -60,6 +60,26 @@ jobs:
           echo "name=$(node -p "require('./native.config.json').appName")" >> "$GITHUB_OUTPUT"
           echo "version=$(node -p "require('./native.config.json').versionName")" >> "$GITHUB_OUTPUT"
 
+      # 推播（FCM）：mobile/google-services.json 有 commit 就直接用；沒有的話可以放在
+      # repo secret GOOGLE_SERVICES_JSON（檔案內容原文或 base64）。兩個都沒有 → 照樣建置，只是 Android 推播關閉。
+      - name: Firebase config (optional)
+        env:
+          GOOGLE_SERVICES_JSON_CONTENT: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -f google-services.json ]; then
+            echo "google-services.json 已在 repo 裡：Android 推播開啟"
+          elif [ -n "$GOOGLE_SERVICES_JSON_CONTENT" ]; then
+            if printf '%s' "$GOOGLE_SERVICES_JSON_CONTENT" | head -c 1 | grep -q '{'; then
+              printf '%s' "$GOOGLE_SERVICES_JSON_CONTENT" > google-services.json
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON_CONTENT" | base64 -d > google-services.json
+            fi
+            node -e "JSON.parse(require('fs').readFileSync('google-services.json','utf8'))"
+            echo "google-services.json 由 secret 寫入：Android 推播開啟"
+          else
+            echo "::notice::沒有 google-services.json：這次建置的 Android 推播關閉（見 docs/RN.md「M3 推播」）"
+          fi
+
       - name: Expo prebuild (android/)
         env:
           CI: "1"

@@ -127,6 +127,8 @@ export interface NotifyPrefs {
   done: boolean;
   /** 聊天室新訊息 */
   chat: boolean;
+  /** 朋友剛拍了（只推播；M3）。沒有這個欄位＝開 */
+  posted?: boolean;
 }
 
 /** 任務四種紀錄模式（PRD §6） */

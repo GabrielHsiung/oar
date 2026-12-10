@@ -9,6 +9,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { DataProvider } from "@/data/store";
 import { SyncErrorToast } from "@/data/SyncErrorToast";
+import { PushProvider } from "@/features/push";
+import { WidgetSync } from "@/features/widgets/WidgetSync";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ThemeProvider, useTheme } from "@/theme";
 import { ToastProvider } from "@/ui/Toast";
@@ -28,7 +30,12 @@ export default function RootLayout() {
                 <BottomSheetModalProvider>
                   <ToastProvider>
                     <SyncErrorToast />
-                    <RootStack />
+                    {/* 桌面小工具（M3）：資料變了就更新 Android／iOS 小工具 */}
+                    <WidgetSync />
+                    {/* 推播（M3）：權限、token、前景橫幅、點通知跳轉（src/features/push） */}
+                    <PushProvider>
+                      <RootStack />
+                    </PushProvider>
                   </ToastProvider>
                 </BottomSheetModalProvider>
               </DataProvider>

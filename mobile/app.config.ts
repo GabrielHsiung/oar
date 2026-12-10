@@ -3,87 +3,124 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 import native from "../native.config.json";
 
 /**
+ * Android 推播（FCM）需要 Firebase 的 google-services.json（docs/RN.md「M3 推播」）。
+ * 放在 mobile/google-services.json（可以 commit；裡面只有公開的專案識別碼），或用環境變數 GOOGLE_SERVICES_JSON 指定路徑
+ * （EAS file secret／CI 寫出來的檔案）。沒有這個檔案時照樣能建置，只是 Android 推播關閉（設定頁會說明）。
+ */
+function findGoogleServices(projectRoot: string): string | undefined {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const fs = require("fs") as { existsSync: (p: string) => boolean };
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const path = require("path") as { resolve: (...p: string[]) => string };
+  const p = process.env.GOOGLE_SERVICES_JSON || "./google-services.json";
+  return fs.existsSync(path.resolve(projectRoot, p)) ? p : undefined;
+}
+// 桌面小工具（M3）：Android react-native-android-widget＋iOS WidgetKit（@bacons/apple-targets），見 plugins/widgets.js
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { widgetPlugins } = require("./plugins/widgets.js") as { widgetPlugins: () => NonNullable<ExpoConfig["plugins"]> };
+
+/**
  * 拍拍 原生 App（Expo）設定。
  * - appId／scheme＝app.paipai.social：Google 登入回 App 的網址 app.paipai.social://auth/callback
  *   （Supabase → Authentication → Redirect URLs 已經有這一條，和 Capacitor 版相同）
  * - 圖示來源：mobile/assets（由 repo 根目錄 resources/ 複製，見 docs/RN.md）
  */
-export default ({ config }: ConfigContext): ExpoConfig => ({
-  ...config,
-  name: native.appName,
-  slug: "paipai",
-  version: native.versionName,
-  scheme: native.appId,
-  orientation: "portrait",
-  icon: "./assets/icon.png",
-  userInterfaceStyle: "automatic",
-  backgroundColor: native.backgroundColor,
-  ios: {
-    bundleIdentifier: native.appId,
-    supportsTablet: false,
-    infoPlist: {
-      CFBundleDevelopmentRegion: "zh_TW",
-      CFBundleAllowMixedLocalizations: true,
+export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
+  const googleServicesFile = findGoogleServices(projectRoot);
+  return {
+    ...config,
+    name: native.appName,
+    slug: "paipai",
+    version: native.versionName,
+    scheme: native.appId,
+    orientation: "portrait",
+    icon: "./assets/icon.png",
+    userInterfaceStyle: "automatic",
+    backgroundColor: native.backgroundColor,
+    ios: {
+      bundleIdentifier: native.appId,
+      supportsTablet: false,
+      infoPlist: {
+        CFBundleDevelopmentRegion: "zh_TW",
+        CFBundleAllowMixedLocalizations: true,
+      },
     },
-  },
-  android: {
-    package: native.appId,
-    versionCode: Number(process.env.ANDROID_VERSION_CODE ?? 1),
-    adaptiveIcon: {
-      foregroundImage: "./assets/adaptive-foreground.png",
-      backgroundImage: "./assets/adaptive-background.png",
-      monochromeImage: "./assets/adaptive-monochrome.png",
+    android: {
+      package: native.appId,
+      versionCode: Number(process.env.ANDROID_VERSION_CODE ?? 1),
+      adaptiveIcon: {
+        foregroundImage: "./assets/adaptive-foreground.png",
+        backgroundImage: "./assets/adaptive-background.png",
+        monochromeImage: "./assets/adaptive-monochrome.png",
+      },
+      predictiveBackGestureEnabled: true,
+      ...(googleServicesFile ? { googleServicesFile } : {}),
+      // 邀請連結 https://<網頁>/join?code=… 用 App 打開（app.paipai.social://join?code=… 由 scheme 處理）。
+      // 沒有 autoVerify（網站還沒放 assetlinks.json）：第一次會問要用 App 還是瀏覽器開。
+      intentFilters: [
+        {
+          action: "VIEW",
+          category: ["BROWSABLE", "DEFAULT"],
+          data: [{ scheme: "https", host: new URL(native.serverUrl).host, pathPrefix: "/join" }],
+        },
+      ],
+      // POST_NOTIFICATIONS（Android 13+ 推播權限）由 expo-notifications 函式庫的 manifest 合併進來
+      permissions: ["android.permission.CAMERA", "android.permission.VIBRATE"],
+      blockedPermissions: ["android.permission.RECORD_AUDIO"],
     },
-    predictiveBackGestureEnabled: true,
-    // 邀請連結 https://<網頁>/join?code=… 用 App 打開（app.paipai.social://join?code=… 由 scheme 處理）。
-    // 沒有 autoVerify（網站還沒放 assetlinks.json）：第一次會問要用 App 還是瀏覽器開。
-    intentFilters: [
-      {
-        action: "VIEW",
-        category: ["BROWSABLE", "DEFAULT"],
-        data: [{ scheme: "https", host: new URL(native.serverUrl).host, pathPrefix: "/join" }],
-      },
+    plugins: [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          // Android 狀態列小圖示（白色海豹剪影）與強調色；預設頻道＝互動（頻道在 App 啟動時建立：src/lib/push.ts）
+          icon: "./assets/notification-icon.png",
+          color: "#1f95f2",
+          defaultChannel: "social",
+          // iOS aps-environment：開發版 development；送審／TestFlight 的建置設 IOS_APS_ENVIRONMENT=production
+          mode: process.env.IOS_APS_ENVIRONMENT === "production" ? "production" : "development",
+        },
+      ],
+      "expo-web-browser",
+      "expo-image",
+      [
+        "expo-splash-screen",
+        {
+          image: "./assets/splash-icon.png",
+          imageWidth: 150,
+          resizeMode: "contain",
+          backgroundColor: native.splashBackgroundColor,
+          dark: { image: "./assets/splash-icon.png", backgroundColor: native.splashBackgroundColorDark },
+        },
+      ],
+      [
+        "expo-camera",
+        {
+          cameraPermission: "拍拍需要使用相機，讓你拍下今天的行動。",
+          recordAudioAndroid: false,
+        },
+      ],
+      [
+        "expo-image-picker",
+        {
+          photosPermission: "拍拍需要讀取相簿，讓你選一張照片分享給夥伴。",
+          cameraPermission: false,
+          microphonePermission: false,
+        },
+      ],
+      // 桌面小工具（M3）
+      ...widgetPlugins(),
     ],
-    permissions: ["android.permission.CAMERA", "android.permission.VIBRATE"],
-    blockedPermissions: ["android.permission.RECORD_AUDIO"],
-  },
-  plugins: [
-    "expo-router",
-    "expo-web-browser",
-    "expo-image",
-    [
-      "expo-splash-screen",
-      {
-        image: "./assets/splash-icon.png",
-        imageWidth: 150,
-        resizeMode: "contain",
-        backgroundColor: native.splashBackgroundColor,
-        dark: { image: "./assets/splash-icon.png", backgroundColor: native.splashBackgroundColorDark },
-      },
-    ],
-    [
-      "expo-camera",
-      {
-        cameraPermission: "拍拍需要使用相機，讓你拍下今天的行動。",
-        recordAudioAndroid: false,
-      },
-    ],
-    [
-      "expo-image-picker",
-      {
-        photosPermission: "拍拍需要讀取相簿，讓你選一張照片分享給夥伴。",
-        cameraPermission: false,
-        microphonePermission: false,
-      },
-    ],
-  ],
-  experiments: {
-    typedRoutes: true,
-  },
-  extra: {
-    // 執行時讀得到的設定（EXPO_PUBLIC_* 也會在打包時內嵌）
-    appId: native.appId,
-    // 還沒搬進 App 的頁面先開網頁版（src/lib/web.ts）
-    webUrl: native.serverUrl,
-  },
-});
+    experiments: {
+      typedRoutes: true,
+    },
+    extra: {
+      // 執行時讀得到的設定（EXPO_PUBLIC_* 也會在打包時內嵌）
+      appId: native.appId,
+      // 還沒搬進 App 的頁面先開網頁版（src/lib/web.ts）
+      webUrl: native.serverUrl,
+      // 這次建置有沒有 google-services.json（沒有＝Android 推播關閉，設定頁顯示「這個版本還沒開推播」）
+      androidPush: Boolean(googleServicesFile),
+    },
+  };
+};

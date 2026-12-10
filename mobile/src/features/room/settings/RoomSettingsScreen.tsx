@@ -264,6 +264,7 @@ function Body({ room, accent }: { room: Room; accent: string }) {
               ["started", "夥伴出發時"],
               ["done", "夥伴完成今天的目標"],
               ["chat", "聊天新訊息"],
+              ["posted", "朋友剛拍了（推播）"],
             ] as const
           ).map(([k, label], i) => {
             const on = mine?.notifyPrefs?.[k] ?? true;

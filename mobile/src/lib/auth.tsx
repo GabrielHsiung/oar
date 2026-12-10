@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { setUserTimeZone } from "@paipai/core/dates";
+import { unregisterForSignOut } from "./push";
 import { supabase } from "./supabase";
 import { storage } from "./storage";
 
@@ -45,6 +46,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       userId: session?.user.id ?? null,
       signOut: async () => {
+        // 先刪掉這台裝置的推播 token（要登入中才刪得掉自己的；最多等 3 秒）
+        await unregisterForSignOut().catch(() => undefined);
         await supabase.auth.signOut().catch(() => undefined);
         // 換帳號不能看到上一個人的快照
         storage.clearAll();

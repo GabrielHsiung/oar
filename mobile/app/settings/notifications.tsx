@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
-import { AlarmClock, BellRing, Hand, Smartphone } from "lucide-react-native";
+import { AlarmClock, BellRing, Hand } from "lucide-react-native";
 import { getMyRooms } from "@paipai/core/selectors";
+import { PushSettingsGroup } from "@/features/push/PushSettingsGroup";
 import { useMe } from "@/features/settings/hooks";
 import { clockLabel, NUDGE_GAPS } from "@/features/settings/prefs";
 import { ReminderSheet } from "@/features/settings/sheets";
@@ -15,7 +16,7 @@ import { useToast } from "@/ui/Toast";
 
 /**
  * 設定 › 通知與敲一下：
- * - 推播到這台裝置：原生推播在 M3 接上（FCM／APNs）；現在先顯示「即將推出」，不假裝開好了。
+ * - 推播到這台裝置（M3）：src/features/push/PushSettingsGroup（權限、token 註冊／刪除；系統設定關掉時帶去系統設定）。
  * - 被敲一下：多久能被同一個人敲一次（隨時／1 分／10 分／1 小時／不接受）、被敲時要不要推播。
  * - 每日提醒：每個進行中的旅程各自的時間（那天還沒紀錄才提醒）。
  * 切換即存（樂觀），Toast 說明設定了什麼。
@@ -49,21 +50,7 @@ export default function NotificationsScreen() {
 
   return (
     <SettingsPage title="通知與敲一下">
-      <Group title="推播" footer="原生推播（朋友剛拍了、被敲一下、每日提醒）會在下一版開放。現在通知會先留在 App 裡。">
-        <Row
-          icon={Smartphone}
-          iconColor={ICON.coral}
-          title="推播到這台裝置"
-          subtitle="即將推出"
-          trailing={
-            <View style={{ paddingHorizontal: 10, height: 26, borderRadius: 13, justifyContent: "center", backgroundColor: "rgba(255,204,26,0.25)" }}>
-              <Text variant="micro" style={{ color: "#8a6500" }}>
-                即將推出
-              </Text>
-            </View>
-          }
-        />
-      </Group>
+      <PushSettingsGroup />
 
       <Group title="被敲一下" inset={18} footer="朋友在限時動態或朋友列可以敲你一下 👋 對方不會知道你設定了多久。">
         {me

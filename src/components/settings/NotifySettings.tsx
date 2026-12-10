@@ -35,7 +35,7 @@ export function NotifySettings({ roomId }: { roomId: string }) {
     <Card className="py-1.5">
       <div className="divide-y divide-line">
         {ROWS.map((r) => (
-          <ToggleRow key={r.key} icon={r.icon} tone={r.tone} title={r.title} subtitle={r.subtitle} on={prefs[r.key]} onChange={(v) => change(r.key, v)} />
+          <ToggleRow key={r.key} icon={r.icon} tone={r.tone} title={r.title} subtitle={r.subtitle} on={prefs[r.key] !== false} onChange={(v) => change(r.key, v)} />
         ))}
         <ListRow
           icon={Hand}
