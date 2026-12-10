@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "659514531206",
+    "project_id": "gen-lang-client-0051941102",
+    "storage_bucket": "gen-lang-client-0051941102.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:659514531206:android:52c1993dcc59a00a8be007",
+        "android_client_info": {
+          "package_name": "app.paipai.social"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "659514531206-934pjsl71pu9n5hnad4ga677fg0uv3pe.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDY1X0hTnPJbgq45ZzGL3WEVxeWg7ibOlk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "659514531206-934pjsl71pu9n5hnad4ga677fg0uv3pe.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
