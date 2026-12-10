@@ -48,4 +48,5 @@ export const common: Messages["common"] = {
   checkItOffWhenDone: "Check it off when done",
   deleted: "Deleted",
   friend: "Friend",
+  close: "Close",
 };

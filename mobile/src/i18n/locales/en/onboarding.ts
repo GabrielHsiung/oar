@@ -1,0 +1,26 @@
+import type { Messages } from "..";
+
+export const onboarding: Messages["onboarding"] = {
+  skip: "Skip",
+  next: "Next",
+  start: "Get started",
+  gotIt: "Got it",
+  page: "Page {n} of {total}",
+  p1Title: "Snap one with friends,\nmove forward together",
+  p1Body: "One photo a day for the things you and your buddies are working on.",
+  p2Title: "Snap to set off",
+  p2Body: "Snap when you start and the timer runs. Snap again when you arrive — Paipai keeps the time.",
+  p3Title: "Start a journey",
+  p3Body: "Set goals and tasks with a few friends and build your streak together 🔥",
+  p4Title: "Cheer each other on",
+  p4Body: "Send a heart, leave a note, or knock to nudge — see at a glance who snapped today.",
+  heroWho: "Ann",
+  heroWho2: "Leo",
+  heroCap1: "Made it to the top!",
+  heroCap2: "Day 12 of study ☕",
+  heroTrip: "Set off → Arrived · 32 min",
+  timerTask: "Studying",
+  room1: "Morning runs",
+  room2: "A little reading",
+  knock: "Knock knock! Snapped today?",
+};

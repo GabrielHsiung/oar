@@ -9,7 +9,8 @@ import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
 export const TOP = 48;
 export const DIAL = 44;
 export const SHUTTER_ROW = 104;
-export const HANDLE = 50;
+/** （舊）「大家的瞬間」把手的高度；2026-12-10 動態改成分頁後拿掉了，保留常數給舊程式 */
+export const HANDLE = 0;
 export const FRAME_RADIUS = 36;
 
 export function useCameraLayout(measuredHeight?: number | null) {
@@ -18,13 +19,14 @@ export function useCameraLayout(measuredHeight?: number | null) {
   const width = win.width;
   const height = measuredHeight ?? win.height;
   const compact = height < 700;
-  const friendsH = compact ? 64 : 84;
+  /** 房間泡泡列（要拍給哪個旅程） */
+  const friendsH = compact ? 66 : 86;
   const bottomBar = TAB_BAR_HEIGHT + insets.bottom;
   /** 方框區（flex 區）的高度：扣掉其他固定列 */
-  const frameArea = height - insets.top - TOP - friendsH - DIAL - SHUTTER_ROW - HANDLE - bottomBar;
+  const frameArea = height - insets.top - TOP - friendsH - DIAL - SHUTTER_ROW - bottomBar;
   const frame = Math.round(Math.max(200, Math.min(width - 24, frameArea - 12)));
   /** 方框下緣到螢幕底的距離（鍵盤彈出時，一句話膠囊要上移多少的基準） */
-  const belowFrame = (frameArea - frame) / 2 + DIAL + SHUTTER_ROW + HANDLE + bottomBar;
+  const belowFrame = (frameArea - frame) / 2 + DIAL + SHUTTER_ROW + bottomBar;
   return { insets, width, height, compact, friendsH, frameArea, frame, bottomBar, belowFrame };
 }
 export type CameraLayout = ReturnType<typeof useCameraLayout>;

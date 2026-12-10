@@ -270,4 +270,5 @@ export const settings: Messages["settings"] = {
   minutes: "Minutes",
   clockFormat: "{h}:{mm} {period}",
   deleteWord: "DELETE",
+  howPaipaiWorks: "How Paipai works",
 };

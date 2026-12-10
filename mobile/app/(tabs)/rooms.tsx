@@ -10,13 +10,13 @@ import { buildRoomCards, type RoomCard } from "@/features/rooms/roomCards";
 import { RoomPolaroid, RoomPolaroidSkeleton } from "@/features/rooms/RoomPolaroid";
 import { haptics } from "@/lib/haptics";
 import { router, type Href } from "expo-router";
-import { palette, radii, space, useTheme } from "@/theme";
+import { palette, radii, shadow, space, useTheme } from "@/theme";
+import { LinearGradient } from "expo-linear-gradient";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Mascot } from "@/ui/Mascot";
 import { PressableScale } from "@/ui/PressableScale";
 import { Screen } from "@/ui/Screen";
-import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
 import { useT } from "@/i18n";
 
@@ -33,7 +33,6 @@ export default function RoomsScreen() {
   const refresh = useRefresh();
   const [pulling, setPulling] = useState(false);
   const [showEnded, setShowEnded] = useState(false);
-  const [actions, setActions] = useState(false);
 
   const cards = useMemo(() => (state ? buildRoomCards(state) : null), [state]);
   const data = useMemo(() => (cards ? [...cards.active, ...(showEnded ? cards.ended : [])] : []), [cards, showEnded]);
@@ -65,14 +64,40 @@ export default function RoomsScreen() {
     [openRoom],
   );
 
+  // 別人正在計時（標題下的小字，和網頁一樣）
+  const running = useMemo(() => {
+    if (!state || !cards) return 0;
+    const active = new Set(cards.active.map((c) => c.room.id));
+    return state.sessions.filter((x) => x.status === "running" && x.userId !== state.currentUserId && active.has(x.roomId)).length;
+  }, [state, cards]);
+
   const header = (
-    <View style={styles.header}>
-      <Text variant="title" accessibilityRole="header">
-        {tr("common.journeys")}
-      </Text>
-      <PressableScale onPress={() => setActions(true)} accessibilityLabel={tr("rooms.newJourney")} style={[styles.plus, { backgroundColor: c.primarySoft }]}>
-        <Plus size={24} color={c.primaryPressed} strokeWidth={2.6} />
-      </PressableScale>
+    <View style={styles.headerWrap}>
+      <View style={styles.header}>
+        <Mascot mood="wave" size={40} />
+        <View style={{ flex: 1 }}>
+          <Text variant="title" accessibilityRole="header">
+            {tr("common.journeys")}
+          </Text>
+          {running > 0 && (
+            <Text variant="caption" style={{ color: c.primaryPressed, fontWeight: "600" }} numberOfLines={1}>
+              {tr("rooms.buddiesTiming", { count: running })}
+            </Text>
+          )}
+        </View>
+        <PressableScale onPress={() => router.push("/room/new" as Href)} haptic="light" scaleTo={0.94} accessibilityLabel={tr("rooms.startANewJourney")} style={[styles.create, shadow("card", palette.sea600)]} testID="rooms-create">
+          <LinearGradient colors={[palette.sea400, palette.sea500, palette.sea600]} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radii.pill }]} />
+          <Plus size={18} color="#fff" strokeWidth={2.8} />
+          <Text variant="callout" style={{ color: "#fff", fontWeight: "800" }}>
+            {tr("rooms.newRoom")}
+          </Text>
+        </PressableScale>
+      </View>
+      {/* 標題下的小膠囊：加入（邀請碼）、找新夥伴（探索公開房間）——和網頁版一樣 */}
+      <View style={styles.chips}>
+        <QuickChip icon={Ticket} tone="sun" label={tr("rooms.join")} onPress={() => router.push("/join" as Href)} testID="rooms-join" />
+        <QuickChip icon={Compass} tone="leaf" label={tr("rooms.findNewBuddies")} onPress={() => router.navigate("/explore" as Href)} testID="rooms-explore" />
+      </View>
     </View>
   );
 
@@ -81,6 +106,7 @@ export default function RoomsScreen() {
       {cards.ended.length > 0 && (
         <PressableScale
           onPress={() => setShowEnded((v) => !v)}
+          testID="rooms-toggle-ended"
           haptic="select"
           accessibilityLabel={showEnded ? tr("rooms.hideFinishedJourneys") : tr("rooms.finishedJourneys", { count: cards.ended.length })}
           style={[styles.endedRow, { backgroundColor: c.surface }]}
@@ -91,7 +117,7 @@ export default function RoomsScreen() {
           <ChevronRight size={18} color={c.textMuted} style={{ transform: [{ rotate: showEnded ? "-90deg" : "90deg" }] }} />
         </PressableScale>
       )}
-      <ActionRow icon={Compass} tone="leaf" title={tr("rooms.findNewBuddies")} line={tr("rooms.browsePublicRooms")} onPress={() => router.push("/explore" as Href)} />
+      <ActionRow icon={Compass} tone="leaf" title={tr("rooms.findNewBuddies")} line={tr("rooms.browsePublicRooms")} onPress={() => router.navigate("/explore" as Href)} testID="rooms-explore-footer" />
     </View>
   ) : null;
 
@@ -135,16 +161,6 @@ export default function RoomsScreen() {
         </Animated.View>
       )}
 
-      <Sheet open={actions} onClose={() => setActions(false)}>
-        <Text variant="headline" style={{ marginBottom: 12 }}>
-          {tr("rooms.newJourney")}
-        </Text>
-        <View style={{ gap: 10 }}>
-          <ActionRow icon={Plus} tone="sea" title={tr("rooms.startANewJourney")} line={tr("rooms.getAFewFriendsAnd")} onPress={() => (setActions(false), router.push("/room/new" as Href))} />
-          <ActionRow icon={Ticket} tone="sun" title={tr("common.enterInviteCode")} line={tr("rooms.the6CharacterCodeFrom")} onPress={() => (setActions(false), router.push("/join" as Href))} />
-          <ActionRow icon={Compass} tone="leaf" title={tr("rooms.browsePublicRooms")} line={tr("rooms.findNewBuddies")} onPress={() => (setActions(false), router.push("/explore" as Href))} />
-        </View>
-      </Sheet>
     </Screen>
   );
 }
@@ -161,8 +177,8 @@ function Empty({ onCreate, onJoin }: { onCreate: () => void; onJoin: () => void 
         {tr("rooms.getAFewFriendsAnd2")}
       </Text>
       <View style={styles.emptyButtons}>
-        <Button title={tr("rooms.create")} onPress={onCreate} style={{ flex: 1 }} />
-        <Button title={tr("rooms.iHaveAnInviteCode")} variant="secondary" onPress={onJoin} style={{ flex: 1 }} />
+        <Button title={tr("rooms.create")} onPress={onCreate} style={{ flex: 1 }} testID="rooms-empty-create" />
+        <Button title={tr("rooms.iHaveAnInviteCode")} variant="secondary" onPress={onJoin} style={{ flex: 1 }} testID="rooms-empty-join" />
       </View>
     </Animated.View>
   );
@@ -174,11 +190,23 @@ const TONES = {
   leaf: { bg: palette.leaf50, fg: palette.leaf600 },
 } as const;
 
-function ActionRow({ icon: Icon, tone, title, line, onPress }: { icon: LucideIcon; tone: keyof typeof TONES; title: string; line: string; onPress: () => void }) {
+function QuickChip({ icon: Icon, tone, label, onPress, testID }: { icon: LucideIcon; tone: keyof typeof TONES; label: string; onPress: () => void; testID: string }) {
+  const t = TONES[tone];
+  return (
+    <PressableScale onPress={onPress} haptic="light" scaleTo={0.94} accessibilityLabel={label} style={[styles.chip, { backgroundColor: t.bg }]} testID={testID}>
+      <Icon size={16} color={t.fg} strokeWidth={2.5} />
+      <Text variant="callout" style={{ color: t.fg, fontWeight: "800" }}>
+        {label}
+      </Text>
+    </PressableScale>
+  );
+}
+
+function ActionRow({ icon: Icon, tone, title, line, onPress, testID }: { icon: LucideIcon; tone: keyof typeof TONES; title: string; line: string; onPress: () => void; testID?: string }) {
   const { c } = useTheme();
   const t = TONES[tone];
   return (
-    <PressableScale onPress={onPress} accessibilityLabel={title} scaleTo={0.98}>
+    <PressableScale onPress={onPress} accessibilityLabel={title} scaleTo={0.98} testID={testID}>
       <Card style={styles.action}>
         <View style={[styles.actionIcon, { backgroundColor: t.bg }]}>
           <Icon size={22} color={t.fg} strokeWidth={2.4} />
@@ -196,8 +224,11 @@ function ActionRow({ icon: Icon, tone, title, line, onPress }: { icon: LucideIco
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.sm, paddingTop: 10, paddingBottom: 6 },
-  plus: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  headerWrap: { paddingHorizontal: space.sm, paddingTop: 10, paddingBottom: 14 },
+  header: { flexDirection: "row", alignItems: "center", gap: 10 },
+  create: { height: 44, paddingLeft: 12, paddingRight: 16, borderRadius: radii.pill, flexDirection: "row", alignItems: "center", gap: 4, overflow: "hidden" },
+  chips: { flexDirection: "row", gap: 8, marginTop: 12 },
+  chip: { height: 40, paddingHorizontal: 14, borderRadius: radii.pill, flexDirection: "row", alignItems: "center", gap: 6 },
   skeletonGrid: { flexDirection: "row", paddingHorizontal: space.md },
   skeletonCol: { flex: 1 },
   footer: { paddingHorizontal: space.sm, paddingTop: 8, gap: 12 },

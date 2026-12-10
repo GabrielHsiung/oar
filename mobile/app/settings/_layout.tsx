@@ -16,6 +16,9 @@ export default function SettingsLayout() {
         fullScreenGestureEnabled: true,
         contentStyle: { backgroundColor: c.bg },
       }}
-    />
+    >
+      {/* 再看一次介紹：左右滑是換頁，不能同時是「右滑返回」 */}
+      <Stack.Screen name="intro" options={{ gestureEnabled: false, fullScreenGestureEnabled: false, animation: "fade_from_bottom" }} />
+    </Stack>
   );
 }

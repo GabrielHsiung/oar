@@ -187,6 +187,7 @@ export const Row = memo(function Row({
   tone = "default",
   disabled,
   accessibilityLabel,
+  testID,
 }: {
   icon?: LucideIcon;
   iconColor?: string;
@@ -202,6 +203,7 @@ export const Row = memo(function Row({
   tone?: "default" | "danger" | "center-danger" | "primary";
   disabled?: boolean;
   accessibilityLabel?: string;
+  testID?: string;
 }) {
   const { tr } = useT();
   const { c } = useTheme();
@@ -230,11 +232,12 @@ export const Row = memo(function Row({
     </>
   );
   if (!onPress) {
-    return <View style={[styles.row, !icon && !leading && styles.rowPlain]}>{content}</View>;
+    return <View style={[styles.row, !icon && !leading && styles.rowPlain]} testID={testID}>{content}</View>;
   }
   return (
     <PressableScale
       onPress={onPress}
+      testID={testID}
       disabled={disabled}
       scaleTo={0.985}
       haptic="select"

@@ -7,7 +7,9 @@ import { ChevronLeft } from "lucide-react-native";
 import { snapFeed, type FeedPost } from "@paipai/core/selectors";
 import { selectState, useData } from "@/data/store";
 import { goBack, Empty } from "@/features/settings/ui";
-import { OwnPostSheet } from "@/features/social/OwnPostSheet";
+import { usePendingHidden } from "@/features/social/pendingDelete";
+import { UndoBar } from "@/features/social/UndoBar";
+import { PhotoViewer } from "@/features/viewer/PhotoViewer";
 import { PhotoImage } from "@/features/social/PhotoImage";
 import { shadow, useTheme } from "@/theme";
 import { Button } from "@/ui/Button";
@@ -26,15 +28,16 @@ export default function MyPhotosScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const state = useData(selectState);
-  const [open, setOpen] = useState<FeedPost | null>(null);
-  const photos = useMemo(() => (state ? snapFeed(state).filter((p) => p.userId === state.currentUserId) : null), [state]);
+  const [open, setOpen] = useState<number | null>(null);
+  const hidden = usePendingHidden();
+  const photos = useMemo(() => (state ? snapFeed(state).filter((p) => p.userId === state.currentUserId && !hidden.has(p.id)) : null), [state, hidden]);
   const cell = (width - GAP * 2) / 3;
 
   const renderItem = useCallback(
     ({ item, index }: { item: FeedPost; index: number }) => (
       // 3 欄等寬、中間 3pt 縫：左欄右邊讓 2、中欄兩邊各 1、右欄左邊讓 2
       <View style={{ paddingLeft: [0, 1, 2][index % 3], paddingRight: [2, 1, 0][index % 3], paddingBottom: GAP }}>
-        <PressableScale haptic="light" scaleTo={0.96} onPress={() => setOpen(item)} accessibilityLabel={item.caption || tr("settings.photo", { v: index + 1 })} style={{ aspectRatio: 1 }}>
+        <PressableScale haptic="light" scaleTo={0.96} onPress={() => setOpen(index)} accessibilityLabel={item.caption || tr("settings.photo", { v: index + 1 })} style={{ aspectRatio: 1 }} testID={`photos-photo-${index}`}>
           <PhotoImage photoRef={item.photo} recyclingKey={item.id} style={StyleSheet.absoluteFill} />
         </PressableScale>
       </View>
@@ -45,7 +48,7 @@ export default function MyPhotosScreen() {
   return (
     <View style={[styles.root, { backgroundColor: c.bg }]}>
       <View style={[styles.header, { paddingTop: insets.top }]}>
-        <PressableScale onPress={goBack} haptic="select" hitSlop={8} accessibilityLabel={tr("common.back")} style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+        <PressableScale onPress={goBack} haptic="select" hitSlop={8} accessibilityLabel={tr("common.back")} testID="photos-back" style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
           <ChevronLeft size={24} color={c.text} strokeWidth={2.4} />
         </PressableScale>
         <View style={{ flex: 1, alignItems: "center" }}>
@@ -80,7 +83,8 @@ export default function MyPhotosScreen() {
           showsVerticalScrollIndicator={false}
         />
       )}
-      <OwnPostSheet post={open} onClose={() => setOpen(null)} />
+      <PhotoViewer posts={photos ?? []} index={open} onClose={() => setOpen(null)} />
+      <UndoBar />
     </View>
   );
 }

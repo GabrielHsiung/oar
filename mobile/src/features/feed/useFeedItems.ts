@@ -24,6 +24,10 @@ export interface FeedItem {
   /** 「小明、小華 和其他 3 人」 */
   names: string;
   replies: number;
+  /** 最新兩則留言（IG 式預覽） */
+  preview: { id: ID; name: string; content: string }[];
+  /** 我的表情（沒有＝null） */
+  myEmoji: string | null;
   /** 還沒送出（離線佇列裡的照片） */
   pending: boolean;
   sig: string;
@@ -57,7 +61,14 @@ export function useFeedItems(state: PrototypeState | null, roomId: ID | null, hi
       const label = [room?.name, post.task?.title].filter(Boolean).join(" · ");
       const frame = frameOf(author);
       const reactions = reactionsOf(state, post.kind, post.id);
-      const replies = commentsOf(state, post.kind, post.id).length;
+      const comments = commentsOf(state, post.kind, post.id);
+      const replies = comments.length;
+      const preview = comments.slice(-2).map((cm) => ({
+        id: cm.id,
+        name: cm.userId === me ? tr("common.me") : (profiles.get(cm.userId)?.displayName ?? tr("common.members")),
+        content: cm.content,
+      }));
+      const myEmoji = reactions.find((r) => r.mine)?.emoji ?? null;
       const names = reactions.length ? reactorNames(reactions, profiles, me) : "";
       const pending = pendingIds.has(post.id) || isPendingRef(post.photo) || isPendingRef(post.startPhoto);
       const sig = [
@@ -73,6 +84,7 @@ export function useFeedItems(state: PrototypeState | null, roomId: ID | null, hi
         frame,
         label,
         replies,
+        preview.map((x) => x.id + x.name + x.content).join("~"),
         names,
         pending,
         reactions.map((r) => `${r.emoji}${r.count}${r.mine ? "m" : ""}`).join(","),
@@ -81,7 +93,7 @@ export function useFeedItems(state: PrototypeState | null, roomId: ID | null, hi
       const item: FeedItem =
         prev && prev.sig === sig
           ? prev
-          : { id: post.id, type: post.startPhoto ? "timer" : "photo", post, author, mine: post.userId === me, label, frame, reactions, names, replies, pending, sig };
+          : { id: post.id, type: post.startPhoto ? "timer" : "photo", post, author, mine: post.userId === me, label, frame, reactions, names, replies, preview, myEmoji, pending, sig };
       next.set(post.id, item);
       out.push(item);
     }

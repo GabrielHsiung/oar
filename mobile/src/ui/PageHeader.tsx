@@ -23,6 +23,7 @@ export const PageHeader = memo(function PageHeader({
   fallback = "/rooms",
   threshold = 40,
   tone = "default",
+  back: showBack = true,
 }: {
   title: string;
   /** 捲動位置（useAnimatedScrollHandler 寫進去） */
@@ -32,6 +33,8 @@ export const PageHeader = memo(function PageHeader({
   threshold?: number;
   /** onImage：頂部是封面照片時，返回鈕用半透明白底 */
   tone?: "default" | "onImage";
+  /** 分頁的根頁（沒有上一頁）不顯示返回鈕 */
+  back?: boolean;
 }) {
   const { tr } = useT();
   const { c } = useTheme();
@@ -43,6 +46,7 @@ export const PageHeader = memo(function PageHeader({
     <View style={[styles.header, { paddingTop: insets.top, height: insets.top + PAGE_HEADER_H }]} pointerEvents="box-none">
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }, bar]} />
       <View style={styles.row} pointerEvents="box-none">
+        {showBack ? (
         <PressableScale
           onPress={back}
           haptic="select"
@@ -52,6 +56,9 @@ export const PageHeader = memo(function PageHeader({
         >
           <ChevronLeft size={24} color={c.text} strokeWidth={2.4} />
         </PressableScale>
+        ) : (
+          <View style={styles.back} />
+        )}
         <Animated.View style={[styles.title, small]} pointerEvents="none">
           <Text variant="bodyStrong" numberOfLines={1}>
             {title}

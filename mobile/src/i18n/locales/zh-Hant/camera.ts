@@ -94,4 +94,8 @@ export const camera = {
   saySomethingBeforeYouGo: "出發前說一句…",
   youMadeItSaySomething: "抵達了，說一句…",
   saySomething2: "說一句話…",
+  todayDate: "{m}月{d}日 週{w}",
+  addJourney: "新增旅程：建立、輸入邀請碼或找新夥伴",
+  addJourneyShort: "新增",
+  roomBubbleLive: "{name}（計時中）",
 };

@@ -20,6 +20,7 @@ import { canJoinAnotherRoom } from "@paipai/core/plans";
 import type { PublicRoom } from "@paipai/core/types";
 import { selectState, useData } from "@/data/store";
 import { RoomLimitSheet } from "@/features/room/PlusSheets";
+import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
 import { seeded } from "@/features/rooms/RoomPolaroid";
 import { haptics } from "@/lib/haptics";
 import { palette, radii, shadow, space, useTheme } from "@/theme";
@@ -43,7 +44,7 @@ function estimate(r: PublicRoom, colW: number) {
   return photo + 70 + (r.description ? 34 : 0) + (r.name.length > 9 ? 20 : 0) + (r.ownerName ? 16 : 0);
 }
 
-export function ExploreScreen() {
+export function ExploreScreen({ inTab = false }: { inTab?: boolean } = {}) {
   const { tr, locale } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
@@ -125,8 +126,8 @@ export function ExploreScreen() {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top + PAGE_HEADER_H, paddingBottom: insets.bottom + 40 }}
-        refreshControl={<RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={palette.sea500} colors={[palette.sea500]} progressBackgroundColor={c.surface} progressViewOffset={insets.top + PAGE_HEADER_H} />}
+        contentContainerStyle={{ paddingTop: insets.top + (inTab ? 10 : PAGE_HEADER_H), paddingBottom: insets.bottom + 40 + (inTab ? TAB_BAR_HEIGHT : 0) }}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={palette.sea500} colors={[palette.sea500]} progressBackgroundColor={c.surface} progressViewOffset={insets.top + (inTab ? 10 : PAGE_HEADER_H)} />}
       >
         <View style={styles.head}>
           <Text variant="title" accessibilityRole="header">
@@ -150,6 +151,7 @@ export function ExploreScreen() {
             autoCorrect={false}
             style={[styles.searchInput, { color: c.text }]}
             accessibilityLabel={tr("explore.searchPublicRooms")}
+            testID="explore-search"
           />
           {!!query && (
             <PressableScale haptic="select" onPress={() => setQuery("")} hitSlop={8} accessibilityLabel={tr("explore.clearSearch")} style={styles.clear}>
@@ -171,6 +173,7 @@ export function ExploreScreen() {
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
                   accessibilityLabel={f.label}
+                  testID={`explore-filter-${f.key}`}
                   style={[styles.chip, { backgroundColor: on ? c.text : c.surface }, !on && shadow("press", c.shadow)]}
                 >
                   <Text variant="caption" style={{ color: on ? c.bg : c.text, fontWeight: on ? "800" : "600" }}>
@@ -236,7 +239,7 @@ export function ExploreScreen() {
                 </View>
               ))}
             </Animated.View>
-            <PressableScale haptic="light" scaleTo={0.98} onPress={() => router.push("/room/new" as Href)} style={[styles.own, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel={tr("explore.startYourOwnPublicRoom")}>
+            <PressableScale haptic="light" scaleTo={0.98} onPress={() => router.push("/room/new" as Href)} style={[styles.own, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel={tr("explore.startYourOwnPublicRoom")} testID="explore-create">
               <Mascot mood="clap" size={48} />
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">{tr("explore.nothingYouLikeStartYour")}</Text>
@@ -249,7 +252,7 @@ export function ExploreScreen() {
         )}
       </Animated.ScrollView>
 
-      <PageHeader title={tr("explore.publicRooms")} y={y} threshold={44} />
+      <PageHeader title={tr("explore.publicRooms")} y={y} threshold={inTab ? 52 : 44} back={!inTab} />
 
       <RoomPreviewSheet room={selected} open={sheet && !!selected} onClose={() => setSheet(false)} onChanged={() => void refresh()} onLimit={onLimit} />
       <RoomLimitSheet open={limit} onClose={() => setLimit(false)} />

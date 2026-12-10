@@ -269,4 +269,5 @@ export const settings = {
   minutes: "分鐘",
   clockFormat: "{period} {h}:{mm}",
   deleteWord: "刪除",
+  howPaipaiWorks: "看看拍拍怎麼玩",
 };

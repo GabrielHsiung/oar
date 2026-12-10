@@ -23,13 +23,16 @@ import { ElapsedText } from "./ElapsedText";
 import { EncourageLine } from "@/ui/EncourageLine";
 import { PhotoImage } from "./PhotoImage";
 import { PomoCountdown, PomodoroSheet, PomoStrip, usePomodoro } from "@/features/pomodoro";
+import { ProgressRing } from "@/features/timer/ProgressRing";
+import { RowingScene } from "@/features/timer/RowingScene";
 import { useT } from "@/i18n";
 
 /**
  * 計時中疊在方框上（docs/RN-UX.md §5.1）：相機照常開著（要拍抵達照）。
  * - 左上：出發照拍立得 72pt（-4°，每 8 秒輕晃一次）
  * - 右上：暫停／繼續
- * - 中間：任務名＋大大的經過時間（ElapsedText 只重繪自己）＋每日一句（focus，salt＝session id）
+ * - 中間：進度環（每分鐘繞一圈、暫停時停住）裡面是任務名＋大大的經過時間（ElapsedText 只重繪自己）；下面每日一句（focus，salt＝session id）
+ * - 下緣：划船場景（網頁 TimerScene 的移植：浪、起伏的小船、海豹划槳），暫停時停在當下
  * - compact（已經拍了抵達照、正在寫一句話）：只留頂部中間的小計時膠囊，不擋照片
  * - 番茄鐘（src/features/pomodoro）：大數字換成這一階段的倒數、下面一行「已專注」＋狀態膠囊（點開設定）；
  *   休息中右上的按鈕變「下一輪」。沒開番茄時，下面有一顆「🍅 番茄鐘」小膠囊可以打開。
@@ -40,12 +43,15 @@ export const RunningOverlay = memo(function RunningOverlay({
   compact,
   offsetMs,
   onToggle,
+  frameSize,
 }: {
   session: TaskSession;
   title: string;
   compact: boolean;
   offsetMs: number;
   onToggle: () => void;
+  /** 方框邊長（進度環與場景的大小） */
+  frameSize: number;
 }) {
   const { tr } = useT();
   const running = session.status === "running";
@@ -53,6 +59,8 @@ export const RunningOverlay = memo(function RunningOverlay({
   const [pomoSheet, setPomoSheet] = useState(false);
   const pst = pomo.active ? pomo.state : null;
   const resting = !!pst && pst.phase !== "work";
+  const ringSize = Math.round(Math.min(230, frameSize * 0.6));
+  const bigFont = Math.round(Math.min(54, ringSize * 0.24));
 
   if (compact) {
     return (
@@ -80,6 +88,7 @@ export const RunningOverlay = memo(function RunningOverlay({
         onPress={resting ? pomo.nextRound : onToggle}
         haptic={resting ? false : "light"}
         accessibilityLabel={resting ? tr("common.startNextRound") : running ? tr("camera.pauseTimer") : tr("common.keepTiming")}
+        testID="camera-timer-toggle"
         style={[styles.toggle, resting && { backgroundColor: palette.sun400 }]}
       >
         {resting ? (
@@ -94,37 +103,47 @@ export const RunningOverlay = memo(function RunningOverlay({
         </Text>
       </PressableScale>
 
-      <View style={styles.center} pointerEvents="box-none">
-        <View style={styles.status} pointerEvents="none">
-          <Blink on={running} />
-          <Text variant="callout" numberOfLines={1} style={[styles.onPhoto, { fontWeight: "600" }]}>
-            {pst
-              ? pst.phase === "work"
-                ? tr("camera.round", { title, round: pst.round, v: running ? "" : tr("camera.paused") })
-                : pst.phase === "break"
-                  ? tr("camera.takeABreak", { title })
-                  : tr("camera.breaksOver", { title })
-              : running
-                ? tr("camera.onTheMove", { title })
-                : tr("camera.paused2", { title })}
-          </Text>
-        </View>
+      {/* 下緣：划船場景 */}
+      <View pointerEvents="none" style={styles.scene}>
+        <RowingScene width={frameSize} running={running} sky={false} style={{ opacity: 0.95 }} />
+      </View>
+
+      <View style={[styles.center, { paddingBottom: frameSize * 0.2 }]} pointerEvents="box-none">
+        <ProgressRing session={session} offsetMs={offsetMs} size={ringSize}>
+          <View style={styles.status} pointerEvents="none">
+            <Blink on={running} />
+            <Text variant="caption" numberOfLines={1} style={[styles.onPhoto, { fontWeight: "700", maxWidth: ringSize * 0.66 }]}>
+              {pst
+                ? pst.phase === "work"
+                  ? tr("camera.round", { title, round: pst.round, v: running ? "" : tr("camera.paused") })
+                  : pst.phase === "break"
+                    ? tr("camera.takeABreak", { title })
+                    : tr("camera.breaksOver", { title })
+                : running
+                  ? tr("camera.onTheMove", { title })
+                  : tr("camera.paused2", { title })}
+            </Text>
+          </View>
+          {pst ? (
+            <>
+              <PomoCountdown state={pst} session={session} offsetMs={pomo.offsetMs} style={[styles.big, { fontSize: bigFont, lineHeight: bigFont * 1.15 }, styles.onPhoto]} />
+              <View style={styles.pomoSub} pointerEvents="none">
+                <Text variant="caption" style={[styles.onPhoto, { opacity: 0.85 }]}>
+                  {tr("camera.focused")}{" "}
+                </Text>
+                <ElapsedText session={session} offsetMs={offsetMs} style={[styles.onPhoto, styles.pomoElapsed]} />
+              </View>
+            </>
+          ) : (
+            <ElapsedText session={session} offsetMs={offsetMs} style={[styles.big, { fontSize: bigFont, lineHeight: bigFont * 1.15 }, styles.onPhoto]} />
+          )}
+        </ProgressRing>
         {pst ? (
-          <>
-            <PomoCountdown state={pst} session={session} offsetMs={pomo.offsetMs} style={[styles.big, styles.onPhoto]} />
-            <View style={styles.pomoSub} pointerEvents="none">
-              <Text variant="caption" style={[styles.onPhoto, { opacity: 0.85 }]}>
-                {tr("camera.focused")} 
-              </Text>
-              <ElapsedText session={session} offsetMs={offsetMs} style={[styles.onPhoto, styles.pomoElapsed]} />
-            </View>
-            <PomoStrip session={session} pomo={pomo} onSettings={() => setPomoSheet(true)} style={styles.line} />
-          </>
+          <PomoStrip session={session} pomo={pomo} onSettings={() => setPomoSheet(true)} style={styles.line} />
         ) : (
           <>
-            <ElapsedText session={session} offsetMs={offsetMs} style={[styles.big, styles.onPhoto]} />
             <EncourageLine ctx="focus" salt={session.id} tone="light" style={styles.line} />
-            <PressableScale haptic="select" onPress={() => setPomoSheet(true)} style={styles.pomoChip} accessibilityLabel={tr("camera.pomodoro")} accessibilityHint={tr("camera.alternateFocusAndBreaks")}>
+            <PressableScale haptic="select" onPress={() => setPomoSheet(true)} style={styles.pomoChip} accessibilityLabel={tr("camera.pomodoro")} accessibilityHint={tr("camera.alternateFocusAndBreaks")} testID="camera-pomodoro">
               <Text variant="micro" style={{ color: palette.white }}>
                 {tr("camera.pomodoro2")}
               </Text>
@@ -182,13 +201,14 @@ function StartPolaroid({ photo, id }: { photo: string; id: string }) {
 }
 
 const styles = StyleSheet.create({
-  scrim: { backgroundColor: "rgba(8,18,30,0.28)" },
+  scrim: { backgroundColor: "rgba(8,18,30,0.32)" },
   center: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center", paddingHorizontal: 20, paddingBottom: 8 },
   status: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "80%" },
   dot: { width: 8, height: 8, borderRadius: 4 },
   onPhoto: { color: palette.white, textShadowColor: "rgba(0,0,0,0.35)", textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
-  big: { fontSize: 60, lineHeight: 68, fontWeight: "800", letterSpacing: -1, marginTop: 2 },
-  line: { marginTop: 10, maxWidth: "92%" },
+  big: { fontWeight: "800", letterSpacing: -1, marginTop: 2 },
+  line: { marginTop: 8, maxWidth: "92%" },
+  scene: { position: "absolute", left: 0, right: 0, bottom: -2 },
   toggle: {
     position: "absolute",
     right: 14,

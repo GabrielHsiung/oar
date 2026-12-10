@@ -5,7 +5,7 @@
  */
 import { forwardRef, memo, useMemo, useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type ViewStyle } from "react-native";
-import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import { SheetTextInput as BottomSheetTextInput } from "@/ui/Sheet";
 import { Minus, Plus } from "lucide-react-native";
 import { addDays, todayKey } from "@paipai/core/dates";
 import type { DateKey } from "@paipai/core/types";

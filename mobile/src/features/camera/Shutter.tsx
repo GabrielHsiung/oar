@@ -69,26 +69,28 @@ export const RoundButton = memo(function RoundButton({
   onPress,
   children,
   disabled,
+  testID,
 }: {
   label: string;
   onPress: () => void;
   children: ReactNode;
   disabled?: boolean;
+  testID?: string;
 }) {
   useLocale();
   const { c } = useTheme();
   return (
-    <PressableScale onPress={onPress} disabled={disabled} haptic="light" hitSlop={8} accessibilityLabel={label} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+    <PressableScale onPress={onPress} disabled={disabled} haptic="light" hitSlop={8} accessibilityLabel={label} testID={testID} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
       {children}
     </PressableScale>
   );
 });
 
 /** 方框角落的浮鈕：44pt 半透明黑底 */
-export const FrameButton = memo(function FrameButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+export const FrameButton = memo(function FrameButton({ label, onPress, children, testID }: { label: string; onPress: () => void; children: ReactNode; testID?: string }) {
   useLocale();
   return (
-    <PressableScale onPress={onPress} haptic="light" hitSlop={6} accessibilityLabel={label} style={styles.frameBtn}>
+    <PressableScale onPress={onPress} haptic="light" hitSlop={6} accessibilityLabel={label} style={styles.frameBtn} testID={testID}>
       {children}
     </PressableScale>
   );

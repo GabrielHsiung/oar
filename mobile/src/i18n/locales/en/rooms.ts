@@ -21,4 +21,7 @@ export const rooms: Messages["rooms"] = {
   new: "New",
   arrived: "Arrived",
   memberCount: "{memberCount}",
+  buddiesTiming: p("{count} buddies are timing", { one: "{count} buddy is timing" }),
+  newRoom: "New room",
+  join: "Join",
 };

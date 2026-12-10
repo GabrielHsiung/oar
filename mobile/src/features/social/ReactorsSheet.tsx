@@ -1,5 +1,5 @@
 import { memo, useState } from "react";
-import { ScrollView, StyleSheet, Text as RNText, View } from "react-native";
+import { StyleSheet, Text as RNText, View } from "react-native";
 import type { Profile } from "@paipai/core/types";
 import { useTheme } from "@/theme";
 import { Avatar } from "@/ui/Avatar";
@@ -27,11 +27,11 @@ export const ReactorsSheet = memo(function ReactorsSheet({
   const list = reactions ?? last ?? [];
   const rows = list.flatMap((r) => r.userIds.map((u) => ({ emoji: r.emoji, userId: u })));
   return (
-    <Sheet open={!!reactions} onClose={onClose}>
+    <Sheet open={!!reactions} onClose={onClose} scrollable testID="reactors-sheet">
       <Text variant="headline" style={{ marginTop: 4, marginBottom: 10 }}>
         {tr("social.everyonesReactions")}
       </Text>
-      <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+      <View>
         {rows.map((r) => {
           const p = profiles.get(r.userId);
           return (
@@ -44,7 +44,7 @@ export const ReactorsSheet = memo(function ReactorsSheet({
             </View>
           );
         })}
-      </ScrollView>
+      </View>
     </Sheet>
   );
 });

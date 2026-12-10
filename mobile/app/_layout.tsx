@@ -6,7 +6,6 @@ import * as SplashScreen from "expo-splash-screen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { DataProvider } from "@/data/store";
 import { SyncErrorToast } from "@/data/SyncErrorToast";
 import { PomodoroDriver } from "@/features/pomodoro";
@@ -14,6 +13,7 @@ import { PushProvider } from "@/features/push";
 import { PokeKnock } from "@/features/social/PokeKnock";
 import { WidgetSync } from "@/features/widgets/WidgetSync";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { useIntroSeen } from "@/features/onboarding/seen";
 import { ThemeProvider, useTheme } from "@/theme";
 import { ToastProvider } from "@/ui/Toast";
 
@@ -29,7 +29,7 @@ export default function RootLayout() {
           <ThemeProvider>
             <AuthProvider>
               <DataProvider>
-                <BottomSheetModalProvider>
+                <>
                   <ToastProvider>
                     <SyncErrorToast />
                     {/* 桌面小工具（M3）：資料變了就更新 Android／iOS 小工具 */}
@@ -43,7 +43,7 @@ export default function RootLayout() {
                       <PokeKnock />
                     </PushProvider>
                   </ToastProvider>
-                </BottomSheetModalProvider>
+                </>
               </DataProvider>
             </AuthProvider>
           </ThemeProvider>
@@ -56,6 +56,7 @@ export default function RootLayout() {
 /** 登入守門：沒登入只看得到 (auth)，登入後只看得到 (tabs) */
 function RootStack() {
   const { ready, session } = useAuth();
+  const introSeen = useIntroSeen();
   const { c } = useTheme();
 
   useEffect(() => {
@@ -68,8 +69,7 @@ function RootStack() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "fade" }}>
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="(tabs)" />
-        {/* 社交（RN-UX §2.2）：大家的瞬間從下往上推；限時動態是透明 modal（下滑跟手關閉時看得到相機） */}
-        <Stack.Screen name="feed" options={{ animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical", fullScreenGestureEnabled: false }} />
+        {/* 限時動態是透明 modal（下滑跟手關閉時看得到後面的畫面）；動態、探索是底部分頁（app/(tabs)） */}
         <Stack.Screen
           name="story/[userId]"
           options={{ presentation: "transparentModal", animation: "fade", animationDuration: 160, contentStyle: { backgroundColor: "transparent" }, gestureEnabled: false }}
@@ -79,14 +79,16 @@ function RootStack() {
         <Stack.Screen name="plus" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
         {/* 房間（RN-UX §6.2，原生 push；裡面的設定／初衷在 app/room/[roomId]/_layout.tsx）；建房與加入是 modal（§6.6／§6.7） */}
         <Stack.Screen name="room/[roomId]" options={{ animation: "slide_from_right", gestureEnabled: true }} />
-        {/* 公開房間（RN-UX §2.2 explore，原生 push） */}
-        <Stack.Screen name="explore" options={{ animation: "slide_from_right", gestureEnabled: true }} />
         <Stack.Screen name="room/new" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
         <Stack.Screen name="join" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
         <Stack.Screen name="join/[code]" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
       </Stack.Protected>
-      <Stack.Protected guard={!session}>
-        <Stack.Screen name="(auth)" />
+      {/* 沒登入：第一次先看介紹（左右滑 4 頁），看完／略過才到登入頁（src/features/onboarding） */}
+      <Stack.Protected guard={!session && !introSeen}>
+        <Stack.Screen name="intro" options={{ animation: "fade" }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!session && introSeen}>
+        <Stack.Screen name="(auth)" options={{ animation: "fade" }} />
       </Stack.Protected>
       {/* Google 登入回 App 的深連結（app.paipai.social://auth/callback）：兩種狀態都要能進來 */}
       <Stack.Screen name="auth/callback" options={{ animation: "none" }} />

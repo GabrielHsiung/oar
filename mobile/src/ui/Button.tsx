@@ -18,13 +18,14 @@ export interface ButtonProps {
   size?: "lg" | "md";
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
+  testID?: string;
 }
 
 /**
  * 大按鈕：按下縮小＋震動。primary＝天空藍漸層（和網頁 bg-snap 同一組），sun＝陽光黃。
  * busy 時顯示小轉圈但寬度不變（不跳版）。
  */
-export const Button = memo(function Button({ title, onPress, variant = "primary", icon, busy, disabled, size = "lg", style, accessibilityLabel }: ButtonProps) {
+export const Button = memo(function Button({ title, onPress, variant = "primary", icon, busy, disabled, size = "lg", style, accessibilityLabel, testID }: ButtonProps) {
   const { c } = useTheme();
   const h = size === "lg" ? 56 : 46;
   const fg =
@@ -35,6 +36,7 @@ export const Button = memo(function Button({ title, onPress, variant = "primary"
     <PressableScale
       onPress={busy ? undefined : onPress}
       disabled={disabled}
+      testID={testID}
       haptic={variant === "ghost" ? "select" : "light"}
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled: !!disabled, busy: !!busy }}

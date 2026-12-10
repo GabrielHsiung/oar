@@ -3,7 +3,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
-import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import { SheetTextInput as BottomSheetTextInput } from "@/ui/Sheet";
 import Animated, { FadeIn, ZoomIn, useReducedMotion } from "react-native-reanimated";
 import { Minus, Plus, Star } from "lucide-react-native";
 import { useActions } from "@/data/store";

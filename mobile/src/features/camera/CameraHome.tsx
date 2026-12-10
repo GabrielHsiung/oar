@@ -4,7 +4,7 @@ import { AppState, BackHandler, Keyboard, StyleSheet, View, type LayoutChangeEve
 import type { CameraType, FlashMode } from "expo-camera";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { useIsFocused, useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { useIsFocused, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { Images, RefreshCcw, X, Zap, ZapOff } from "lucide-react-native";
@@ -12,7 +12,7 @@ import { todayKey } from "@paipai/core/dates";
 import { checklistFor, getRoom, getTask, itemDoneOn, mySession, personalTarget, roomStreak, sessionElapsedSeconds, taskDayProgress } from "@paipai/core/selectors";
 import type { Task } from "@paipai/core/types";
 import { StreakSheet } from "@/features/social/StreakSheet";
-import { StoriesRow } from "@/features/stories/StoriesRow";
+import { NewJourneySheet } from "@/features/rooms/NewJourneySheet";
 import { palette, shadow, useTheme } from "@/theme";
 import { spring } from "@/theme/motion";
 import { useEncouragePrefs } from "@/ui/EncourageLine";
@@ -30,9 +30,8 @@ import { DropShot, type DropData } from "./DropShot";
 import { correctedNow } from "./ElapsedText";
 import { encourageText } from "./encourage";
 import { feel } from "./feel";
-import { DIAL, FRAME_RADIUS, HANDLE, SHUTTER_ROW, useCameraLayout } from "./layout";
-import { MomentsHandle } from "./MomentsHandle";
-import { RoomPickerSheet } from "./RoomPickerSheet";
+import { DIAL, FRAME_RADIUS, SHUTTER_ROW, useCameraLayout } from "./layout";
+import { RoomBubbles } from "./RoomBubbles";
 import { RunningOverlay } from "./RunningOverlay";
 import { FrameButton, RoundButton, Shutter } from "./Shutter";
 import { EmptyDial, LockedDial, TaskDial, type DialItem } from "./TaskDial";
@@ -40,7 +39,7 @@ import { TextCard, type TextCardHandle } from "./TextCard";
 import { TopBar } from "./TopBar";
 import { localized, tr, useT } from "@/i18n";
 
-type SheetName = "room" | "streak" | "short" | null;
+type SheetName = "add" | "streak" | "short" | null;
 
 const FLASH_NEXT: Record<FlashMode, FlashMode> = { off: "on", on: "auto", auto: "off", screen: "off" };
 const FLASH_LABEL: Record<FlashMode, string> = localized(() => ({ off: tr("camera.flashOff"), on: tr("camera.flashOn"), auto: tr("camera.flashAuto"), screen: tr("camera.flashScreen") }));
@@ -58,7 +57,7 @@ function useAppActive() {
 /**
  * 快門（相機首頁，docs/RN-UX.md §5.1–§5.4、§5.10、附錄 每日一句）。
  *
- * 版面上→下固定不捲動：頂列（房間膠囊＋🔥）→ 朋友列 → 正方形方框 → 任務轉盤 → 快門列 → 瞬間把手 →（分頁列）。
+ * 版面上→下固定不捲動：頂列（今天＋🔥）→ 房間泡泡 → 正方形方框 → 任務轉盤 → 快門列 →（分頁列）。
  * 拍照＝出發（開始計時）／抵達（結束）／打卡／分享；文字模式（Aa、相機不可用時自動）。
  * 狀態切換時方框與快門位置完全不動；計時跳秒只重繪 ElapsedText。
  */
@@ -69,7 +68,6 @@ export function CameraHome() {
   const L = useCameraLayout(rootH);
   const { c } = useTheme();
   const toast = useToast();
-  const router = useRouter();
   const params = useLocalSearchParams<{ room?: string; task?: string }>();
   const { state, actions, clockOffsetMs } = useCameraStore();
   const noData = useNoData();
@@ -85,7 +83,6 @@ export function CameraHome() {
   const task: Task | undefined = dest?.taskId && state ? getTask(state, dest.taskId) : undefined;
   const mode = modeFor(task, session);
   const streak = state && room ? roomStreak(state, room.id) : 0;
-  const roomCover = room?.coverPhoto ?? null;
 
   const dialItems = useMemo<DialItem[]>(() => {
     if (!state || !dest) return [];
@@ -135,7 +132,6 @@ export function CameraHome() {
   const [sheet, setSheet] = useState<SheetName>(null);
   const [celebration, setCelebration] = useState<CelebrationData | null>(null);
   const [drop, setDrop] = useState<DropData | null>(null);
-  const [bump, setBump] = useState(0);
 
   const reset = useCallback(() => {
     Keyboard.dismiss();
@@ -170,7 +166,8 @@ export function CameraHome() {
   const [wrap, setWrap] = useState<{ y: number; h: number }>({ y: L.insets.top + 48 + L.friendsH, h: L.frameArea });
   const onWrapLayout = useCallback((e: LayoutChangeEvent) => setWrap({ y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }), []);
   const frameRect = { x: (L.width - L.frame) / 2, y: wrap.y + (wrap.h - L.frame) / 2, size: L.frame };
-  const handleTarget = { x: L.width - 60, y: wrap.y + wrap.h + DIAL + SHUTTER_ROW + HANDLE / 2 };
+  // 送出的照片飛進分頁列的「動態」（第一格）
+  const handleTarget = { x: L.width / 10, y: L.height - L.bottomBar + 20 };
   const captionBottom = (wrap.h - L.frame) / 2 + 14;
   const captionGap = L.height - (frameRect.y + L.frame - 14);
 
@@ -220,7 +217,7 @@ export function CameraHome() {
     if (!dest || !room) {
       feel.warning();
       toast(tr("camera.createOrJoinAJourney"));
-      setSheet("room");
+      setSheet("add");
       return;
     }
     if (composing) {
@@ -239,7 +236,6 @@ export function CameraHome() {
   /** 送出後：照片掉進把手（抵達改播慶祝） */
   const landed = useCallback(() => {
     setDrop(null);
-    setBump((n) => n + 1);
   }, []);
 
   const send = async () => {
@@ -286,7 +282,6 @@ export function CameraHome() {
           minutes: res.minutes ?? 0,
           line: encourageText("finish", me, session.id, prefs.enabled),
         });
-        setBump((n) => n + 1);
         reset();
         return;
       }
@@ -371,15 +366,21 @@ export function CameraHome() {
 
   const pickRoom = useCallback(
     (roomId: string) => {
-      setSheet(null);
-      if (!state || session) return;
+      if (!state) return;
+      if (session) {
+        if (roomId !== session.roomId) {
+          feel.warning();
+          toast(tr("camera.youCanSwitchRoomsOnce"));
+        }
+        return;
+      }
       feel.select();
       if (roomId === dest?.roomId) return;
       choose({ roomId, taskId: taskForRoom(state, roomId) });
       setListPick(undefined);
       setAmount(1);
     },
-    [state, session, dest?.roomId, choose],
+    [state, session, dest?.roomId, choose, toast, tr],
   );
 
   const onDial = useCallback(
@@ -403,7 +404,6 @@ export function CameraHome() {
   }, [flip, flipR]);
 
   const endCelebration = useCallback(() => setCelebration(null), []);
-  const openFeed = useCallback(() => router.push("/feed" as Href), [router]);
 
   const m = MODE[mode];
   const sendInk = mode === "depart" ? palette.ink900 : palette.white;
@@ -416,22 +416,21 @@ export function CameraHome() {
       }}>
       <StatusBar style="dark" />
 
-      {/* 1. 頂列 */}
-      <TopBar
-        loading={!state || noData}
-        roomName={room?.name ?? null}
-        roomCover={roomCover}
-        roomId={room?.id ?? null}
-        locked={!!session}
-        single={rooms.length <= 1}
-        streak={streak}
-        onRoom={() => (session ? toast(tr("camera.youCanSwitchRoomsOnce")) : setSheet("room"))}
-        onStreak={() => setSheet("streak")}
-      />
+      {/* 1. 頂列：今天＋日期、🔥（這個旅程的連續天數） */}
+      <TopBar loading={!state || noData} roomId={room?.id ?? null} streak={streak} onStreak={() => setSheet("streak")} />
 
-      {/* 2. 朋友列（限時動態，feed／stories 負責） */}
-      <View style={{ height: L.friendsH }}>
-        <StoriesRow height={L.friendsH} onPressMe={() => toast(tr("camera.tapTheShutterForTodays"))} />
+      {/* 2. 房間泡泡（要拍給哪個旅程；朋友的限時動態在「動態」分頁最上面） */}
+      <View style={{ height: L.friendsH, justifyContent: "center" }}>
+        <RoomBubbles
+          state={state}
+          rooms={rooms}
+          currentId={room?.id ?? null}
+          liveRoomId={session?.roomId ?? null}
+          height={L.friendsH}
+          loading={!state || noData}
+          onPick={pickRoom}
+          onAdd={() => setSheet("add")}
+        />
       </View>
 
       {/* 3. 方框 */}
@@ -456,7 +455,7 @@ export function CameraHome() {
 
           {textOn && <TextCard ref={textRef} value={caption} onChange={setCaption} placeholder={PLACEHOLDER[mode]} cameraDenied={camBlocked} onSubmit={() => void send()} />}
 
-          {session && <RunningOverlay session={session} title={task?.title ?? tr("common.timer")} compact={composing} offsetMs={clockOffsetMs} onToggle={toggleTimer} />}
+          {session && <RunningOverlay session={session} title={task?.title ?? tr("common.timer")} compact={composing} offsetMs={clockOffsetMs} onToggle={toggleTimer} frameSize={L.frame} />}
 
           {showAmount && task && <AmountPill value={amount} unit={unitLabel(task.unit, amount)} onChange={setAmount} />}
           {showList && <ChecklistPicker items={listItems} pick={listChoice} onPick={setListPick} />}
@@ -464,20 +463,20 @@ export function CameraHome() {
           {/* 角落浮鈕：待機 左上 Aa、右上閃光燈（計時中移到下面兩角，讓出出發照與暫停）；預覽 左上 重拍／回到相機 */}
           {composing ? (
             <View style={[styles.corner, styles.tl]}>
-              <FrameButton label={shot ? tr("camera.retake") : tr("camera.backToCamera")} onPress={reset}>
+              <FrameButton label={shot ? tr("camera.retake") : tr("camera.backToCamera")} onPress={reset} testID="camera-retake">
                 <X size={20} color={palette.white} strokeWidth={2.6} />
               </FrameButton>
             </View>
           ) : (
             <>
               <View style={[styles.corner, cornersTop ? styles.tl : styles.bl]}>
-                <FrameButton label={tr("camera.noPhotoJustType")} onPress={() => setTextPref(true)}>
+                <FrameButton label={tr("camera.noPhotoJustType")} onPress={() => setTextPref(true)} testID="camera-text-mode">
                   <Text style={styles.aa}>Aa</Text>
                 </FrameButton>
               </View>
               {camStatus === "live" && (
                 <View style={[styles.corner, cornersTop ? styles.tr : styles.br]}>
-                  <FrameButton label={FLASH_LABEL[flash]} onPress={() => setFlash((f) => FLASH_NEXT[f])}>
+                  <FrameButton label={FLASH_LABEL[flash]} onPress={() => setFlash((f) => FLASH_NEXT[f])} testID="camera-flash">
                     {flash === "off" ? <ZapOff size={19} color={palette.white} /> : <Zap size={19} color={palette.sun400} fill={flash === "on" ? palette.sun400 : "transparent"} />}
                     {flash === "auto" && <Text style={styles.auto}>A</Text>}
                   </FrameButton>
@@ -513,7 +512,7 @@ export function CameraHome() {
             <Skeleton width={64} height={28} radius={999} />
           </View>
         ) : !dest ? (
-          <EmptyDial onPress={() => setSheet("room")} />
+          <EmptyDial onPress={() => setSheet("add")} />
         ) : session ? (
           <LockedDial label={task?.title ?? tr("common.tasks")} onPress={() => toast(tr("camera.youCanSwitchTasksOnce"))} />
         ) : (
@@ -523,26 +522,24 @@ export function CameraHome() {
 
       {/* 5. 快門列 */}
       <View style={[styles.shutterRow, { height: SHUTTER_ROW }]}>
-        <RoundButton label={tr("camera.chooseFromLibrary")} onPress={() => void pickFromGallery()}>
+        <RoundButton label={tr("camera.chooseFromLibrary")} onPress={() => void pickFromGallery()} testID="camera-gallery">
           <Images size={22} color={c.text} />
         </RoundButton>
         <Shutter mode={mode} composing={composing} disabled={busy} onPress={onShutter} />
-        <RoundButton label={tr("camera.flipCamera")} onPress={onFlipButton} disabled={composing || camStatus !== "live"}>
+        <RoundButton label={tr("camera.flipCamera")} onPress={onFlipButton} disabled={composing || camStatus !== "live"} testID="camera-flip">
           <Animated.View style={flipStyle}>
             <RefreshCcw size={22} color={c.text} />
           </Animated.View>
         </RoundButton>
       </View>
 
-      {/* 6. 大家的瞬間 */}
-      <MomentsHandle state={state} bump={bump} onOpen={openFeed} />
       <View style={{ height: L.bottomBar }} />
 
       {/* 送出動畫、慶祝（都不擋點擊） */}
       {drop && <DropShot data={drop} from={frameRect} to={handleTarget} onLanded={landed} />}
       {celebration && <Celebration data={celebration} originY={frameRect.y + L.frame / 2} onDone={endCelebration} />}
 
-      <RoomPickerSheet open={sheet === "room"} onClose={() => setSheet(null)} state={state} rooms={rooms} currentId={room?.id ?? null} onPick={pickRoom} />
+      <NewJourneySheet open={sheet === "add"} onClose={() => setSheet(null)} />
       <StreakSheet open={sheet === "streak"} onClose={() => setSheet(null)} roomId={room?.id ?? null} />
       <ConfirmShortSheet
         open={sheet === "short"}

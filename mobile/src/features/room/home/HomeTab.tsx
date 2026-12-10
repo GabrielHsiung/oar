@@ -101,7 +101,7 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap }
             profiles={profiles}
             total={feed.length}
             onOpen={openPost}
-            onAll={() => router.push({ pathname: "/feed", params: { room: room.id } } as Href)}
+            onAll={() => router.dismissTo({ pathname: "/feed", params: { room: room.id } } as Href)}
           />
         ) : (
           <PressableScale haptic="light" onPress={onSnap} scaleTo={0.98} style={[styles.card, styles.rowCard, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel={tr("roomHome.takeTheFirstPhoto")}>

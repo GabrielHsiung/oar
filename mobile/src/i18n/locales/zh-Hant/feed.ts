@@ -19,4 +19,6 @@ export const feed = {
   notSentYet: "還沒送出",
   all: "全部",
   andOthers: p("{join} 和其他 {rest} 人"),
+  seeAllComments: p("看全部 {count} 則留言"),
+  addAComment: "留個言…",
 };

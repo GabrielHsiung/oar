@@ -8,7 +8,7 @@
 import { memo, useCallback, useRef, useState, type ComponentType } from "react";
 import { StyleSheet, Switch, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import { SheetTextInput as BottomSheetTextInput } from "@/ui/Sheet";
 import { Ban, Check, Flag, ShieldCheck, UserRound } from "lucide-react-native";
 import { iBlocked } from "@paipai/core/selectors";
 import type { ID, ReportReason } from "@paipai/core/types";

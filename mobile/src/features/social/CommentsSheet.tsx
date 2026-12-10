@@ -6,28 +6,19 @@
  * 一個畫面只放一個（feed／限時動態各一）：用 target 打開，null 關閉。
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, LinearTransition, useReducedMotion } from "react-native-reanimated";
-import {
-  BottomSheetBackdrop,
-  BottomSheetFlatList,
-  BottomSheetFooter,
-  BottomSheetModal,
-  BottomSheetTextInput,
-  type BottomSheetBackdropProps,
-  type BottomSheetFooterProps,
-} from "@gorhom/bottom-sheet";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowUp, Ellipsis } from "lucide-react-native";
 import { commentsOf, getProfile } from "@paipai/core/selectors";
 import type { ID, PostComment, PostKind, Profile } from "@paipai/core/types";
 import { haptics } from "@/lib/haptics";
 import { palette, radii, useTheme } from "@/theme";
-import { dur, spring } from "@/theme/motion";
+import { dur } from "@/theme/motion";
 import { Avatar } from "@/ui/Avatar";
 import { Mascot } from "@/ui/Mascot";
 import { PressableScale } from "@/ui/PressableScale";
 import { Sheet } from "@/ui/Sheet";
+import { SheetBase } from "@/ui/SheetBase";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
 import { Button } from "@/ui/Button";
@@ -53,11 +44,9 @@ const NONE: PostComment[] = [];
 export const CommentsSheet = memo(function CommentsSheet({ target, onClose }: { target: CommentTarget | null; onClose: () => void }) {
   const { tr } = useT();
   const { c } = useTheme();
-  const reduce = useReducedMotion();
-  const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
   const toast = useToast();
   const { state, actions } = useSocialStore();
-  const ref = useRef<BottomSheetModal>(null);
   const listRef = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
   // 關閉動畫期間還要畫得出內容：記住最後一個 target
   const [shown, setShown] = useState<CommentTarget | null>(target);
@@ -65,20 +54,8 @@ export const CommentsSheet = memo(function CommentsSheet({ target, onClose }: { 
   const [confirmDelete, setConfirmDelete] = useState<PostComment | null>(null);
 
   useEffect(() => {
-    if (target) {
-      setShown(target);
-      ref.current?.present();
-    } else ref.current?.dismiss();
+    if (target) setShown(target);
   }, [target]);
-
-  useEffect(() => {
-    if (!target) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      onClose();
-      return true;
-    });
-    return () => sub.remove();
-  }, [target, onClose]);
 
   const comments = state && shown ? commentsOf(state, shown.kind, shown.id) : NONE;
   const author = state && shown ? getProfile(state, shown.userId) : undefined;
@@ -106,19 +83,6 @@ export const CommentsSheet = memo(function CommentsSheet({ target, onClose }: { 
   sendRef.current = send;
 
   const placeholder = shown && shown.userId !== me ? tr("social.replyTo", { name }) : tr("social.saySomething");
-  const footer = useCallback(
-    (p: BottomSheetFooterProps) => (
-      <BottomSheetFooter {...p} bottomInset={0}>
-        <Composer placeholder={placeholder} onSend={(t) => sendRef.current(t)} bottomPad={Math.max(insets.bottom, 10)} />
-      </BottomSheetFooter>
-    ),
-    [placeholder, insets.bottom],
-  );
-
-  const backdrop = useCallback(
-    (p: BottomSheetBackdropProps) => <BottomSheetBackdrop {...p} appearsOnIndex={0} disappearsOnIndex={-1} opacity={1} style={[p.style, { backgroundColor: "rgba(10,30,60,0.35)" }]} />,
-    [],
-  );
 
   const removeComment = (cm: PostComment) => {
     const r = actions.deleteComment(cm.id);
@@ -131,41 +95,36 @@ export const CommentsSheet = memo(function CommentsSheet({ target, onClose }: { 
 
   return (
     <>
-      <BottomSheetModal
-        ref={ref}
-        snapPoints={["50%", "90%"]}
-        enableDynamicSizing={false}
-        onDismiss={onClose}
-        enablePanDownToClose
-        keyboardBehavior="extend"
-        keyboardBlurBehavior="restore"
-        android_keyboardInputMode="adjustResize"
-        backdropComponent={backdrop}
-        footerComponent={footer}
-        animationConfigs={reduce ? undefined : spring.gentle}
-        backgroundStyle={{ backgroundColor: c.surface, borderRadius: radii.xl }}
-        handleIndicatorStyle={{ backgroundColor: c.line, width: 40, height: 5 }}
-      >
-        {shown && (
-          <View style={[styles.head, { borderBottomColor: c.line }]}>
-            {shown.photo && <PhotoImage photoRef={shown.photo} tone={author?.avatarTone} style={styles.thumb} />}
-            <View style={{ flex: 1 }}>
-              <Text variant="bodyStrong" numberOfLines={1}>
-                {shown.userId === me ? tr("common.me") : name}
-              </Text>
-              {!!shown.caption && (
-                <Text variant="caption" color="textMuted" numberOfLines={2}>
-                  {shown.caption}
+      <SheetBase
+        open={!!target}
+        onClose={onClose}
+        height={Math.round(winH * 0.78)}
+        dragArea="handle"
+        testID="comments-sheet"
+        header={
+          shown ? (
+            <View style={[styles.head, { borderBottomColor: c.line }]}>
+              {shown.photo && <PhotoImage photoRef={shown.photo} tone={author?.avatarTone} style={styles.thumb} />}
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong" numberOfLines={1}>
+                  {shown.userId === me ? tr("common.me") : name}
                 </Text>
-              )}
+                {!!shown.caption && (
+                  <Text variant="caption" color="textMuted" numberOfLines={2}>
+                    {shown.caption}
+                  </Text>
+                )}
+              </View>
             </View>
-          </View>
-        )}
-        <BottomSheetFlatList
+          ) : undefined
+        }
+        footer={<Composer placeholder={placeholder} onSend={(t) => sendRef.current(t)} />}
+      >
+        <FlatList
           ref={listRef as never}
           data={comments}
           keyExtractor={(x: PostComment) => x.id}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 96 + insets.bottom }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16 }}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             <View style={styles.empty}>
@@ -179,7 +138,7 @@ export const CommentsSheet = memo(function CommentsSheet({ target, onClose }: { 
             <CommentRow comment={item} profile={profiles.get(item.userId)} mine={item.userId === me} onMore={(cm) => (cm.userId === me ? setConfirmDelete(cm) : setMenu(cm))} />
           )}
         />
-      </BottomSheetModal>
+      </SheetBase>
 
       {/* 自己的留言：刪除確認 */}
       <Sheet open={!!confirmDelete} onClose={() => setConfirmDelete(null)}>
@@ -246,15 +205,16 @@ const CommentRow = memo(function CommentRow({
 });
 
 /** 輸入列：自己管文字狀態（打字不會讓整個面板重繪） */
-function Composer({ placeholder, onSend, bottomPad }: { placeholder: string; onSend: (t: string) => boolean; bottomPad: number }) {
+function Composer({ placeholder, onSend }: { placeholder: string; onSend: (t: string) => boolean }) {
   const { tr } = useT();
   const { c } = useTheme();
   const [text, setText] = useState("");
   const can = text.trim().length > 0;
   return (
-    <View style={[styles.composer, { backgroundColor: c.surface, borderTopColor: c.line, paddingBottom: bottomPad }]}>
+    <View style={[styles.composer, { backgroundColor: c.surface, borderTopColor: c.line }]}>
       <View style={[styles.inputBox, { backgroundColor: c.surfaceMuted }]}>
-        <BottomSheetTextInput
+        <TextInput
+          testID="comments-input"
           value={text}
           onChangeText={(t) => setText(t.slice(0, MAX))}
           placeholder={placeholder}
@@ -277,6 +237,7 @@ function Composer({ placeholder, onSend, bottomPad }: { placeholder: string; onS
           if (onSend(text)) setText("");
         }}
         accessibilityLabel={tr("common.send")}
+        testID="comments-send"
         style={[styles.sendBtn, { backgroundColor: can ? c.primary : c.line }]}
       >
         <ArrowUp size={20} strokeWidth={2.8} color={palette.white} />

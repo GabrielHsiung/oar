@@ -38,6 +38,7 @@ export const PublicRoomPolaroid = memo(function PublicRoomPolaroid({ room, onOpe
   return (
     <PressableScale
       onPress={() => onOpen(room.id)}
+      testID={`explore-room-${room.id}`}
       scaleTo={1.02}
       tilt={tilt}
       haptic="light"

@@ -66,7 +66,7 @@ export const StoriesRow = memo(function StoriesRow({
         <MeCell friend={me} size={size} compact={compact} onPress={() => me && open(me, true)} />
         <PressableScale
           haptic="light"
-          onPress={onInvite ?? (() => router.push("/(tabs)/rooms"))}
+          onPress={onInvite ?? (() => router.navigate("/rooms"))}
           style={[styles.invite, { height: size, backgroundColor: c.surface, borderColor: c.line }]}
           accessibilityLabel={tr("stories.findFriendsToSnapWith")}
         >

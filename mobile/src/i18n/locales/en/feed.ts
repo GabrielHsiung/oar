@@ -20,4 +20,6 @@ export const feed: Messages["feed"] = {
   notSentYet: "Not sent yet",
   all: "All",
   andOthers: p("{join} and {rest} others", { one: "{join} and {rest} other" }),
+  seeAllComments: p("View all {count} comments", { one: "View {count} comment" }),
+  addAComment: "Add a comment…",
 };

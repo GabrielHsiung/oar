@@ -5,6 +5,8 @@ import { explore } from "./explore";
 import { feed } from "./feed";
 import { me } from "./me";
 import { nav } from "./nav";
+import { onboarding } from "./onboarding";
+import { viewer } from "./viewer";
 import { plus } from "./plus";
 import { pomodoro } from "./pomodoro";
 import { push } from "./push";
@@ -36,6 +38,8 @@ export const en: Messages = {
   feed,
   me,
   nav,
+  onboarding,
+  viewer,
   plus,
   pomodoro,
   push,

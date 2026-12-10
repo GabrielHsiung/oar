@@ -1,12 +1,14 @@
 import { memo, useState } from "react";
 import { StyleSheet, Text as RNText, View } from "react-native";
-import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import { SheetTextInput as BottomSheetTextInput } from "@/ui/Sheet";
 import { firstGrapheme } from "@paipai/core/store/actions";
 import { palette, radii, useTheme } from "@/theme";
 import { PressableScale } from "@/ui/PressableScale";
 import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
-import { MORE_EMOJIS } from "./emoji";
+import { MORE_EMOJIS, QUICK_EMOJIS } from "./emoji";
+
+const ALL_EMOJIS = [...QUICK_EMOJIS, ...MORE_EMOJIS.filter((e) => !(QUICK_EMOJIS as readonly string[]).includes(e))].slice(0, 24);
 import { useT } from "@/i18n";
 
 /**
@@ -39,12 +41,12 @@ export const ReactionPickerSheet = memo(function ReactionPickerSheet({
   const isEmoji = !!custom && /[©®‼-㊙]|[\uD83C-\uDBFF][\uDC00-\uDFFF]/.test(custom) && !/[㐀-鿿]/.test(custom);
 
   return (
-    <Sheet open={open} onClose={onClose}>
+    <Sheet open={open} onClose={onClose} testID="reaction-picker">
       <Text variant="headline" style={{ marginBottom: 14, marginTop: 4 }}>
         {tr("social.pickAnEmoji")}
       </Text>
       <View style={styles.grid}>
-        {MORE_EMOJIS.map((e) => (
+        {ALL_EMOJIS.map((e) => (
           <PressableScale
             key={e}
             haptic="light"

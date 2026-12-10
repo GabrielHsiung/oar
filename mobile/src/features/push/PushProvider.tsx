@@ -50,7 +50,8 @@ if (Platform.OS === "android" || Platform.OS === "ios") {
 /** 打開推播帶的 App 內路徑。相機（/?room=…）在分頁的根：用 dismissTo 回去，不要疊一層新的 */
 export function openPushRoute(router: ReturnType<typeof useRouter>, route: string) {
   try {
-    if (route === "/" || route.startsWith("/?")) router.dismissTo(route as Href);
+    // 分頁（相機、動態、旅程、探索）：回到分頁那一層切過去，不要疊一層新的
+    if (route === "/" || route.startsWith("/?") || /^\/(feed|rooms|explore|me)(\?|$)/.test(route)) router.dismissTo(route as Href);
     else router.push(route as Href);
   } catch {
     try {

@@ -1,23 +1,24 @@
 /**
- * 大家的瞬間 `/feed`（RN-UX §5.5）：從相機的把手往上滑／點一下進來（slide_from_bottom）。
- * 頂部：grabber＋標題＋「回相機」圓鈕（↓）；房間篩選膠囊；FlashList v2 卡片；下拉重整（海豹＋門檻觸感）。
+ * 動態 `/feed`（底部分頁第一格，2026-12-10 改版：像滑 IG 一樣）。
+ * 頂部：大標「動態」；列表最上面是朋友的限時動態（從相機頁搬過來）＋房間篩選膠囊，會跟著捲走；
+ * 下面是滿版的貼文卡（PostCard）；下拉重整（海豹＋門檻觸感）。
  * 狀態：載入＝3 張卡片骨架；空＝海豹 clap；離線＝頂部細條「先顯示上次的照片」；尾＝海豹 sleepy。
  * 效能：卡片 memo＋穩定化資料（useFeedItems）；每頁 30 筆，onEndReachedThreshold 0.5；圖片 expo-image。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
-import { router } from "expo-router";
+import { router, useIsFocused, type Href } from "expo-router";
 import { FlashList } from "@shopify/flash-list";
 import { useNetInfo } from "@react-native-community/netinfo";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { ChevronDown, CloudOff } from "lucide-react-native";
+import { CloudOff } from "lucide-react-native";
 import { getMyRooms } from "@paipai/core/selectors";
 import type { ID, Profile } from "@paipai/core/types";
 import { haptics } from "@/lib/haptics";
 import { storage } from "@/lib/storage";
-import { palette, radii, shadow, useTheme } from "@/theme";
+import { palette, radii, useTheme } from "@/theme";
 import { dur } from "@/theme/motion";
 import { Button } from "@/ui/Button";
 import { Mascot } from "@/ui/Mascot";
@@ -34,15 +35,17 @@ import { ReactorsSheet } from "@/features/social/ReactorsSheet";
 import { SafetySheet } from "@/features/social/SafetySheet";
 import { UndoBar } from "@/features/social/UndoBar";
 import { useFriends } from "@/features/stories/useFriends";
+import { StoriesRow } from "@/features/stories/StoriesRow";
+import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
 import { FeedSkeleton } from "./FeedSkeleton";
 import { PostCard, type PostCardHandlers } from "./PostCard";
 import { RoomChips } from "./RoomChips";
 import { useFeedItems, type FeedItem } from "./useFeedItems";
+import { FEED_SEEN_KEY } from "./seen";
 import { useT } from "@/i18n";
 
 const PAGE = 30;
-/** 和相機 MomentsHandle 約定的 key（數字，ms） */
-export const FEED_SEEN_KEY = "feed:seenAt";
+export { FEED_SEEN_KEY } from "./seen";
 
 /** initialRoomId：從房間「看全部 ›」進來時先篩選那個房間 */
 export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null } = {}) {
@@ -56,11 +59,15 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
   const hidden = usePendingHidden();
   const [roomId, setRoomId] = useState<ID | null>(initialRoomId);
   const items = useFeedItems(state, roomId, hidden, pendingIds);
-
-  // 相機把手的「+5」新照片數用：打開 feed 就記下看到這裡（開著時每次有新內容也往後推）
+  const focused = useIsFocused();
+  // 分頁列「動態」的新照片小紅點：看著動態時記下看到這裡（開著時每次有新內容也往後推）
   useEffect(() => {
-    storage.set(FEED_SEEN_KEY, Date.now());
-  }, [items]);
+    if (focused) storage.set(FEED_SEEN_KEY, Date.now());
+  }, [items, focused]);
+  // 從房間「看全部 ›」或推播帶 ?room= 進來：切到那個房間
+  useEffect(() => {
+    if (initialRoomId) setRoomId(initialRoomId);
+  }, [initialRoomId]);
   const [limit, setLimit] = useState(PAGE);
   const data = useMemo(() => items.slice(0, limit), [items, limit]);
   const { me, friends } = useFriends(state);
@@ -71,7 +78,7 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
   }, [me, friends]);
   const rooms = useMemo(() => (state ? getMyRooms(state).filter((r) => r.status === "active") : []), [state]);
   const profiles = useMemo(() => new Map<string, Profile>((state?.profiles ?? []).map((p) => [p.id, p])), [state?.profiles]);
-  const cardW = width - 32;
+  const cardW = width;
 
   /* ───────── 面板 ───────── */
   const [comments, setComments] = useState<CommentTarget | null>(null);
@@ -104,6 +111,7 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
       onPicker: setPicker,
       onWho: setWho,
       onAvatar: (item) => router.push({ pathname: "/story/[userId]", params: { userId: item.post.userId } }),
+      onRoom: (item) => router.push({ pathname: "/room/[roomId]", params: { roomId: item.post.roomId } } as Href),
     }),
     [react],
   );
@@ -130,10 +138,7 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
   // 換房間：回到第一頁
   useEffect(() => setLimit(PAGE), [roomId]);
 
-  const close = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace("/");
-  }, []);
+  const close = useCallback(() => router.navigate("/" as Href), []);
 
   const offline = net.isConnected === false;
   const empty = !loading && items.length === 0;
@@ -144,17 +149,10 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
       <StatusBar style="dark" />
       {/* 頂部 */}
       <View style={styles.top}>
-        <View style={[styles.grabber, { backgroundColor: c.line }]} />
-        <View style={styles.titleRow}>
-          <Text variant="headline" accessibilityRole="header">
-            {tr("feed.everyonesMoments")}
-          </Text>
-          <PressableScale haptic="light" onPress={close} hitSlop={8} accessibilityLabel={tr("feed.backToCamera")} style={[styles.down, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
-            <ChevronDown size={22} strokeWidth={2.4} color={c.text} />
-          </PressableScale>
-        </View>
+        <Text variant="title" accessibilityRole="header">
+          {tr("nav.feed")}
+        </Text>
       </View>
-      <RoomChips rooms={rooms} value={roomId} onChange={setRoomId} />
       {offline && (
         <Animated.View entering={FadeIn.duration(dur.fast)} exiting={FadeOut.duration(dur.fast)} style={[styles.offline, { backgroundColor: c.surfaceMuted }]}>
           <CloudOff size={14} color={c.textMuted} />
@@ -166,7 +164,7 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
 
       {loading ? (
         <View style={styles.pad}>
-          <FeedSkeleton width={cardW} />
+          <FeedSkeleton width={width - 32} />
         </View>
       ) : (
         <PullToRefresh onRefresh={onRefresh}>
@@ -178,7 +176,15 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
               getItemType={(i) => i.type}
               renderItem={({ item }) => <PostCard item={item} width={cardW} h={handlers} canStory={storyUsers.has(item.post.userId)} />}
               extraData={storyUsers}
-              contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 40 }}
+              contentContainerStyle={{ paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 24 }}
+              ListHeaderComponent={
+                <View>
+                  <View style={[styles.stories, { borderBottomColor: c.line }]}>
+                    <StoriesRow height={96} onPressMe={close} />
+                  </View>
+                  <RoomChips rooms={rooms} value={roomId} onChange={setRoomId} />
+                </View>
+              }
               onEndReachedThreshold={0.5}
               onEndReached={() => {
                 if (limit < items.length) setLimit((n) => n + PAGE);
@@ -221,7 +227,7 @@ function Empty({ onShoot }: { onShoot: () => void }) {
       <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 4 }}>
         {tr("feed.yourFriendsPhotosWillShow")}
       </Text>
-      <Button title={tr("feed.takeAPhoto")} onPress={onShoot} style={{ marginTop: 20, alignSelf: "stretch" }} />
+      <Button title={tr("feed.takeAPhoto")} onPress={onShoot} style={{ marginTop: 20, alignSelf: "stretch" }} testID="feed-empty-shoot" />
     </View>
   );
 }
@@ -234,7 +240,7 @@ function End({ onShoot }: { onShoot: () => void }) {
       <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 8 }}>
         {tr("feed.youreAllCaughtUpYour")}
       </Text>
-      <PressableScale haptic="light" onPress={onShoot} style={[styles.endBtn, { backgroundColor: palette.sun400 }]} accessibilityLabel={tr("feed.takeAPhoto")}>
+      <PressableScale haptic="light" onPress={onShoot} style={[styles.endBtn, { backgroundColor: palette.sun400 }]} accessibilityLabel={tr("feed.takeAPhoto")} testID="feed-end-shoot">
         <Text variant="bodyStrong" style={{ color: palette.ink900, fontSize: 15 }}>
           {tr("feed.takeAPhoto")}
         </Text>
@@ -245,13 +251,11 @@ function End({ onShoot }: { onShoot: () => void }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  top: { paddingHorizontal: 16, paddingBottom: 2 },
-  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, marginTop: 6, marginBottom: 8 },
-  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  down: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  top: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 6 },
+  stories: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 4 },
   offline: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 28, marginHorizontal: 16, borderRadius: radii.pill, marginBottom: 4 },
   pad: { paddingHorizontal: 16, paddingTop: 8 },
-  state: { alignItems: "center", paddingTop: 72, paddingHorizontal: 24 },
+  state: { alignItems: "center", paddingTop: 48, paddingHorizontal: 24 },
   end: { alignItems: "center", paddingTop: 12, paddingBottom: 12 },
   endBtn: { marginTop: 14, height: 44, paddingHorizontal: 22, borderRadius: radii.pill, alignItems: "center", justifyContent: "center" },
 });

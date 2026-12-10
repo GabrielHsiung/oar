@@ -95,4 +95,8 @@ export const camera: Messages["camera"] = {
   saySomethingBeforeYouGo: "Say something before you go…",
   youMadeItSaySomething: "You made it. Say something…",
   saySomething2: "Say something…",
+  todayDate: "{w} {m}/{d}",
+  addJourney: "Add a journey: create one, enter a code, or find buddies",
+  addJourneyShort: "Add",
+  roomBubbleLive: "{name} (timing)",
 };

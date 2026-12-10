@@ -1,7 +1,7 @@
 import { Platform, StyleSheet, View } from "react-native";
 import Constants from "expo-constants";
 import { router } from "expo-router";
-import { FileText, Globe, Shield } from "lucide-react-native";
+import { FileText, Globe, Shield, Sparkles } from "lucide-react-native";
 import { Group, ICON, Row, SettingsPage } from "@/features/settings/ui";
 import { openWeb } from "@/lib/web";
 import { Mascot } from "@/ui/Mascot";
@@ -30,6 +30,10 @@ export default function AboutScreen() {
       <Group>
         <Row title={tr("settings.version")} value={Platform.OS === "android" && build ? tr("settings.versionBuild", { version, build }) : version} />
         <Row title={tr("settings.platform")} value={PLATFORM_LABEL[Platform.OS] ?? Platform.OS} />
+      </Group>
+
+      <Group>
+        <Row icon={Sparkles} iconColor={ICON.sun} title={tr("settings.howPaipaiWorks")} onPress={() => router.push("/settings/intro")} testID="about-intro" />
       </Group>
 
       <Group title={tr("settings.legal")}>

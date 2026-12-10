@@ -46,4 +46,5 @@ export const common = {
   checkItOffWhenDone: "做了就打勾",
   deleted: "刪掉了",
   friend: "朋友",
+  close: "關閉",
 };

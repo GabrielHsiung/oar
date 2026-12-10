@@ -20,4 +20,7 @@ export const rooms = {
   new: "新",
   arrived: "已抵達",
   memberCount: "{memberCount} 人",
+  buddiesTiming: p("{count} 位夥伴正在計時"),
+  newRoom: "新房間",
+  join: "加入",
 };

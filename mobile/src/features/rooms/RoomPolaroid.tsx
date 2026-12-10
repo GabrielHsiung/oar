@@ -109,6 +109,7 @@ export const RoomPolaroid = memo(function RoomPolaroid({ card, onPress }: { card
   return (
     <PressableScale
       onPress={() => onPress?.(card.room.id)}
+      testID={`rooms-room-${card.room.id}`}
       scaleTo={1.02}
       tilt={tilt}
       haptic="light"

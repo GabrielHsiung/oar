@@ -24,14 +24,16 @@ import {
   Vibrate,
 } from "lucide-react-native";
 import { getFrame } from "@paipai/core/frames";
-import { bestStreak, getMyRooms, getProfile, myBlockedPeople, snapFeed, type FeedPost } from "@paipai/core/selectors";
+import { bestStreak, getMyRooms, getProfile, myBlockedPeople, snapFeed } from "@paipai/core/selectors";
 import { selectState, useData, useSync } from "@/data/store";
 import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
 import { usePlan } from "@/features/settings/hooks";
 import { nudgeSummary, timezoneSummary, useHapticsPref } from "@/features/settings/prefs";
 import { RatingSheet, SignOutSheet } from "@/features/settings/sheets";
 import { Group, ICON, Row, SwitchRow } from "@/features/settings/ui";
-import { OwnPostSheet } from "@/features/social/OwnPostSheet";
+import { usePendingHidden } from "@/features/social/pendingDelete";
+import { UndoBar } from "@/features/social/UndoBar";
+import { PhotoViewer } from "@/features/viewer/PhotoViewer";
 import { PhotoImage } from "@/features/social/PhotoImage";
 import { StreakSheet } from "@/features/social/StreakSheet";
 import { useAuth } from "@/lib/auth";
@@ -70,23 +72,25 @@ export default function MeScreen() {
   const [hapticsOn, setHapticsOn] = useHapticsPref();
   const [encourage] = useEncouragePrefs();
   const [sheet, setSheet] = useState<"signout" | "rating" | "streak" | null>(null);
-  const [post, setPost] = useState<FeedPost | null>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const hidden = usePendingHidden();
   const close = useCallback(() => setSheet(null), []);
 
   const view = useMemo(() => {
     if (!state) return null;
     const me = getProfile(state, state.currentUserId) ?? null;
-    const mine = snapFeed(state).filter((p) => p.userId === state.currentUserId);
+    const mine = snapFeed(state).filter((p) => p.userId === state.currentUserId && !hidden.has(p.id));
     const best = bestStreak(state);
     return {
       me,
+      all: mine,
       photos: mine.slice(0, 9),
       photoCount: mine.length,
       best,
       rooms: getMyRooms(state).length,
       blocked: myBlockedPeople(state).length,
     };
-  }, [state]);
+  }, [state, hidden]);
 
   const cell = (width - space.page * 2 - GRID_GAP * 2) / 3;
   const me = view?.me ?? null;
@@ -209,7 +213,7 @@ export default function MeScreen() {
             {(view?.photos ?? Array.from({ length: 6 }, () => null)).map((p, i) =>
               p ? (
                 <Animated.View key={p.id} entering={reduce ? undefined : FadeIn.duration(dur.base).delay(Math.min(i, 5) * 30)}>
-                  <PressableScale onPress={() => setPost(p)} scaleTo={0.95} haptic="light" accessibilityLabel={p.caption || tr("me.myPhotos")} style={[styles.tile, { width: cell, height: cell }]}>
+                  <PressableScale onPress={() => setViewing(i)} scaleTo={0.95} haptic="light" accessibilityLabel={p.caption || tr("me.myPhotos")} style={[styles.tile, { width: cell, height: cell }]} testID={`me-photo-${i}`}>
                     <PhotoImage photoRef={p.photo} recyclingKey={p.id} style={StyleSheet.absoluteFill} />
                   </PressableScale>
                 </Animated.View>
@@ -280,7 +284,8 @@ export default function MeScreen() {
       <SignOutSheet open={sheet === "signout"} onClose={close} />
       <RatingSheet open={sheet === "rating"} onClose={close} />
       <StreakSheet roomId={view?.best.roomId ?? null} open={sheet === "streak"} onClose={close} />
-      <OwnPostSheet post={post} onClose={() => setPost(null)} />
+      <PhotoViewer posts={view?.all ?? []} index={viewing} onClose={() => setViewing(null)} />
+      <UndoBar bottom={TAB_BAR_HEIGHT} />
     </Screen>
   );
 }
