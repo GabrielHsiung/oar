@@ -60,6 +60,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
       intentFilters: [
         {
           action: "VIEW",
+          autoVerify: true, // public/.well-known/assetlinks.json（簽章指紋要跟打包用的金鑰一致）
           category: ["BROWSABLE", "DEFAULT"],
           data: [{ scheme: "https", host: new URL(native.serverUrl).host, pathPrefix: "/join" }],
         },

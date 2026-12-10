@@ -1040,3 +1040,18 @@ do $$ begin
   assert (select count(*) from public.notifications where kind = 'chat') >= 1, '舊通知照常看得到（policy 沒壞）';
 end $$;
 select 'm3 push ok';
+
+-- ── 25. v18：preview_room_by_code
+select pg_temp.login(:A);
+set role authenticated;
+do $$
+declare j jsonb; c text := (select invite_code from public.rooms where name = '快門房');
+begin
+  j := public.preview_room_by_code(lower(c));
+  assert j ->> 'name' = '快門房', '用邀請碼看得到房名（大小寫不拘）';
+  assert (j ->> 'members')::int >= 1, '有人數';
+  assert j ? 'joined', '有沒有加入過';
+  assert public.preview_room_by_code('ZZZZZZ') is null, '錯的碼回傳 null';
+end $$;
+reset role;
+select 'v18 ok';

@@ -77,6 +77,6 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     // 排除靜態檔、圖片最佳化、favicon 與常見圖片副檔名
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|\\.well-known/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest)$).*)",
   ],
 };
