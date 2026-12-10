@@ -6,9 +6,7 @@ name: 07 邀請碼加入
 - tapOn:
     id: "tab-rooms"
 - tapOn:
-    text: "新增旅程"
-- tapOn:
-    text: "輸入邀請碼.*"
+    id: "rooms-join"
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 07_join_empty
@@ -37,9 +35,7 @@ name: 07 邀請碼加入
 - tapOn:
     id: "tab-rooms"
 - tapOn:
-    text: "新增旅程"
-- tapOn:
-    text: "輸入邀請碼.*"
+    id: "rooms-join"
 - tapOn:
     text: "邀請碼.*"
     index: 0

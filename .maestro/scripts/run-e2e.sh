@@ -44,6 +44,17 @@ adb logcat -c || true
 adb logcat -v threadtime > "$OUT/logcat-full.txt" 2>/dev/null &
 LOGCAT_PID=$!
 
+# 開機檢查：直接打開 App 等 20 秒，存畫面與畫面結構（testID 對不到時看這個）
+adb shell monkey -p "$APP_ID" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1 || true
+sleep 20
+adb exec-out screencap -p > "$OUT/screenshots/00_boot.png" || true
+timeout 120 maestro hierarchy > "$OUT/hierarchy-boot.json" 2> "$OUT/hierarchy-boot.err" || true
+echo "::group::開機畫面的 testID／文字（hierarchy）"
+grep -oE '"(resource-id|text|accessibilityText)" *: *"[^"]+"' "$OUT/hierarchy-boot.json" | sort | uniq -c | sort -rn | head -80 || true
+head -c 600 "$OUT/hierarchy-boot.err" 2>/dev/null || true
+echo "::endgroup::"
+adb shell am force-stop "$APP_ID" || true
+
 STARTED=$(date +%s)
 for flow in "$FLOWS_DIR"/*.yaml; do
   name="$(basename "$flow" .yaml)"
@@ -52,6 +63,7 @@ for flow in "$FLOWS_DIR"/*.yaml; do
   work="$OUT/maestro/$name"
   mkdir -p "$work"
   t0=$(date +%s)
+  : > "$work/.start"
   # 截圖（takeScreenshot）存在工作目錄：每支流程一個資料夾，最後再全部收進 screenshots/
   (
     cd "$work" &&
@@ -62,6 +74,8 @@ for flow in "$FLOWS_DIR"/*.yaml; do
         "$flow"
   ) > "$work/stdout.txt" 2>&1
   code=$?
+  # 有些 Maestro 版本把 takeScreenshot 存在流程檔旁邊或 repo 根目錄：一起收進來
+  find "$ROOT/.maestro" "$ROOT" -maxdepth 2 -newer "$work/.start" -name '*.png' -not -path "$OUT/*" 2>/dev/null | while read -r f; do mv "$f" "$work/"; done
   echo "$code" > "$work/exit_code"
   echo "$(( $(date +%s) - t0 ))" > "$work/seconds"
   tail -n 60 "$work/stdout.txt"
@@ -92,5 +106,8 @@ APP_PIDS="$(grep -oE "Start proc [0-9]+:$APP_ID" "$OUT/logcat-full.txt" | grep -
 grep -cE "ReactNativeJS.*(Error|Warning)|FATAL EXCEPTION" "$OUT/logcat-app.txt" > "$OUT/logcat-error-count" || true
 gzip -f "$OUT/logcat-full.txt"
 
+echo "::group::logcat（App 的錯誤／警告，最後 60 行）"
+grep -E " [EF] |ReactNativeJS" "$OUT/logcat-app.txt" | tail -n 60 || true
+echo "::endgroup::"
 python3 "$ROOT/.maestro/scripts/summarize.py" "$OUT" "$DEVICE" || echo "summarize 失敗"
 exit 0

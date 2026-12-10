@@ -1,6 +1,6 @@
-# 旅程牆：每個頂部按鈕（＋：建立／邀請碼／公開房間）、已抵達的旅程、下拉重整
+# 旅程頁：上方的加入／找新夥伴／＋新房間、每張拍立得、已抵達的旅程、下拉重整、最下面的探索
 appId: app.paipai.social
-name: 04 旅程牆
+name: 04 旅程頁
 ---
 - runFlow: ../subflows/launch.yaml
 - tapOn:
@@ -18,66 +18,105 @@ name: 04 旅程牆
 - waitForAnimationToEnd:
     timeout: 3000
 
-# ＋ → 動作表
+# ＋新房間 → 建房精靈
 - tapOn:
-    text: "新增旅程"
+    id: "rooms-create"
 - waitForAnimationToEnd:
-    timeout: 2000
-- takeScreenshot: 04_rooms_plus_sheet
+    timeout: 2500
+- takeScreenshot: 04_rooms_create
+- runFlow: ../subflows/back.yaml
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-rooms"
+    file: ../subflows/back.yaml
 
-# 公開房間（探索）
+# 加入（邀請碼）
 - tapOn:
-    text: "逛逛公開房間.*"
-    optional: true
+    id: "rooms-join"
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 04_rooms_join
+- runFlow: ../subflows/back.yaml
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-rooms"
+    file: ../subflows/back.yaml
+
+# 找新夥伴（探索）
+- tapOn:
+    id: "rooms-explore"
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 04_explore
-- runFlow: ../subflows/back.yaml
+- takeScreenshot: 04_rooms_explore
+- tapOn:
+    id: "tab-rooms"
 
-# 邀請碼
+# 每一張旅程拍立得
 - tapOn:
-    text: "新增旅程"
-    optional: true
-- tapOn:
-    text: "輸入邀請碼.*"
+    id: "rooms-room-room-exam"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2500
-- takeScreenshot: 04_join_screen
-- runFlow: ../subflows/back.yaml
-
-# 建立新旅程
+- takeScreenshot: 04_room_exam
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-rooms"
+    file: ../subflows/back.yaml
 - tapOn:
-    text: "新增旅程"
-    optional: true
-- tapOn:
-    text: "建立新旅程.*"
+    id: "rooms-room-room-run"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2500
-- takeScreenshot: 04_create_wizard_open
-- runFlow: ../subflows/back.yaml
-- waitForAnimationToEnd:
-    timeout: 1500
-- takeScreenshot: 04_rooms_after_back
+- takeScreenshot: 04_room_run
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-rooms"
+    file: ../subflows/back.yaml
 
 # 已抵達的旅程（收合列）
 - scrollUntilVisible:
     element:
-      text: "已抵達 .* 個旅程|收起已抵達的旅程"
+      id: "rooms-toggle-ended"
     direction: DOWN
     timeout: 8000
     optional: true
 - tapOn:
-    text: "已抵達 .* 個旅程"
+    id: "rooms-toggle-ended"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 04_rooms_ended_expanded
 - scrollUntilVisible:
     element:
-      text: "找新夥伴.*|逛逛公開房間.*"
+      id: "rooms-room-room-web"
+    direction: DOWN
+    timeout: 6000
+    optional: true
+- tapOn:
+    id: "rooms-room-room-web"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 04_room_web_ended
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-rooms"
+    file: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      id: "rooms-explore-footer"
     direction: DOWN
     timeout: 6000
     optional: true
 - takeScreenshot: 04_rooms_bottom
+- tapOn:
+    id: "rooms-explore-footer"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 04_rooms_explore_footer

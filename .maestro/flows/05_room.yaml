@@ -8,7 +8,7 @@ name: 05 房間
 - waitForAnimationToEnd:
     timeout: 2500
 - tapOn:
-    text: "30 天讀經同行.*"
+    id: "rooms-room-room-bible"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 05_room_home

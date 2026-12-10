@@ -33,14 +33,61 @@ name: 08 我（個人與設定）
       ROW: "旅程 .*"
       SHOT: 08_me_stat_journeys
 
-# 我的照片：點一張
+# 我的照片：點一張 → 全螢幕檢視（左右滑、⋯ 選單、關閉）
 - scrollUntilVisible:
     element:
-      text: "看全部照片"
+      id: "me-photo-0"
     direction: DOWN
     timeout: 6000
     optional: true
 - takeScreenshot: 08_me_photos_section
+- tapOn:
+    id: "me-photo-0"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 08_photo_viewer
+- runFlow:
+    when:
+      visible:
+        id: "viewer-close"
+    commands:
+      - swipe:
+          direction: LEFT
+          duration: 400
+      - waitForAnimationToEnd:
+          timeout: 1500
+      - takeScreenshot: 08_photo_viewer_next
+      - tapOn:
+          id: "viewer-swap"
+          optional: true
+      - tapOn:
+          id: "viewer-more|viewer-menu"
+          index: 0
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 1500
+      - takeScreenshot: 08_photo_viewer_menu
+      - tapOn:
+          id: "viewer-menu-comments|viewer-comments"
+          index: 0
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 1500
+      - takeScreenshot: 08_photo_viewer_comments
+      - runFlow:
+          when:
+            visible:
+              id: "comments-sheet"
+          file: ../subflows/back.yaml
+      - tapOn:
+          id: "viewer-close"
+          optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-me"
+    file: ../subflows/back.yaml
 - runFlow:
     file: ../subflows/open-and-back.yaml
     env:

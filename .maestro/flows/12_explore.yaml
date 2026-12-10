@@ -1,0 +1,59 @@
+# 探索分頁：公開房間、搜尋、分類、打開一間的預覽、自己開一間
+appId: app.paipai.social
+name: 12 探索
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: "tab-explore"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 12_explore
+- tapOn:
+    id: "explore-filter-.*"
+    index: 1
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 12_explore_filter
+- tapOn:
+    id: "explore-filter-.*"
+    index: 0
+    optional: true
+- tapOn:
+    id: "explore-search"
+    optional: true
+- inputText: "run"
+- hideKeyboard
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 12_explore_search
+- tapOn:
+    id: "explore-search"
+    optional: true
+- eraseText: 10
+- hideKeyboard
+- tapOn:
+    id: "explore-room-.*"
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 12_explore_room_preview
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-explore"
+    file: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      id: "explore-create"
+    direction: DOWN
+    timeout: 8000
+    optional: true
+- takeScreenshot: 12_explore_bottom
+- tapOn:
+    id: "explore-create"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 12_explore_create

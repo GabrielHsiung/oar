@@ -47,9 +47,10 @@ def walk(items, acc):
             continue
         meta = it.get("metadata") or {}
         acc.append((it.get("command") or {}, meta))
-        for k in ("commands", "subCommands"):
-            if isinstance(it.get(k), list):
-                walk(it[k], acc)
+        for src in (it, meta):
+            for k in ("commands", "subCommands"):
+                if isinstance(src.get(k), list):
+                    walk(src[k], acc)
 
 
 flows = []

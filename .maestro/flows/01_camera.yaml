@@ -5,19 +5,24 @@ name: 01 快門首頁（出發／計時／抵達）
 - runFlow: ../subflows/launch.yaml
 - takeScreenshot: 01_camera_home
 
-# 房間選擇（頂部膠囊）
+# 房間泡泡：換房間、＋（新增旅程面板）
 - tapOn:
-    id: "room-picker"
+    id: "camera-room-room-exam"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2000
-- takeScreenshot: 01_room_picker
+- takeScreenshot: 01_room_picked_exam
 - tapOn:
-    text: "研究所備考 90 天.*"
+    id: "camera-room-add"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2000
-- takeScreenshot: 01_room_picked
+- takeScreenshot: 01_room_add_sheet
+- runFlow:
+    when:
+      visible:
+        id: "new-journey-sheet"
+    file: ../subflows/back.yaml
 
 # 任務轉盤：左右滑
 - swipe:
@@ -38,16 +43,33 @@ name: 01 快門首頁（出發／計時／抵達）
 
 # 連續天數 🔥
 - tapOn:
-    text: "連續 .* 天|今天完成一個任務.*"
+    id: "camera-streak"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 01_streak_sheet
 - runFlow: ../subflows/back.yaml
 
+# 閃光燈、相簿（系統相簿挑選器：拍一張就返回）
+- tapOn:
+    id: "camera-flash"
+    optional: true
+- takeScreenshot: 01_flash_toggled
+- tapOn:
+    id: "camera-gallery"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 01_gallery_picker
+- runFlow:
+    when:
+      notVisible:
+        id: "shutter"
+    file: ../subflows/back.yaml
+
 # 文字模式
 - tapOn:
-    text: "不拍照，只打字"
+    id: "camera-text-mode"
     optional: true
 - waitForAnimationToEnd:
     timeout: 1500
@@ -59,17 +81,14 @@ name: 01 快門首頁（出發／計時／抵達）
 - hideKeyboard
 - takeScreenshot: 01_text_mode_typed
 - tapOn:
-    text: "回到相機|重拍"
+    id: "camera-retake"
     optional: true
 - waitForAnimationToEnd:
     timeout: 1500
 
 # 回到第一個房間，拍照 → 出發
 - tapOn:
-    id: "room-picker"
-    optional: true
-- tapOn:
-    text: "30 天讀經同行.*"
+    id: "camera-room-room-bible"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2000
@@ -91,16 +110,16 @@ name: 01 快門首頁（出發／計時／抵達）
 
 # 計時中：暫停／繼續／番茄鐘
 - tapOn:
-    text: "暫停計時"
+    id: "camera-timer-toggle"
     optional: true
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: 01_timer_paused
 - tapOn:
-    text: "繼續計時|開始下一輪"
+    id: "camera-timer-toggle"
     optional: true
 - tapOn:
-    text: "番茄鐘"
+    id: "camera-pomodoro"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2000

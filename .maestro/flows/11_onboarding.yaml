@@ -1,0 +1,57 @@
+# 介紹頁（只有登出時會自動出現；示範建置從 設定 › 關於拍拍 › 看看拍拍怎麼玩 打開）
+appId: app.paipai.social
+name: 11 介紹頁
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: "tab-me"
+- scrollUntilVisible:
+    element:
+      text: "關於拍拍.*"
+    direction: DOWN
+    timeout: 8000
+- tapOn:
+    text: "關於拍拍.*"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 11_about
+- scrollUntilVisible:
+    element:
+      id: "about-intro"
+    direction: DOWN
+    timeout: 6000
+    optional: true
+- tapOn:
+    id: "about-intro"
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 11_onboarding_1
+- tapOn:
+    id: "onboarding-next"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 11_onboarding_2
+- swipe:
+    direction: LEFT
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 11_onboarding_3
+- tapOn:
+    id: "onboarding-next"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 11_onboarding_4
+- tapOn:
+    id: "onboarding-next"
+    optional: true
+- takeScreenshot: 11_onboarding_5
+- tapOn:
+    id: "onboarding-start|onboarding-skip"
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 11_onboarding_done

@@ -1,8 +1,13 @@
-# 限時動態：開朋友的、點右邊往下一張、關閉；也看自己的
+# 限時動態（動態分頁最上面）：開朋友的、點右邊往下一張、關閉；也看自己的
 appId: app.paipai.social
 name: 03 限時動態
 ---
 - runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: "tab-feed"
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 03_feed_stories_row
 - tapOn:
     id: "story-friend"
     index: 0
@@ -48,4 +53,8 @@ name: 03 限時動態
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 03_story_me
-- runFlow: ../subflows/back.yaml
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-feed"
+    file: ../subflows/back.yaml

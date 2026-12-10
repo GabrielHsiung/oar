@@ -1,10 +1,10 @@
-# 大家的瞬間：開啟、捲動、雙擊愛心、表情、留言、⋯ 選單
+# 動態分頁（IG 式）：捲動、雙擊愛心、愛心鈕、表情、留言、看誰回應、⋯ 選單、出發照切換
 appId: app.paipai.social
-name: 02 大家的瞬間（動態）
+name: 02 動態
 ---
 - runFlow: ../subflows/launch.yaml
 - tapOn:
-    id: "moments-handle"
+    id: "tab-feed"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 02_feed
@@ -17,28 +17,56 @@ name: 02 大家的瞬間（動態）
 - takeScreenshot: 02_feed_double_tap_like
 - waitForAnimationToEnd:
     timeout: 2000
-
-# 快速表情
+# 愛心鈕
 - tapOn:
-    text: "回應 .*|收回 .*"
+    id: "feed-post-.*-like"
     index: 0
     optional: true
-- takeScreenshot: 02_feed_emoji_tapped
-# 更多表情
+- takeScreenshot: 02_feed_like_button
+
+# 表情面板
 - tapOn:
-    text: "更多表情|我的回應.*"
+    id: "feed-post-.*-emoji"
     index: 0
     optional: true
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 02_feed_emoji_picker
-- runFlow: ../subflows/back.yaml
+- runFlow:
+    when:
+      visible:
+        id: "reaction-picker"
+    commands:
+      - tapOn:
+          text: "回應 .*"
+          index: 0
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 1500
+      - takeScreenshot: 02_feed_emoji_picked
+- runFlow:
+    when:
+      visible:
+        id: "reaction-picker"
+    file: ../subflows/back.yaml
+
+# 誰回應了
+- tapOn:
+    id: "feed-post-.*-reactors"
+    index: 0
+    optional: true
 - waitForAnimationToEnd:
-    timeout: 1500
+    timeout: 2000
+- takeScreenshot: 02_feed_reactors
+- runFlow:
+    when:
+      visible:
+        id: "reactors-sheet"
+    file: ../subflows/back.yaml
 
 # 留言
 - tapOn:
-    text: "回覆.*"
+    id: "feed-post-.*-comment"
     index: 0
     optional: true
 - waitForAnimationToEnd:
@@ -56,21 +84,38 @@ name: 02 大家的瞬間（動態）
           id: "comments-send"
       - hideKeyboard
       - takeScreenshot: 02_comments_sent
-- runFlow: ../subflows/back.yaml
-- waitForAnimationToEnd:
-    timeout: 1500
+- runFlow:
+    when:
+      visible:
+        id: "comments-sheet"
+    file: ../subflows/back.yaml
 
-# ⋯ 選單（別人的：檢舉或封鎖；自己的：刪除這張）
+# ⋯ 選單（別人的：檢舉或封鎖；自己的：刪除）
 - tapOn:
-    text: "檢舉或封鎖"
+    id: "feed-post-.*-more"
     index: 0
     optional: true
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 02_post_more_menu
-- runFlow: ../subflows/back.yaml
-- waitForAnimationToEnd:
-    timeout: 1500
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-feed"
+    file: ../subflows/back.yaml
+
+# 出發照／抵達照切換
+- scrollUntilVisible:
+    element:
+      id: "feed-post-.*-swap"
+    direction: DOWN
+    timeout: 10000
+    optional: true
+- tapOn:
+    id: "feed-post-.*-swap"
+    index: 0
+    optional: true
+- takeScreenshot: 02_feed_swap_photo
 
 # 捲動
 - swipe:
@@ -83,23 +128,16 @@ name: 02 大家的瞬間（動態）
     direction: UP
     duration: 600
 - takeScreenshot: 02_feed_scrolled_more
-- runFlow:
-    when:
-      visible:
-        text: "刪除這張"
-    commands:
-      - tapOn:
-          text: "刪除這張"
-          index: 0
-      - waitForAnimationToEnd:
-          timeout: 2000
-      - takeScreenshot: 02_own_post_menu
-      - runFlow: ../subflows/back.yaml
-
-# 回相機
+- scrollUntilVisible:
+    element:
+      id: "feed-end-shoot"
+    direction: DOWN
+    timeout: 20000
+    optional: true
+- takeScreenshot: 02_feed_end
 - tapOn:
-    text: "回相機"
+    id: "feed-end-shoot"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2000
-- takeScreenshot: 02_back_to_camera
+- takeScreenshot: 02_feed_end_to_camera

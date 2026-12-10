@@ -6,9 +6,7 @@ name: 06 建立旅程
 - tapOn:
     id: "tab-rooms"
 - tapOn:
-    text: "新增旅程"
-- tapOn:
-    text: "建立新旅程.*"
+    id: "rooms-create"
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 06_create_step1
