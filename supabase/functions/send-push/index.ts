@@ -1,5 +1,5 @@
 // 拍拍 — 送出推播：Web Push（網頁）＋ FCM HTTP v1（Android App）＋ APNs（iOS App）
-// 由資料庫 trigger（public.push_notification）透過 pg_net 呼叫：body = { notification_id }
+// 由資料庫 trigger（public.push_notification）透過 pg_net 呼叫：body = { notification_id }；「朋友剛拍了」是 body = { friend_posted: {...} }
 // 用 header x-push-secret 驗證（值存在 public.app_config，只有伺服器讀得到）
 //
 // 原生推播的金鑰放在 Edge Function secrets（supabase secrets set …，見 docs/RN.md「M3 推播」）：
@@ -370,14 +370,26 @@ Deno.serve(async (req) => {
   try {
     const cfg = await loadConfig();
     if (!cfg.push_secret || req.headers.get("x-push-secret") !== cfg.push_secret) return new Response("forbidden", { status: 403 });
-    const { notification_id } = await req.json();
-    const { data: n } = await supabase
-      .from("notifications")
-      .select("id, room_id, kind, topic, body, sender_id, target_user_id, rooms(name)")
-      .eq("id", notification_id)
-      .single();
-    if (!n) return new Response("not found", { status: 404 });
-    const row = n as unknown as NotificationRow;
+    const payload = await req.json();
+    let row: NotificationRow;
+    if (payload?.friend_posted) {
+      // 「朋友剛拍了」：資料庫直接送來內容（不寫進 notifications），見 m3_friend_posted
+      const f = payload.friend_posted as {
+        room_id: string; room_name: string | null; sender_id: string; target_user_id: string; body: string;
+      };
+      row = {
+        id: crypto.randomUUID(), room_id: f.room_id, kind: "posted", topic: "friend_posted", body: f.body,
+        sender_id: f.sender_id, target_user_id: f.target_user_id, rooms: { name: f.room_name ?? undefined },
+      };
+    } else {
+      const { data: n } = await supabase
+        .from("notifications")
+        .select("id, room_id, kind, topic, body, sender_id, target_user_id, rooms(name)")
+        .eq("id", payload?.notification_id)
+        .single();
+      if (!n) return new Response("not found", { status: 404 });
+      row = n as unknown as NotificationRow;
+    }
 
     const [{ data: subs }, { data: tokens }, { data: sender }] = await Promise.all([
       supabase.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", row.target_user_id),

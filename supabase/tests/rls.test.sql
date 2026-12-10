@@ -936,7 +936,7 @@ select public.register_push_token('apns-token-c-abcdef123456', 'ios', '1.0.0');
 do $$ begin
   assert (select count(*) from public.native_push_tokens) = 1, 'C 只看得到自己的 token';
 end $$;
-select public.unregister_push_token('fcm-token-b-1234567890');
+delete from public.native_push_tokens where token = 'fcm-token-b-1234567890';
 reset role;
 do $$ begin
   assert (select count(*) from public.native_push_tokens where token = 'fcm-token-b-1234567890') = 1, 'C 刪不掉 B 的 token';
@@ -966,16 +966,14 @@ begin
     values (r, t, auth.uid(), 1, current_date, 'input', 'sb:x/a/1.jpg');
   insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source, photo)
     values (r, t, auth.uid(), 1, current_date, 'input', 'sb:x/a/2.jpg');
-  assert (select count(*) from public.notifications where topic = 'friend_posted') = 0, '寄件人也看不到 friend_posted';
+  assert (select count(*) from public.notifications where topic = 'friend_posted') = 0, '不寫進 notifications';
 end $$;
 reset role;
 do $$
 declare r uuid := (select v::uuid from pg_temp.ctx where k = 'proom');
 begin
-  assert (select count(*) from public.notifications where topic = 'friend_posted' and room_id = r) = 1, '30 分鐘內同一個人只通知一次';
-  assert (select target_user_id from public.notifications where topic = 'friend_posted' and room_id = r) = 'bbbbbbbb-0000-0000-0000-000000000002', '通知 B';
-  assert (select body from public.notifications where topic = 'friend_posted' and room_id = r) like '%剛拍了「拍照任務」%', '內文有任務名稱';
-  assert (select kind from public.notifications where topic = 'friend_posted' and room_id = r) = 'posted', 'kind = posted';
+  assert (select count(*) from public.friend_post_pushes where room_id = r) = 1, '30 分鐘內同一個人只通知一次';
+  assert (select target_user_id from public.friend_post_pushes where room_id = r) = 'bbbbbbbb-0000-0000-0000-000000000002', '通知 B';
 end $$;
 select pg_temp.login(:B);
 set role authenticated;
@@ -984,7 +982,7 @@ do $$ begin
 end $$;
 reset role;
 -- 30 分鐘過了：B 關掉這個房間的「朋友剛拍了」→ 不送；B 打開但封鎖 A → 不送
-update public.notifications set created_at = now() - interval '31 minutes' where topic = 'friend_posted';
+update public.friend_post_pushes set created_at = now() - interval '31 minutes';
 update public.room_members set notify_prefs = notify_prefs || '{"posted": false}'
   where user_id = 'bbbbbbbb-0000-0000-0000-000000000002' and room_id = (select v::uuid from pg_temp.ctx where k = 'proom');
 select pg_temp.login(:A);
@@ -993,7 +991,7 @@ insert into public.journal_entries (room_id, user_id, entry_date, content, visib
   values ((select v::uuid from pg_temp.ctx where k = 'proom'), auth.uid(), current_date, '心得', 'room', 'sb:x/a/3.jpg');
 reset role;
 do $$ begin
-  assert (select count(*) from public.notifications where topic = 'friend_posted' and created_at > now() - interval '1 minute') = 0, '關掉 posted 就不送';
+  assert (select count(*) from public.friend_post_pushes where created_at > now() - interval '1 minute') = 0, '關掉 posted 就不送';
 end $$;
 update public.room_members set notify_prefs = notify_prefs || '{"posted": true}'
   where user_id = 'bbbbbbbb-0000-0000-0000-000000000002' and room_id = (select v::uuid from pg_temp.ctx where k = 'proom');
@@ -1004,7 +1002,7 @@ insert into public.journal_entries (room_id, user_id, entry_date, content, visib
   values ((select v::uuid from pg_temp.ctx where k = 'proom'), auth.uid(), current_date, '心得 2', 'room', 'sb:x/a/4.jpg');
 reset role;
 do $$ begin
-  assert (select count(*) from public.notifications where topic = 'friend_posted' and created_at > now() - interval '1 minute') = 0, '封鎖就不送';
+  assert (select count(*) from public.friend_post_pushes where created_at > now() - interval '1 minute') = 0, '封鎖就不送';
 end $$;
 delete from public.blocks where blocker_id = 'bbbbbbbb-0000-0000-0000-000000000002' and blocked_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 -- 私人心得不送；分享到房間的心得有照片才送
@@ -1016,7 +1014,7 @@ insert into public.journal_entries (room_id, user_id, entry_date, content, visib
   values ((select v::uuid from pg_temp.ctx where k = 'proom'), auth.uid(), current_date, '沒照片', 'room');
 reset role;
 do $$ begin
-  assert (select count(*) from public.notifications where topic = 'friend_posted' and created_at > now() - interval '1 minute') = 0, '私人心得／沒照片不送';
+  assert (select count(*) from public.friend_post_pushes where created_at > now() - interval '1 minute') = 0, '私人心得／沒照片不送';
 end $$;
 select pg_temp.login(:A);
 set role authenticated;
@@ -1024,19 +1022,18 @@ insert into public.journal_entries (room_id, user_id, entry_date, content, visib
   values ((select v::uuid from pg_temp.ctx where k = 'proom'), auth.uid(), current_date, '分享', 'room', 'sb:x/a/6.jpg');
 reset role;
 do $$ begin
-  assert (select count(*) from public.notifications where topic = 'friend_posted' and created_at > now() - interval '1 minute') = 1, '分享到房間的照片心得會送';
-  assert (select body from public.notifications where topic = 'friend_posted' order by created_at desc limit 1) like '%剛分享了一張照片%', '心得內文';
+  assert (select count(*) from public.friend_post_pushes where created_at > now() - interval '1 minute') = 1, '分享到房間的照片心得會送';
 end $$;
 -- B 沒有推播裝置 → 不建通知
 delete from public.native_push_tokens where user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
-update public.notifications set created_at = now() - interval '31 minutes' where topic = 'friend_posted';
+update public.friend_post_pushes set created_at = now() - interval '31 minutes';
 select pg_temp.login(:A);
 set role authenticated;
 insert into public.journal_entries (room_id, user_id, entry_date, content, visibility, photo)
   values ((select v::uuid from pg_temp.ctx where k = 'proom'), auth.uid(), current_date, '再分享', 'room', 'sb:x/a/7.jpg');
 reset role;
 do $$ begin
-  assert (select count(*) from public.notifications where topic = 'friend_posted' and created_at > now() - interval '1 minute') = 0, '沒有推播裝置就不建';
+  assert (select count(*) from public.friend_post_pushes where created_at > now() - interval '1 minute') = 0, '沒有推播裝置就不建';
   assert (select count(*) from public.notifications where kind = 'chat') >= 1, '舊通知照常看得到（policy 沒壞）';
 end $$;
 select 'm3 push ok';

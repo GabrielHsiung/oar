@@ -1,21 +1,9 @@
 -- 拍拍 — M3：通知 → 推播同時送 Web Push 與原生（FCM／APNs）
--- 只有 create or replace、放寬 check、alter policy；不刪資料。
+-- 只有 create or replace；不刪資料。
 --
 -- 流程不變：notifications insert → trigger push_notification() → pg_net 呼叫 Edge Function send-push
 -- （body = { notification_id }，header x-push-secret）。send-push 自己查 push_subscriptions（網頁）
 -- 與 native_push_tokens（App），沒有設定 FCM／APNs secrets 的平台安靜略過。
-
--- 新的通知種類「朋友剛拍了」：kind = 'posted'、topic = 'friend_posted'（只用來推播，見下面的 select policy）
-alter table public.notifications drop constraint if exists notifications_kind_check;
-alter table public.notifications add constraint notifications_kind_check
-  check (kind in ('nudge', 'started', 'done', 'chat', 'posted'));
-alter table public.notifications drop constraint if exists notifications_topic_check;
-alter table public.notifications add constraint notifications_topic_check
-  check (topic is null or topic in ('join_request', 'join_approved', 'join_rejected', 'quiz', 'friend_posted'));
-
--- 「朋友剛拍了」只推播、不進 App 內的通知列表（照片本身已經在動態裡；舊版網頁／App 也不認得這個主題）
-alter policy notifications_select on public.notifications
-  using ((target_user_id = (select auth.uid()) or sender_id = (select auth.uid())) and topic is distinct from 'friend_posted');
 
 -- 這個人有沒有任何可以推播的裝置（網頁訂閱或原生 token）
 create or replace function public.has_push_target(p_user uuid)

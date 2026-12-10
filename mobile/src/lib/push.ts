@@ -3,7 +3,7 @@
  *
  * - token 用 getDevicePushTokenAsync()：Android＝FCM registration token、iOS＝APNs device token。
  *   **不經過 Expo 推播服務、不需要 Expo 帳號**；伺服器（supabase/functions/send-push）直接送 FCM HTTP v1／APNs。
- * - 存到 Supabase：register_push_token(p_token, p_platform, p_app_version)；登出／關掉時 unregister_push_token(p_token)。
+ * - 存到 Supabase：register_push_token(p_token, p_platform, p_app_version)；登出／關掉時直接刪 native_push_tokens 自己那一列（RLS）。
  * - 這台裝置的開關、上次的 token、問過幾次權限：獨立的 MMKV `paipai-push`（登出 clearAll 主 MMKV 時不會被清掉）。
  * - Android 沒有 google-services.json 的建置（app.config.ts extra.androidPush = false）：推播關閉，不報錯。
  *
@@ -168,7 +168,8 @@ export async function registerDevice(userId: string, opts: { force?: boolean; to
 export async function unregisterDevice(): Promise<void> {
   const token = store.getString(K.token);
   if (token) {
-    await supabase.rpc("unregister_push_token", { p_token: token }).then(
+    // RLS 只刪得到自己的那一列
+    await supabase.from("native_push_tokens").delete().eq("token", token).then(
       () => undefined,
       () => undefined,
     );

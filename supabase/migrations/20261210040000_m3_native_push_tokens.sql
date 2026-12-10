@@ -2,7 +2,7 @@
 -- 只新增表、函式；不刪任何東西。
 --
 -- App 用 expo-notifications 的 getDevicePushTokenAsync() 拿到「原生」token（不經過 Expo 推播服務），
--- 呼叫 register_push_token() 存進來；登出時 unregister_push_token()。
+-- 呼叫 register_push_token() 存進來；登出時直接刪自己那一列（RLS）。
 -- Edge Function send-push 用 service role 讀這張表，送 FCM HTTP v1／APNs；token 失效（404／410／UNREGISTERED）就刪掉。
 
 create table public.native_push_tokens (
@@ -25,7 +25,7 @@ create policy native_push_update on public.native_push_tokens for update to auth
 create policy native_push_delete on public.native_push_tokens for delete to authenticated using (user_id = (select auth.uid()));
 
 -- 註冊（或更新）這台裝置的 token。token 已經屬於別人（同一支手機換了帳號）→ 轉給我。
--- 每個人最多留 10 支裝置（最舊的先刪），避免一直重灌留下一堆失效 token。
+-- （失效的 token 由 send-push 在 FCM／APNs 回報失效時清掉）
 create or replace function public.register_push_token(p_token text, p_platform text, p_app_version text default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -38,17 +38,8 @@ begin
     values (me, p_platform, p_token, left(p_app_version, 40))
   on conflict (token) do update
     set user_id = excluded.user_id, platform = excluded.platform, app_version = excluded.app_version, last_seen_at = now();
-  delete from native_push_tokens
-  where user_id = me and id in (
-    select id from native_push_tokens where user_id = me order by last_seen_at desc offset 10
-  );
 end;
 $$;
 grant execute on function public.register_push_token(text, text, text) to authenticated;
 
--- 取消這台裝置（登出、在設定裡關掉推播）。只刪得到自己的。
-create or replace function public.unregister_push_token(p_token text)
-returns void language sql security definer set search_path = public as $$
-  delete from native_push_tokens where token = p_token and user_id = auth.uid();
-$$;
-grant execute on function public.unregister_push_token(text) to authenticated;
+-- 取消這台裝置（登出、在設定裡關掉）：App 直接刪 native_push_tokens 自己那一列（RLS 只刪得到自己的）。
