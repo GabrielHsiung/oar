@@ -1,0 +1,51 @@
+# 建立旅程精靈：4 步
+appId: app.paipai.social
+name: 06 建立旅程
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: "tab-rooms"
+- tapOn:
+    text: "新增旅程"
+- tapOn:
+    text: "建立新旅程.*"
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 06_create_step1
+- tapOn:
+    text: "例如：讀經小組|旅程名稱"
+    optional: true
+- inputText: "Morning Run Club"
+- hideKeyboard
+- takeScreenshot: 06_create_step1_filled
+- tapOn:
+    text: "下一步"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 06_create_step2
+- tapOn:
+    text: "例如：每日讀經|主要任務名稱"
+    optional: true
+- inputText: "Run 3km"
+- hideKeyboard
+- takeScreenshot: 06_create_step2_filled
+- tapOn:
+    text: "下一步"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 06_create_step3
+- swipe:
+    direction: UP
+    duration: 500
+- takeScreenshot: 06_create_step3_scrolled
+- tapOn:
+    text: "建立旅程.*|下一步"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 06_create_done
+- tapOn:
+    text: "進房間"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 06_created_room

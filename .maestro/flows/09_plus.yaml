@@ -1,0 +1,27 @@
+# 拍拍 Plus 頁
+appId: app.paipai.social
+name: 09 拍拍 Plus
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: "tab-me"
+- tapOn:
+    text: "拍拍 Plus.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 09_plus
+- swipe:
+    direction: UP
+    duration: 600
+- takeScreenshot: 09_plus_scrolled
+- swipe:
+    direction: UP
+    duration: 600
+- takeScreenshot: 09_plus_bottom
+- tapOn:
+    text: "月.*|年.*"
+    index: 0
+    optional: true
+- takeScreenshot: 09_plus_period
+- runFlow: ../subflows/back.yaml
+- takeScreenshot: 09_plus_closed

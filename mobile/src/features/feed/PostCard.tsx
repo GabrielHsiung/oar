@@ -117,7 +117,7 @@ export const PostCard = memo(function PostCard({ item, width, h, canStory }: { i
       {/* 拍立得 */}
       <View style={[styles.polaroid, { backgroundColor: c.paper }, shadow("card", c.shadow)]}>
         <GestureDetector gesture={doubleTap}>
-          <View style={{ width: photoSize, height: photoSize }} collapsable={false} accessibilityHint={tr("feed.doubleTapToSendA")}>
+          <View testID="post-photo" style={{ width: photoSize, height: photoSize }} collapsable={false} accessibilityHint={tr("feed.doubleTapToSendA")}>
             <PhotoImage key={big} photoRef={big} recyclingKey={`${post.id}:${swapped ? "s" : "a"}`} tone={author?.avatarTone} style={[StyleSheet.absoluteFill, { borderRadius: 10 }]} />
             <PhotoFrame frame={item.frame} date={formatDateShort(post.date)} />
 

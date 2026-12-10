@@ -1,0 +1,128 @@
+# 快門首頁：房間選擇、任務轉盤、文字模式、拍照→出發→計時中（暫停／繼續／番茄鐘）→抵達
+appId: app.paipai.social
+name: 01 快門首頁（出發／計時／抵達）
+---
+- runFlow: ../subflows/launch.yaml
+- takeScreenshot: 01_camera_home
+
+# 房間選擇（頂部膠囊）
+- tapOn:
+    id: "room-picker"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 01_room_picker
+- tapOn:
+    text: "研究所備考 90 天.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 01_room_picked
+
+# 任務轉盤：左右滑
+- swipe:
+    from:
+      id: "task-dial"
+    direction: LEFT
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 01_task_dial_swiped
+- swipe:
+    from:
+      id: "task-dial"
+    direction: RIGHT
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 1500
+
+# 連續天數 🔥
+- tapOn:
+    text: "連續 .* 天|今天完成一個任務.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 01_streak_sheet
+- runFlow: ../subflows/back.yaml
+
+# 文字模式
+- tapOn:
+    text: "不拍照，只打字"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 01_text_mode
+- tapOn:
+    text: "寫一句話"
+    optional: true
+- inputText: "Morning reading"
+- hideKeyboard
+- takeScreenshot: 01_text_mode_typed
+- tapOn:
+    text: "回到相機|重拍"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 1500
+
+# 回到第一個房間，拍照 → 出發
+- tapOn:
+    id: "room-picker"
+    optional: true
+- tapOn:
+    text: "30 天讀經同行.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: "shutter"
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 01_photo_preview
+- tapOn:
+    text: "說一句話.*|出發前說一句.*"
+    optional: true
+- inputText: "Lets go"
+- hideKeyboard
+- tapOn:
+    id: "shutter"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 01_timer_running
+
+# 計時中：暫停／繼續／番茄鐘
+- tapOn:
+    text: "暫停計時"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 01_timer_paused
+- tapOn:
+    text: "繼續計時|開始下一輪"
+    optional: true
+- tapOn:
+    text: "番茄鐘"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 01_pomodoro_sheet
+- runFlow: ../subflows/back.yaml
+- waitForAnimationToEnd:
+    timeout: 1500
+
+# 抵達（計時要超過 1 分鐘，不然會先問要不要取消）：等一下
+- extendedWaitUntil:
+    visible: "__wait_62s__"
+    timeout: 62000
+    optional: true
+- takeScreenshot: 01_timer_after_1min
+- tapOn:
+    id: "shutter"
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 01_arrive_preview
+- tapOn:
+    id: "shutter"
+- takeScreenshot: 01_arrival_celebration
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 01_arrival_after

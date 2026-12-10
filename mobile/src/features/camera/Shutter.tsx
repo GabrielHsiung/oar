@@ -40,6 +40,7 @@ export const Shutter = memo(function Shutter({
       </View>
       <PressableScale
         onPress={onPress}
+        testID="shutter"
         disabled={disabled}
         scaleTo={0.9}
         haptic={false}

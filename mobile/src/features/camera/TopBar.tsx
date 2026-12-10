@@ -65,6 +65,7 @@ export const TopBar = memo(function TopBar({
         <Animated.View layout={LinearTransition.springify().damping(spring.snappy.damping).stiffness(spring.snappy.stiffness).mass(spring.snappy.mass)}>
           <PressableScale
             onPress={onRoom}
+            testID="room-picker"
             haptic="select"
             accessibilityLabel={roomName ? tr("camera.currentJourney", { roomName, v: locked ? tr("camera.cantSwitchWhileTiming") : tr("camera.tapToSwitch") }) : tr("camera.chooseAJourney")}
             style={[styles.capsule, { backgroundColor: c.surface }, shadow("press", c.shadow)]}

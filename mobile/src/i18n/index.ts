@@ -19,6 +19,7 @@ import * as Localization from "expo-localization";
 import { createMMKV } from "react-native-mmkv";
 import { setCoreLocale } from "@paipai/core/i18n";
 import { storage } from "@/lib/storage";
+import { DEMO } from "@/data/demo-flag";
 import { LOCALES, matchDeviceLocale, type AppLocale, type Messages } from "./locales";
 import type { Leaves, Params, Plural } from "./types";
 
@@ -47,7 +48,8 @@ function readPref(): LanguagePref {
       /* 讀不到就跟隨系統 */
     }
   }
-  return raw && (raw === "system" || raw in LOCALES) ? (raw as LanguagePref) : "system";
+  // 示範建置（EXPO_PUBLIC_DEMO=1，自動化測試用）沒選過語言時用繁體中文（模擬器的系統語言是英文）
+  return raw && (raw === "system" || raw in LOCALES) ? (raw as LanguagePref) : DEMO ? "zh-Hant" : "system";
 }
 
 function deviceLocale(): AppLocale {

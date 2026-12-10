@@ -1,0 +1,62 @@
+# 語言：切到 English，看幾個主要畫面，再切回繁體中文
+appId: app.paipai.social
+name: 10 語言切換
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: "tab-me"
+- scrollUntilVisible:
+    element:
+      text: "語言.*"
+    direction: DOWN
+    timeout: 8000
+- tapOn:
+    text: "語言.*"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 10_language_page
+- tapOn:
+    text: "English.*"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 10_language_english_selected
+- runFlow: ../subflows/back.yaml
+- takeScreenshot: 10_me_english
+- tapOn:
+    id: "tab-camera"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 10_camera_english
+- tapOn:
+    id: "tab-rooms"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 10_rooms_english
+- tapOn:
+    text: "Mornings.*|30.*"
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 10_room_english
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-me"
+    file: ../subflows/back.yaml
+- tapOn:
+    id: "tab-me"
+- scrollUntilVisible:
+    element:
+      text: "Language.*"
+    direction: DOWN
+    timeout: 8000
+- tapOn:
+    text: "Language.*"
+- tapOn:
+    text: "繁體中文.*"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 10_language_back_to_zh
+- runFlow: ../subflows/back.yaml
+- takeScreenshot: 10_me_zh_again

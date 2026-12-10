@@ -65,6 +65,7 @@ export const SegmentedTabs = memo(function SegmentedTabs<T extends string>({
               onChange(t.key);
             }}
             style={styles.tab}
+            testID={`tab-${t.key}`}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={badge ? tr("room.newMessages", { label: t.label, badge }) : t.label}

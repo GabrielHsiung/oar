@@ -4,6 +4,7 @@ import { setUserTimeZone } from "@paipai/core/dates";
 import { unregisterForSignOut } from "./push";
 import { supabase } from "./supabase";
 import { storage } from "./storage";
+import { DEMO, DEMO_USER_ID } from "@/data/demo-flag";
 
 interface AuthState {
   /** 讀完本機登入狀態了沒（讀完才關 Splash） */
@@ -16,7 +17,7 @@ interface AuthState {
 const AuthContext = createContext<AuthState>({ ready: false, session: null, userId: null, signOut: async () => {} });
 
 /** 登入狀態：啟動時讀 AsyncStorage 裡的 session，之後跟著 Supabase 的登入事件更新 */
-export function AuthProvider({ children }: { children: ReactNode }) {
+function LiveAuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
 
@@ -59,6 +60,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
+
+/**
+ * 示範模式（EXPO_PUBLIC_DEMO=1，src/data/demo-flag.ts）：不用登入，永遠是示範資料裡的「我」；
+ * 「登出」＝回到全新的示範資料。
+ */
+const DEMO_AUTH: AuthState = {
+  ready: true,
+  session: DEMO ? ({ user: { id: DEMO_USER_ID, email: "demo@paipai.app" } } as Session) : null,
+  userId: DEMO_USER_ID,
+  signOut: async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    if (process.env.EXPO_PUBLIC_DEMO === "1") (require("@/data/demo") as typeof import("@/data/demo")).demo.reset();
+  },
+};
+
+function DemoAuthProvider({ children }: { children: ReactNode }) {
+  return <AuthContext.Provider value={DEMO_AUTH}>{children}</AuthContext.Provider>;
+}
+
+export const AuthProvider = DEMO ? DemoAuthProvider : LiveAuthProvider;
 
 export function useAuth(): AuthState {
   return useContext(AuthContext);

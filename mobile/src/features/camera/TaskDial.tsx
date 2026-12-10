@@ -170,6 +170,7 @@ export const TaskDial = memo(function TaskDial({
       contentOffset={{ x: offsets[selected] ?? 0, y: 0 }}
       contentContainerStyle={{ paddingLeft: padLeft, paddingRight: padRight, alignItems: "center" }}
       accessibilityRole="adjustable"
+      testID="task-dial"
       accessibilityLabel={tr("camera.chooseATask")}
     >
       {items.map((it, i) => (

@@ -1,0 +1,239 @@
+name: Mobile E2E (Android emulator + Maestro)
+
+# 原生 App 的自動化實機測試：示範建置（EXPO_PUBLIC_DEMO=1：不用登入、完全離線、跑 core 的示範資料）
+# → Android 模擬器（API 34、pixel_6、x86_64、KVM）→ .maestro/flows 的每一支流程（每個畫面、每個主要按鈕都截圖）
+# → artifact「e2e-screenshots」：<裝置>/screenshots/*.png、summary.md（哪些步驟沒過）、logcat-app.txt、maestro/ 除錯輸出。
+# 下載：tools/e2e-fetch.sh（gh run download）。本機有模擬器時：bash .maestro/scripts/run-e2e.sh <apk> <輸出資料夾>
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "只跑這些流程（空白分隔，例如：01_camera 05_room）；空白＝全部"
+        required: false
+        default: ""
+      small_screen:
+        description: "也在小螢幕（360×760dp）跑一次"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - "packages/**"
+      - ".maestro/**"
+      - "native.config.json"
+      - ".github/workflows/mobile-e2e.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build demo APK (x86_64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_DEMO: "1"
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      # 同樣的 App 原始碼 → 直接用上次建好的 APK（只改 .maestro 時不用重建）
+      - name: Restore cached APK
+        id: apk
+        uses: actions/cache@v4
+        with:
+          path: dist-e2e/paipai-demo.apk
+          key: e2e-apk-v1-${{ hashFiles('mobile/**', 'packages/**', 'native.config.json', '.github/workflows/mobile-e2e.yml') }}
+
+      - uses: actions/setup-node@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Cache node_modules
+        if: steps.apk.outputs.cache-hit != 'true'
+        id: nm
+        uses: actions/cache@v4
+        with:
+          path: mobile/node_modules
+          key: mobile-nm-${{ runner.os }}-node22-${{ hashFiles('mobile/package-lock.json') }}
+
+      - uses: actions/setup-java@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+
+      - name: Install dependencies
+        if: steps.apk.outputs.cache-hit != 'true' && steps.nm.outputs.cache-hit != 'true'
+        working-directory: mobile
+        run: npm ci
+
+      - name: Typecheck
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: mobile
+        run: npx tsc --noEmit
+
+      - name: Expo prebuild (android/)
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: mobile
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+        run: npx expo prebuild --platform android --no-install --clean
+
+      # 只建模擬器用的 x86_64；release（JS 打包進 APK，不需要 Metro）
+      - name: Build demo APK
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: mobile/android
+        env:
+          NODE_ENV: production
+        run: |
+          chmod +x gradlew
+          printf '\nandroid { lint { checkReleaseBuilds = false; abortOnError = false } }\n' >> app/build.gradle
+          ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=x86_64
+          mkdir -p ../../dist-e2e
+          cp app/build/outputs/apk/release/app-release.apk ../../dist-e2e/paipai-demo.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-apk
+          path: dist-e2e/paipai-demo.apk
+          retention-days: 7
+
+  e2e:
+    name: Maestro (${{ matrix.device }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: pixel_6
+            wm_size: ""
+            wm_density: ""
+          - device: small_360x760
+            wm_size: "720x1520"
+            wm_density: "320"
+    env:
+      API_LEVEL: 34
+    steps:
+      - name: Skip small screen?
+        id: skip
+        run: |
+          if [ "${{ matrix.device }}" != "pixel_6" ] && [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.small_screen }}" = "false" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.skip.outputs.skip != 'true'
+
+      - uses: actions/download-artifact@v4
+        if: steps.skip.outputs.skip != 'true'
+        with:
+          name: e2e-apk
+          path: dist-e2e
+
+      - name: Enable KVM
+        if: steps.skip.outputs.skip != 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        if: steps.skip.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Maestro
+        if: steps.skip.outputs.skip != 'true'
+        id: maestro-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.maestro
+          key: maestro-${{ runner.os }}-v2
+
+      - name: Install Maestro
+        if: steps.skip.outputs.skip != 'true' && steps.maestro-cache.outputs.cache-hit != 'true'
+        run: curl -Ls "https://get.maestro.mobile.dev" | bash
+
+      - name: Maestro version
+        if: steps.skip.outputs.skip != 'true'
+        run: ~/.maestro/bin/maestro --version
+
+      # 模擬器快照快取（第一次建好 AVD＋開機快照，之後直接載入，開機快很多）
+      - name: AVD cache
+        if: steps.skip.outputs.skip != 'true'
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.API_LEVEL }}-google_apis-x86_64-pixel_6-v1
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.skip.outputs.skip != 'true' && steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: echo "AVD snapshot ready"
+
+      - name: Run Maestro flows on emulator
+        if: steps.skip.outputs.skip != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          E2E_ONLY: ${{ inputs.only }}
+          E2E_WM_SIZE: ${{ matrix.wm_size }}
+          E2E_WM_DENSITY: ${{ matrix.wm_density }}
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: bash .maestro/scripts/run-e2e.sh dist-e2e/paipai-demo.apk e2e-out/${{ matrix.device }} ${{ matrix.device }}
+
+      - name: Summary
+        if: always() && steps.skip.outputs.skip != 'true'
+        run: |
+          if [ -f e2e-out/${{ matrix.device }}/summary.md ]; then cat e2e-out/${{ matrix.device }}/summary.md >> "$GITHUB_STEP_SUMMARY"; else echo "沒有 summary（模擬器或 Maestro 沒跑起來）" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.skip.outputs.skip != 'true'
+        with:
+          name: e2e-part-${{ matrix.device }}
+          path: e2e-out/
+          retention-days: 14
+
+  collect:
+    name: Collect e2e-screenshots
+    needs: e2e
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact/merge@v4
+        with:
+          name: e2e-screenshots
+          pattern: e2e-part-*
+          retention-days: 14

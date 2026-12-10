@@ -1,0 +1,130 @@
+# 我：個人卡、三格數字、我的照片、每一列設定（點進去、拍照、返回）
+appId: app.paipai.social
+name: 08 我（個人與設定）
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: "tab-me"
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 08_me
+
+# 個人卡 → 編輯個人資料
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: ".*編輯個人資料"
+      SHOT: 08_me_profile_edit
+
+# 三格數字
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "最長連續.*"
+      SHOT: 08_me_stat_streak
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "照片 .*"
+      SHOT: 08_me_stat_photos
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "旅程 .*"
+      SHOT: 08_me_stat_journeys
+
+# 我的照片：點一張
+- scrollUntilVisible:
+    element:
+      text: "看全部照片"
+    direction: DOWN
+    timeout: 6000
+    optional: true
+- takeScreenshot: 08_me_photos_section
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "看全部照片"
+      SHOT: 08_me_all_photos
+
+# 設定的每一列
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "拍拍 Plus.*"
+      SHOT: 08_me_plus
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "通知與敲一下.*"
+      SHOT: 08_settings_notifications
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "我的相框.*"
+      SHOT: 08_settings_frame
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "每日一句.*"
+      SHOT: 08_settings_daily_line
+# 觸感回饋是開關：點兩下（關→開）
+- scrollUntilVisible:
+    element:
+      text: "觸感回饋.*"
+    direction: DOWN
+    timeout: 6000
+    optional: true
+- tapOn:
+    text: "觸感回饋.*"
+    optional: true
+- takeScreenshot: 08_settings_haptics_off
+- tapOn:
+    text: "觸感回饋.*"
+    optional: true
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "語言.*"
+      SHOT: 08_settings_language
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "時區.*"
+      SHOT: 08_settings_timezone
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "已封鎖的人.*"
+      SHOT: 08_settings_blocked
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "給拍拍評分.*"
+      SHOT: 08_settings_rate
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "意見回饋／回報問題.*"
+      SHOT: 08_settings_feedback
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "關於拍拍.*"
+      SHOT: 08_settings_about
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "登入方式.*"
+      SHOT: 08_settings_sign_in_method
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "登出.*"
+      SHOT: 08_settings_sign_out_sheet
+- runFlow:
+    file: ../subflows/open-and-back.yaml
+    env:
+      ROW: "刪除帳號"
+      SHOT: 08_settings_delete_account
+- takeScreenshot: 08_me_bottom

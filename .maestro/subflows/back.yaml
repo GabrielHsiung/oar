@@ -1,0 +1,8 @@
+# Android 返回鍵；如果返回到 App 外面（例如本來就在第一層），把 App 叫回前景（不重開、不清資料）
+appId: app.paipai.social
+---
+- back
+- waitForAnimationToEnd:
+    timeout: 1500
+- launchApp:
+    stopApp: false

@@ -55,6 +55,14 @@ import { serverClock } from "./clock";
 import { flagStore, jobStore, snapshotStore } from "./local";
 import { isForeground, isOnline, onForegroundChange, onOnlineChange } from "./net";
 import { tr } from "@/i18n";
+import { DEMO } from "./demo-flag";
+
+/**
+ * 示範模式（EXPO_PUBLIC_DEMO=1，見 demo-flag.ts／demo.ts）：不連 Supabase，資料＝core 的示範 seed＋本機套用的 actions。
+ * 寫成「常數條件裡的 require」：一般建置時打包器會把這段整個拿掉（示範資料與範例照片不會進一般版）。
+ */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const demoModule = process.env.EXPO_PUBLIC_DEMO === "1" ? (require("./demo") as typeof import("./demo")) : null;
 
 export type { CreateRoomInput, FinishTimerOptions, JoinResult, NewTaskInput, PrototypeActions, Result } from "@paipai/core/store/actions";
 
@@ -116,7 +124,8 @@ type SnapStore = ReturnType<typeof createSnapshotStore>;
 
 interface Ctx {
   store: SnapStore;
-  engine: LiveEngine;
+  /** 示範模式是 null */
+  engine: LiveEngine | null;
   actions: PrototypeActions;
   refresh: () => Promise<void>;
 }
@@ -165,34 +174,53 @@ function createEngine(store: SnapStore) {
   );
 }
 
+const idleSync = (): Sync => ({
+  online: isOnline(),
+  pending: 0,
+  syncing: false,
+  blocked: false,
+  noData: false,
+  pendingIds: new Set(),
+  clockOffsetMs: 0,
+  retry: () => {},
+  discard: () => false,
+});
+
+function createLiveCtx(): Ctx {
+  const store = createSnapshotStore({ state: null, status: "idle", syncedAt: null, error: null, sync: idleSync() });
+  const engine = createEngine(store);
+  store.set({ sync: { ...store.get().sync, retry: () => engine.retryNow(), discard: (key) => engine.outbox.discard(key) } });
+  const actions = buildEngineActions(engine);
+  const refresh = async () => {
+    if (!engine.currentUser) return;
+    if (!isOnline()) {
+      await wait(400);
+      return;
+    }
+    await Promise.all([Promise.race([engine.reloadNow().catch(() => {}), wait(8000)]), wait(400)]);
+  };
+  return { store, engine, actions, refresh };
+}
+
+/** 示範模式：狀態來自 demo.ts 的單例（MMKV），沒有引擎、永遠「已同步」 */
+function createDemoCtx(m: NonNullable<typeof demoModule>): Ctx {
+  syncTimeZone(m.demo.get());
+  const store = createSnapshotStore({ state: m.demo.get(), status: "idle", syncedAt: Date.now(), error: null, sync: { ...idleSync(), online: true } });
+  m.demo.subscribe((state) => {
+    syncTimeZone(state);
+    store.set({ state, syncedAt: Date.now() });
+  });
+  return { store, engine: null, actions: m.demoActions(), refresh: () => wait(600) };
+}
+
 export function DataProvider({ children }: { children: ReactNode }) {
   const { ready, userId } = useAuth();
-  const [ctx] = useState<Ctx>(() => {
-    const store = createSnapshotStore({
-      state: null,
-      status: "idle",
-      syncedAt: null,
-      error: null,
-      sync: { online: isOnline(), pending: 0, syncing: false, blocked: false, noData: false, pendingIds: new Set(), clockOffsetMs: 0, retry: () => {}, discard: () => false },
-    });
-    const engine = createEngine(store);
-    store.set({ sync: { ...store.get().sync, retry: () => engine.retryNow(), discard: (key) => engine.outbox.discard(key) } });
-    const actions = buildEngineActions(engine);
-    const refresh = async () => {
-      if (!engine.currentUser) return;
-      if (!isOnline()) {
-        await wait(400);
-        return;
-      }
-      await Promise.all([Promise.race([engine.reloadNow().catch(() => {}), wait(8000)]), wait(400)]);
-    };
-    return { store, engine, actions, refresh };
-  });
+  const [ctx] = useState<Ctx>(() => (DEMO && demoModule ? createDemoCtx(demoModule) : createLiveCtx()));
   const { store, engine } = ctx;
 
   // 換使用者：render 中同步讀快照（MMKV <1ms），第一個畫面就有上次的資料
   const lastUser = useRef<string | null | undefined>(undefined);
-  if (ready && lastUser.current !== userId) {
+  if (engine && ready && lastUser.current !== userId) {
     lastUser.current = userId;
     setPhotoUser(userId);
     store.silently(() => {
@@ -203,6 +231,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   // 網路恢復／回到前景：送佇列＋重讀（Realtime 在背景時暫停）
   useEffect(() => {
+    if (!engine) return;
     const offNet = onOnlineChange((online) => engine.setOnline(online));
     const offFg = onForegroundChange((active) => engine.setForeground(active));
     engine.setOnline(isOnline());
@@ -215,11 +244,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   // 伺服器時鐘偏差（HTTP Date 標頭估計）→ 計時動作與 sync.clockOffsetMs
   useEffect(() => {
+    if (!engine) return;
     if (serverClock.offsetMs !== null) engine.setClockOffset(serverClock.offsetMs);
     return serverClock.subscribe((ms) => engine.setClockOffset(ms));
   }, [engine]);
 
-  useEffect(() => () => engine.dispose(), [engine]);
+  useEffect(() => () => engine?.dispose(), [engine]);
 
   return <StoreContext.Provider value={ctx}>{children}</StoreContext.Provider>;
 }
@@ -243,7 +273,7 @@ function emptyStateFor(uid: string | undefined | null) {
 export function useStore(): Store {
   const { store, engine, actions, refresh } = useCtx();
   const snap = useSyncExternalStore(store.subscribe, store.get);
-  const state = snap.state ?? emptyStateFor(engine.currentUser);
+  const state = snap.state ?? emptyStateFor(engine?.currentUser);
   return useMemo(() => ({ state, actions, refresh, sync: snap.sync }), [state, actions, refresh, snap.sync]);
 }
 
@@ -274,7 +304,7 @@ export function useOutboxJobs(): readonly StoredJob[] {
   const { engine } = useCtx();
   const sync = useSync();
   // pending／pendingIds 變了就重新拿（jobs 本身是 outbox 內部陣列）
-  return useMemo(() => [...engine.outbox.jobs], [engine, sync]);
+  return useMemo(() => (engine ? [...engine.outbox.jobs] : []), [engine, sync]);
 }
 
 /** 同步錯誤（被丟掉的寫入、讀不到）：每個新錯誤呼叫一次 cb（用來顯示 Toast） */
@@ -290,8 +320,8 @@ export function useSyncError(cb: (message: string) => void) {
   }, [error]);
 }
 
-/** 測試／除錯用：直接拿引擎 */
-export function useEngine(): LiveEngine {
+/** 測試／除錯用：直接拿引擎（示範模式是 null） */
+export function useEngine(): LiveEngine | null {
   return useCtx().engine;
 }
 

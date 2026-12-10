@@ -1,0 +1,26 @@
+# 第一次打開的介紹頁（onboarding）：拍一張，然後一路「下一步」或直接「略過／開始」
+appId: app.paipai.social
+---
+- takeScreenshot: 00_intro_1
+- tapOn:
+    text: "略過|跳過|Skip"
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-camera"
+    commands:
+      - tapOn:
+          text: "下一步|繼續|Next|Continue"
+          optional: true
+      - takeScreenshot: 00_intro_2
+      - tapOn:
+          text: "下一步|繼續|Next|Continue"
+          optional: true
+      - takeScreenshot: 00_intro_3
+      - tapOn:
+          text: "下一步|繼續|Next|Continue"
+          optional: true
+      - tapOn:
+          text: "開始.*|出發.*|Get started.*|Let.s go.*|Start.*"
+          optional: true

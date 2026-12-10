@@ -1,0 +1,51 @@
+# 限時動態：開朋友的、點右邊往下一張、關閉；也看自己的
+appId: app.paipai.social
+name: 03 限時動態
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: "story-friend"
+    index: 0
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 03_story_open
+- tapOn:
+    point: "88%,45%"
+- takeScreenshot: 03_story_next
+- tapOn:
+    point: "88%,45%"
+- takeScreenshot: 03_story_next2
+- tapOn:
+    point: "12%,45%"
+- takeScreenshot: 03_story_prev
+- tapOn:
+    text: "送一顆愛心|收回愛心"
+    optional: true
+- takeScreenshot: 03_story_heart
+- tapOn:
+    id: "story-close"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 03_story_closed
+
+# 第二位朋友
+- tapOn:
+    id: "story-friend"
+    index: 1
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 03_story_friend2
+- tapOn:
+    id: "story-close"
+    optional: true
+
+# 自己
+- tapOn:
+    id: "story-me"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 03_story_me
+- runFlow: ../subflows/back.yaml

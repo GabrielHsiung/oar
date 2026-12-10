@@ -76,7 +76,7 @@ export const MomentsHandle = memo(function MomentsHandle({
   return (
     <GestureDetector gesture={pan}>
       <Animated.View style={[styles.wrap, { height: HANDLE }, liftStyle]}>
-        <PressableScale onPress={onOpen} haptic="light" scaleTo={0.98} accessibilityRole="button" accessibilityLabel={fresh ? tr("camera.everyonesMomentsNewPhotos", { fresh }) : tr("camera.everyonesMoments")} accessibilityHint={tr("camera.swipeUpOrTapTo")} style={styles.press}>
+        <PressableScale onPress={onOpen} testID="moments-handle" haptic="light" scaleTo={0.98} accessibilityRole="button" accessibilityLabel={fresh ? tr("camera.everyonesMomentsNewPhotos", { fresh }) : tr("camera.everyonesMoments")} accessibilityHint={tr("camera.swipeUpOrTapTo")} style={styles.press}>
           <View style={[styles.grabber, { backgroundColor: c.line }]} />
           <View style={styles.row}>
             <View style={styles.title}>

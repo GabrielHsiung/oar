@@ -1,0 +1,54 @@
+# 用邀請碼加入（示範資料的公開房間「晨讀 15 分鐘俱樂部」：ORNING）
+appId: app.paipai.social
+name: 07 邀請碼加入
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: "tab-rooms"
+- tapOn:
+    text: "新增旅程"
+- tapOn:
+    text: "輸入邀請碼.*"
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 07_join_empty
+- tapOn:
+    text: "邀請碼.*"
+    index: 0
+    optional: true
+- inputText: "ORNING"
+- takeScreenshot: 07_join_code_typed
+- hideKeyboard
+- tapOn:
+    text: "加入"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 07_join_result
+- tapOn:
+    text: "進房間|去打個招呼.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 07_joined_room
+
+# 錯的邀請碼
+- runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: "tab-rooms"
+- tapOn:
+    text: "新增旅程"
+- tapOn:
+    text: "輸入邀請碼.*"
+- tapOn:
+    text: "邀請碼.*"
+    index: 0
+    optional: true
+- inputText: "ZZZZZZ"
+- hideKeyboard
+- tapOn:
+    text: "加入"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 07_join_wrong_code

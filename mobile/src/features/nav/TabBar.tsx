@@ -39,13 +39,14 @@ export const TabBar = memo(function TabBar({ state, navigateToTab }: BottomTabBa
       ) : null}
       <View style={[StyleSheet.absoluteFill, styles.round, { backgroundColor: Platform.OS === "ios" ? c.navBg : c.surface }]} />
       <View style={styles.row} accessibilityRole="tablist">
-        <TabItem label={tr("common.journeys")} active={current === "rooms"} onPress={() => go("rooms")}>
+        <TabItem testID="tab-rooms" label={tr("common.journeys")} active={current === "rooms"} onPress={() => go("rooms")}>
           <Sailboat size={25} strokeWidth={2.2} color={current === "rooms" ? c.primaryPressed : c.textMuted} />
         </TabItem>
 
         <View style={styles.center}>
           <PressableScale
             onPress={() => go("index")}
+            testID="tab-camera"
             scaleTo={0.9}
             haptic="medium"
             accessibilityRole="tab"
@@ -64,7 +65,7 @@ export const TabBar = memo(function TabBar({ state, navigateToTab }: BottomTabBa
           </PressableScale>
         </View>
 
-        <TabItem label={tr("common.me")} active={current === "me"} onPress={() => go("me")}>
+        <TabItem testID="tab-me" label={tr("common.me")} active={current === "me"} onPress={() => go("me")}>
           <Avatar profile={me} size={28} ring={current === "me" ? c.primary : "transparent"} />
         </TabItem>
       </View>
@@ -72,11 +73,12 @@ export const TabBar = memo(function TabBar({ state, navigateToTab }: BottomTabBa
   );
 });
 
-function TabItem({ label, active, onPress, children }: { label: string; active: boolean; onPress: () => void; children: React.ReactNode }) {
+function TabItem({ label, active, onPress, children, testID }: { label: string; active: boolean; onPress: () => void; children: React.ReactNode; testID?: string }) {
   const { c } = useTheme();
   return (
     <PressableScale
       onPress={onPress}
+      testID={testID}
       haptic="select"
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}

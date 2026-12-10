@@ -24,6 +24,13 @@ import { tr } from "@/i18n";
  */
 const BUCKET = "photos";
 
+/**
+ * 示範模式（EXPO_PUBLIC_DEMO=1）：`demo:<n>`＝App 內建的範例照片；拍的照片直接用本機 file://（不上傳）。
+ * 常數條件裡的 require：一般建置不會打包示範的程式與圖片。
+ */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const demoModule = process.env.EXPO_PUBLIC_DEMO === "1" ? (require("@/data/demo") as typeof import("@/data/demo")) : null;
+
 /* ───────── 離線照片 ───────── */
 
 /** 目前登入的人（DataProvider 設定）：決定 Storage 路徑 {roomId}/{userId}/… */
@@ -75,6 +82,15 @@ const subscribeLocal = (l: () => void) => {
  * 待送佇列會先上傳再送那筆資料。
  */
 export async function savePendingPhoto(localUri: string, roomId: string): Promise<string> {
+  if (demoModule) {
+    // 示範模式：內建範例照片直接當參照；其他（拍的、相簿選的）複製到 App 資料夾、用 file://
+    if (!/^(file|content):/.test(localUri)) return localUri;
+    const dir = new Directory(Paths.document, "demo-photos");
+    if (!dir.exists) dir.create({ idempotent: true, intermediates: true });
+    const dest = new File(dir, `${randomUUID()}.jpg`);
+    await new File(localUri).copy(dest);
+    return dest.uri;
+  }
   const userId = photoUser ?? (await supabase.auth.getSession()).data.session?.user.id ?? null;
   if (!userId) throw new Error(tr("system.pleaseSignInFirst"));
   if (!roomId) throw new Error(tr("system.pickAJourneyFirst"));
@@ -153,6 +169,10 @@ export interface PhotoSource {
 
 /** 同步能拿到的來源：本機檔（pending:／剛上傳的 sb:）、快取的簽名網址、直接網址 */
 function cachedSource(ref: string): PhotoSource | null {
+  if (demoModule && ref.startsWith("demo:")) {
+    const uri = demoModule.demoPhotoUri(ref);
+    return uri ? { uri, cacheKey: ref } : null;
+  }
   if (ref.startsWith("sb:") || isPendingRef(ref)) {
     const file = pendingPhotos.localFile(ref);
     if (file) return { uri: file, cacheKey: ref };

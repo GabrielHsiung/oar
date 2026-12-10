@@ -28,7 +28,7 @@ export interface CameraBoxHandle {
  * - 手勢（UI 執行緒）：捏合縮放（zoom 0–0.5）、雙擊翻轉鏡頭、點一下對焦（顯示對焦框）。左右滑不做事（避免和轉盤打架）。
  *   expo-camera 沒有「指定點對焦」API：點一下會觸發一次自動對焦（autofocus on → 鎖定），2.5 秒後回到連續對焦。
  */
-export const CameraBox = memo(function CameraBox({
+const RealCameraBox = memo(function CameraBox({
   ref,
   active,
   facing,
@@ -224,6 +224,11 @@ export const CameraBox = memo(function CameraBox({
     </GestureDetector>
   );
 });
+
+/** 示範建置（EXPO_PUBLIC_DEMO=1）在模擬器上沒有相機：換成範例照片相機（DemoCameraBox.tsx；一般建置不打包） */
+export const CameraBox: typeof RealCameraBox =
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  process.env.EXPO_PUBLIC_DEMO === "1" ? (require("./DemoCameraBox") as typeof import("./DemoCameraBox")).pickCameraBox(RealCameraBox) : RealCameraBox;
 
 const styles = StyleSheet.create({
   dark: { backgroundColor: "#0c1824" },

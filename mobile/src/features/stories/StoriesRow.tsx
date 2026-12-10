@@ -104,7 +104,7 @@ const MeCell = memo(function MeCell({ friend, size, compact, onPress }: { friend
   const { tr } = useT();
   const latest = friend?.stories[friend.stories.length - 1]?.photo ?? null;
   return (
-    <PressableScale haptic="light" onPress={onPress} style={[styles.cell, { width: size + 16 }]} accessibilityLabel={latest ? tr("stories.seeMyStory") : tr("stories.iHaventSnappedToday")}>
+    <PressableScale haptic="light" testID="story-me" onPress={onPress} style={[styles.cell, { width: size + 16 }]} accessibilityLabel={latest ? tr("stories.seeMyStory") : tr("stories.iHaventSnappedToday")}>
       <View>
         <AvatarRing profile={friend?.profile} ring={friend?.session ? "live" : latest ? "seen" : "none"} size={size} photo={latest} />
         {!latest && !friend?.session && (
@@ -128,7 +128,7 @@ const FriendCell = memo(function FriendCell({ friend, size, compact, onPress }: 
   const label =
     friend.ring === "live" ? tr("stories.isDoing", { name, v: friend.sessionTask?.title ?? tr("common.timer") }) : friend.ring === "new" ? tr("stories.hasNewPhotos", { name, unseen: friend.unseen }) : friend.ring === "seen" ? tr("stories.sStory", { name }) : tr("stories.hasntSnappedTodayKnockKnock", { name });
   return (
-    <PressableScale haptic="light" onPress={() => onPress(friend, false)} style={[styles.cell, { width: size + 16 }]} accessibilityLabel={label}>
+    <PressableScale haptic="light" testID="story-friend" onPress={() => onPress(friend, false)} style={[styles.cell, { width: size + 16 }]} accessibilityLabel={label}>
       <AvatarRing profile={friend.profile} ring={friend.ring} size={size} />
       {!compact && (
         <Text variant="micro" numberOfLines={1} color={friend.ring === "none" ? "textMuted" : "text"} style={[styles.name, { fontWeight: friend.ring === "new" ? "800" : "600" }]}>

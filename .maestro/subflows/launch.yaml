@@ -1,0 +1,23 @@
+# 每支流程的開頭：清掉資料（＝全新的示範 seed）、給所有權限、跳過第一次的介紹、等到快門分頁出現
+appId: app.paipai.social
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible:
+      id: "tab-camera"
+    timeout: 25000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-camera"
+    file: dismiss-intro.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tab-camera"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000

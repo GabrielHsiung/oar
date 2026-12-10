@@ -1,0 +1,173 @@
+# 房間：首頁／任務／聊天／進度 四個分頁、加任務、聊天送出、房間選單（設定、邀請、初衷）
+appId: app.paipai.social
+name: 05 房間
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: "tab-rooms"
+- waitForAnimationToEnd:
+    timeout: 2500
+- tapOn:
+    text: "30 天讀經同行.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 05_room_home
+- swipe:
+    direction: UP
+    duration: 600
+- takeScreenshot: 05_room_home_scrolled
+- swipe:
+    direction: DOWN
+    duration: 600
+
+# 任務
+- tapOn:
+    id: "tab-tasks"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 05_room_tasks
+- scrollUntilVisible:
+    element:
+      text: "加任務"
+    direction: DOWN
+    timeout: 6000
+    optional: true
+- tapOn:
+    text: "加任務"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 05_task_form
+- runFlow:
+    when:
+      visible:
+        text: "任務名稱"
+    commands:
+      - tapOn:
+          text: "任務名稱"
+      - inputText: "Stretching"
+      - hideKeyboard
+      - takeScreenshot: 05_task_form_filled
+      - scrollUntilVisible:
+          element:
+            text: "加進去"
+          direction: DOWN
+          timeout: 5000
+          optional: true
+      - tapOn:
+          text: "加進去"
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 2000
+      - takeScreenshot: 05_task_added
+- runFlow:
+    when:
+      visible:
+        text: "加進去"
+    file: ../subflows/back.yaml
+
+# 聊天
+- tapOn:
+    id: "tab-chat"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 05_room_chat
+- tapOn:
+    text: "輸入訊息|說點什麼.*"
+    optional: true
+- inputText: "Hello from the e2e test"
+- tapOn:
+    text: "送出"
+    optional: true
+- hideKeyboard
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 05_chat_sent
+
+# 進度
+- tapOn:
+    id: "tab-progress"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 05_room_progress
+- swipe:
+    direction: UP
+    duration: 600
+- takeScreenshot: 05_room_progress_scrolled
+- tapOn:
+    text: "看旅程成果"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 05_room_summary
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-progress"
+    file: ../subflows/back.yaml
+- tapOn:
+    id: "tab-home"
+    optional: true
+
+# 房間選單 → 設定
+- tapOn:
+    text: "房間選單"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 05_room_menu
+- tapOn:
+    text: "房間設定"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 05_room_settings
+- swipe:
+    direction: UP
+    duration: 600
+- takeScreenshot: 05_room_settings_scrolled
+- swipe:
+    direction: UP
+    duration: 600
+- takeScreenshot: 05_room_settings_bottom
+- runFlow: ../subflows/back.yaml
+
+# 房間選單 → 我們的初衷
+- tapOn:
+    text: "房間選單"
+    optional: true
+- tapOn:
+    text: "我們的初衷"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 05_room_mission
+- runFlow: ../subflows/back.yaml
+
+# 房間選單 → 邀請朋友
+- tapOn:
+    text: "房間選單"
+    optional: true
+- tapOn:
+    text: "邀請朋友"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 05_room_invite
+- runFlow: ../subflows/back.yaml
+
+# 成員（頭像列）、連續天數
+- tapOn:
+    text: ".* 位成員"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 05_room_members
+- runFlow: ../subflows/back.yaml
+
+# 拍一張（回相機並選好這個房間）
+- tapOn:
+    text: "拍一張"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 05_room_snap_to_camera

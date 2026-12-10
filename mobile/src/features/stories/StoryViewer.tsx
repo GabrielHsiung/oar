@@ -576,7 +576,7 @@ const StoryPage = memo(function StoryPage({
               <Ellipsis size={22} color={palette.white} />
             </PressableScale>
           )}
-          <PressableScale haptic="light" hitSlop={10} onPress={onClose} style={styles.headBtn} accessibilityLabel={tr("common.off")}>
+          <PressableScale haptic="light" testID="story-close" hitSlop={10} onPress={onClose} style={styles.headBtn} accessibilityLabel={tr("common.off")}>
             <X size={24} color={palette.white} />
           </PressableScale>
         </View>
