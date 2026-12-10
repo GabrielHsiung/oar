@@ -33,8 +33,10 @@ import { dayWord } from "./schedule";
 import { AddItemSheet, CopyDaySheet, FinishSheet, ItemMenuSheet, NoteSheet, NumberSheet, TaskMenuSheet, type AddItemTarget, type NumberTarget } from "./sheets";
 import { TaskCard, type TaskCardHandlers, type TaskCardModel } from "./TaskCard";
 import { TaskFormSheet } from "./TaskFormSheet";
+import { useT } from "@/i18n";
 
 export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; accent: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const state = useData(selectState)!;
   const offsetMs = useData((s) => s.sync.clockOffsetMs);
@@ -82,7 +84,7 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
   const fail = (r: { ok: boolean; error?: string }) => {
     if (r.ok) return false;
     haptics.warning();
-    latest.current.toast(r.error ?? "沒有成功，再試一次");
+    latest.current.toast(r.error ?? tr("roomTasks.thatDidntWorkTryAgain"));
     return true;
   };
 
@@ -92,17 +94,17 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
         const L = latest.current;
         if (L.session) {
           haptics.warning();
-          L.toast("抵達之後就能換任務囉");
+          L.toast(tr("roomTasks.youCanSwitchTasksOnce"));
           return;
         }
         if (!L.isToday) {
-          L.toast("只能從今天出發；過去的日子可以補登時間");
+          L.toast(tr("roomTasks.youCanOnlySetOff"));
           return;
         }
         if (fail(L.actions.startTimer(L.roomId, task.id))) return;
         haptics.medium();
         setTimeout(haptics.light, 200);
-        L.toast("出發！拍拍幫你計時 ⏱️");
+        L.toast(tr("roomTasks.youreOffPaipaisTimingYou"));
       },
       pause: () => {
         if (!fail(latest.current.actions.pauseTimer())) haptics.light();
@@ -127,7 +129,7 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
         const before = taskDayProgress(L.state, task, L.state.currentUserId, L.date);
         if (!before.done && before.target > 0 && before.value + 1 >= before.target) {
           haptics.success();
-          L.toast(`今天的「${task.title}」完成了 ✨`);
+          L.toast(tr("roomTasks.todaysIsDone", { title: task.title }));
         } else haptics.light();
       },
       number: (task, mode, current) => setNum({ task, mode, date: latest.current.date, current }),
@@ -137,7 +139,7 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
         if (fail(L.actions.toggleSimpleCheck(task.id, L.date))) return;
         if (!was) {
           haptics.success();
-          L.toast("打卡完成！");
+          L.toast(tr("roomTasks.checkedIn"));
         } else haptics.light();
       },
       toggleItem: (task, item, daily) => {
@@ -148,10 +150,10 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
         const p = taskDayProgress(L.state, task, L.state.currentUserId, L.date).checklist;
         if (p && p.completed + 1 === p.total) {
           haptics.success();
-          L.toast(`勾好了：${item.title} ✅ 全部完成！`);
+          L.toast(tr("roomTasks.checkedOffAllDone", { title: item.title }));
         } else {
           haptics.light();
-          L.toast(`勾好了：${item.title} ✅`);
+          L.toast(tr("roomTasks.checkedOff", { title: item.title }));
         }
       },
       addItem: (task, daily) => {
@@ -164,10 +166,10 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
       deleteRecord: (record: TaskRecord) => {
         const L = latest.current;
         haptics.light();
-        scheduleDelete({ id: record.id, label: "刪掉了一筆紀錄", commit: () => L.actions.deleteRecord(record.id), onError: (e) => L.toast(e) });
+        scheduleDelete({ id: record.id, label: tr("roomTasks.deletedARecord"), commit: () => L.actions.deleteRecord(record.id), onError: (e) => L.toast(e) });
       },
     }),
-    [canEdit], // eslint-disable-line react-hooks/exhaustive-deps
+    [canEdit, tr], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const itemDone = useMemo(() => ({ itemDone: (item: ChecklistItem) => itemDoneOn(state, item, me, date) }), [state, me, date]);
@@ -193,7 +195,7 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
   };
 
   const sessionTask = session ? (state.tasks.find((t) => t.id === session.taskId) ?? null) : null;
-  const listTitle = isToday ? "今天要做" : future ? `${dayWord(date)}要做` : `${dayWord(date)}做的事`;
+  const listTitle = isToday ? tr("roomTasks.toDoToday") : future ? tr("roomTasks.toDo", { dayWord: dayWord(date) }) : tr("roomTasks.done", { dayWord: dayWord(date) });
 
   return (
     <View>
@@ -205,14 +207,14 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
             <Text variant="headline">{listTitle}</Text>
             {status.total > 0 && (
               <Text variant="caption" color="textMuted">
-                {status.allDone ? "全部完成了 🎉" : `做到 ${status.doneCount} / ${status.total} 項`}
+                {status.allDone ? tr("roomTasks.allDone2") : tr("roomTasks.done2", { doneCount: status.doneCount, total: status.total })}
               </Text>
             )}
           </View>
           {!isToday && days.includes(today) && (
-            <PressableScale haptic="select" onPress={() => setPicked(null)} style={[styles.todayPill, { backgroundColor: accent }]} accessibilityLabel="回到今天">
+            <PressableScale haptic="select" onPress={() => setPicked(null)} style={[styles.todayPill, { backgroundColor: accent }]} accessibilityLabel={tr("roomTasks.backToToday")}>
               <Text variant="caption" style={{ color: "#fff", fontWeight: "800" }}>
-                回到今天
+                {tr("roomTasks.backToToday")}
               </Text>
             </PressableScale>
           )}
@@ -220,7 +222,7 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
 
         {shared.length > 0 && (
           <Text variant="caption" color="textMuted" style={styles.group}>
-            👥 大家的
+            {tr("roomTasks.everyones2")}
           </Text>
         )}
         <View style={styles.list}>
@@ -230,17 +232,17 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
         </View>
 
         <Text variant="caption" color="textMuted" style={styles.group}>
-          🙋 我的
+          {tr("roomTasks.mine")}
         </Text>
         <View style={styles.list}>
           {mine.map((t) => (
             <TaskCard key={t.id} m={model(t)} h={handlers} accent={accent} offsetMs={offsetMs} stateRef={itemDone} />
           ))}
           {!readOnly && (
-            <PressableScale haptic="light" scaleTo={0.98} onPress={() => setForm({ task: null })} style={[styles.add, { borderColor: accent }]} accessibilityLabel="加任務">
+            <PressableScale haptic="light" scaleTo={0.98} onPress={() => setForm({ task: null })} style={[styles.add, { borderColor: accent }]} accessibilityLabel={tr("roomTasks.addTask")}>
               <Plus size={20} color={accent} strokeWidth={2.6} />
               <Text variant="bodyStrong" style={{ color: accent }}>
-                加任務
+                {tr("roomTasks.addTask")}
               </Text>
             </PressableScale>
           )}
@@ -249,17 +251,16 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
         {shared.length === 0 && mine.length === 0 && (
           <Animated.View entering={FadeIn} style={styles.empty}>
             <Text variant="callout" color="textMuted" align="center">
-              {future ? "這天還沒有排任務，可以先加一個" : "這天沒有排任務，休息一下也很好"}
+              {future ? tr("roomTasks.nothingScheduledThisDayYet") : tr("roomTasks.nothingScheduledThisDayA")}
             </Text>
           </Animated.View>
         )}
 
         {off.length > 0 && (
           <>
-            <PressableScale haptic="select" onPress={() => setOffOpen((v) => !v)} style={[styles.offRow, { backgroundColor: c.surface }]} accessibilityLabel={`其他任務 ${off.length} 個`}>
+            <PressableScale haptic="select" onPress={() => setOffOpen((v) => !v)} style={[styles.offRow, { backgroundColor: c.surface }]} accessibilityLabel={tr("roomTasks.otherTasks", { count: off.length })}>
               <Text variant="callout" color="textMuted">
-                其他任務（{off.length}）
-              </Text>
+                {tr("roomTasks.otherTasks2", { count: off.length })}</Text>
               <ChevronDown size={18} color={c.textMuted} style={{ transform: [{ rotate: offOpen ? "180deg" : "0deg" }] }} />
             </PressableScale>
             {offOpen && (
@@ -279,7 +280,7 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
               const r = actions.setRestToday(roomId, !resting);
               if (fail(r)) return;
               haptics.light();
-              toast(resting ? "好，今天繼續一起前進 ✨" : "今天休息一下 🌙 火不會斷");
+              toast(resting ? tr("roomTasks.okayLetsKeepGoingTogether") : tr("roomTasks.restingTodayYourStreakIs"));
             }}
             accessibilityRole="switch"
             accessibilityState={{ checked: resting }}
@@ -287,9 +288,9 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
           >
             <Text style={{ fontSize: 20 }}>🌙</Text>
             <View style={{ flex: 1 }}>
-              <Text variant="bodyStrong">{resting ? "今天在休息" : "今天休息一下"}</Text>
+              <Text variant="bodyStrong">{resting ? tr("roomTasks.restingToday") : tr("roomTasks.takeARestToday")}</Text>
               <Text variant="caption" color="textMuted">
-                休息日不會讓連續天數斷掉
+                {tr("roomTasks.restDaysWontBreakYour")}
               </Text>
             </View>
             <View style={[styles.switch, { backgroundColor: resting ? accent : c.line }]}>
@@ -311,7 +312,7 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
         onOnlyDay={(task, d) => {
           if (fail(actions.updateTask(task.id, { onlyDate: d, scheduleDays: [], timesPerWeek: null }))) return;
           haptics.light();
-          toast(`「${task.title}」改成只有${dayWord(d)}`);
+          toast(tr("roomTasks.isNowOnlyOn", { title: task.title, dayWord: dayWord(d) }));
         }}
         onCopy={setCopy}
         onDelete={setDel}
@@ -320,9 +321,9 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
       <ItemMenuSheet item={itemMenu} onClose={() => setItemMenu(null)} room={room} accent={accent} />
       <ConfirmSheet
         open={!!del}
-        title={`刪除「${del?.title ?? ""}」？`}
-        body={del?.ownerId === null ? "這是大家的任務：每個人的這個任務和紀錄都會一起消失，沒辦法復原。" : "這個任務和它的紀錄都會一起消失，沒辦法復原。"}
-        confirm="刪除任務"
+        title={tr("roomTasks.delete", { v: del?.title ?? "" })}
+        body={del?.ownerId === null ? tr("roomTasks.thisIsASharedTask") : tr("roomTasks.thisTaskAndItsRecords")}
+        confirm={tr("roomTasks.deleteTask")}
         danger
         onClose={() => setDel(null)}
         onConfirm={() => {
@@ -331,7 +332,7 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
           if (!t) return;
           if (fail(actions.deleteTask(t.id))) return;
           haptics.light();
-          toast("刪掉了");
+          toast(tr("common.deleted"));
         }}
       />
     </View>

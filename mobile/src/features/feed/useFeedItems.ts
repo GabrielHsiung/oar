@@ -9,6 +9,7 @@ import { frameOf, type FrameId } from "@paipai/core/frames";
 import { commentsOf, getRoom, reactionsOf, snapFeed, type FeedPost } from "@paipai/core/selectors";
 import type { ID, Profile, PrototypeState } from "@paipai/core/types";
 import type { ReactionSummary } from "@/features/social/ReactionBar";
+import { tr } from "@/i18n";
 
 export interface FeedItem {
   id: ID;
@@ -33,9 +34,9 @@ function reactorNames(rs: ReactionSummary[], profiles: Map<ID, Profile>, me: ID)
   for (const r of rs) for (const u of r.userIds) if (!ids.includes(u)) ids.push(u);
   // 我放最前面
   ids.sort((a, b) => (a === me ? -1 : b === me ? 1 : 0));
-  const named = ids.slice(0, 2).map((u) => (u === me ? "我" : (profiles.get(u)?.displayName ?? "成員")));
+  const named = ids.slice(0, 2).map((u) => (u === me ? tr("common.me") : (profiles.get(u)?.displayName ?? tr("common.members"))));
   const rest = ids.length - named.length;
-  return rest > 0 ? `${named.join("、")} 和其他 ${rest} 人` : named.join("、");
+  return rest > 0 ? tr("feed.andOthers", { join: named.join(tr("common.listSeparator")), rest }) : named.join(tr("common.listSeparator"));
 }
 
 const isPendingRef = (ref: string | null | undefined) => !!ref && (ref.startsWith("pending:") || ref.startsWith("file:"));

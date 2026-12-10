@@ -3,7 +3,7 @@ import { StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { Check, Lock, Sparkles } from "lucide-react-native";
 import { formatDateShort, todayKey } from "@paipai/core/dates";
-import { FRAMES, getFrame, isFrameId, type FrameId } from "@paipai/core/frames";
+import { framesFor, getFrame, isFrameId, type FrameId } from "@paipai/core/frames";
 import { snapFeed } from "@paipai/core/selectors";
 import { PlusSheet } from "@/features/plus/PlusSheet";
 import { ThemeArt } from "@/features/plus/themes";
@@ -18,6 +18,7 @@ import { Button } from "@/ui/Button";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
+import { useT } from "@/i18n";
 
 /** 預覽用的照片：我最近的一張 → 朋友最近的一張 → 夕陽插畫 */
 function Sample({ photo }: { photo: string | null }) {
@@ -30,6 +31,7 @@ function Sample({ photo }: { photo: string | null }) {
  * Plus：選好按「使用這個相框」；免費版：一樣可以點來預覽（格子有小鎖），主按鈕變「升級 Plus 使用」。
  */
 export default function FrameScreen() {
+  const { tr } = useT();
   const { c } = useTheme();
   const toast = useToast();
   const { width } = useWindowDimensions();
@@ -73,11 +75,11 @@ export default function FrameScreen() {
       return toast(r.error);
     }
     haptics.success();
-    toast(preview ? `換上「${info?.name}」了 ✨` : "已拿掉相框");
+    toast(preview ? tr("settings.switchedTo", { name: info?.name }) : tr("settings.frameRemoved"));
   };
 
   return (
-    <SettingsPage title="我的相框">
+    <SettingsPage title={tr("common.myPhotoFrame")}>
       {/* 大預覽 */}
       <View style={[styles.big, { width: big, height: big, backgroundColor: c.surfaceMuted }, shadow("float", c.shadow)]}>
         <Sample photo={sample} />
@@ -88,20 +90,20 @@ export default function FrameScreen() {
 
       <View style={styles.caption}>
         <View style={styles.nameRow}>
-          <Text variant="headline">{info?.name ?? "不使用相框"}</Text>
+          <Text variant="headline">{info?.name ?? tr("settings.noFrame")}</Text>
           {info && !isPlus ? <PlusChip /> : null}
         </View>
         <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 2 }}>
-          {info?.line ?? "照片保持原本的樣子"}
+          {info?.line ?? tr("settings.photosStayJustAsThey")}
         </Text>
       </View>
 
       {/* 選項 */}
-      <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel="我的相框">
-        <Swatch size={cell} label="不使用" selected={preview === null} onPress={() => choose(null)}>
+      <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel={tr("common.myPhotoFrame")}>
+        <Swatch size={cell} label={tr("settings.none")} selected={preview === null} onPress={() => choose(null)}>
           <Sample photo={sample} />
         </Swatch>
-        {FRAMES.map((f) => (
+        {framesFor().map((f) => (
           <Swatch key={f.id} size={cell} label={f.name} selected={preview === f.id} locked={!isPlus} onPress={() => choose(f.id)}>
             <Sample photo={sample} />
             <PhotoFrame frame={f.id} />
@@ -113,22 +115,22 @@ export default function FrameScreen() {
         <View style={[styles.inUse, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
           <Check size={18} color={c.success} strokeWidth={3} />
           <Text variant="bodyStrong" style={{ color: c.success }}>
-            {preview ? "使用中" : "目前沒有使用相框"}
+            {preview ? tr("settings.inUse") : tr("settings.noFrameInUseRight")}
           </Text>
         </View>
       ) : isPlus ? (
-        <Button title={preview ? "使用這個相框" : "不使用相框"} onPress={apply} style={{ marginTop: 26 }} />
+        <Button title={preview ? tr("settings.useThisFrame") : tr("settings.noFrame")} onPress={apply} style={{ marginTop: 26 }} />
       ) : (
-        <Button title="升級 Plus 使用" variant="sun" icon={<Sparkles size={18} color={palette.ink900} />} onPress={apply} style={{ marginTop: 26 }} />
+        <Button title={tr("settings.upgradeToPlusToUse")} variant="sun" icon={<Sparkles size={18} color={palette.ink900} />} onPress={apply} style={{ marginTop: 26 }} />
       )}
       <Text variant="caption" color="textMuted" align="center" style={{ marginTop: 12, marginHorizontal: 12 }}>
-        選好之後，朋友在動態、限時動態看到你的每一張照片，都會套上這個相框。
+        {tr("settings.onceYouPickOneFriends")}
       </Text>
 
       <PlusSheet
         open={plusOpen}
         onClose={() => setPlusOpen(false)}
-        title="我的相框"
+        title={tr("common.myPhotoFrame")}
         art={
           <View style={[styles.sheetArt, shadow("card", c.shadow)]}>
             <Sample photo={sample} />
@@ -136,8 +138,7 @@ export default function FrameScreen() {
           </View>
         }
       >
-        {info ? `「${info.name}」是 Plus 的相框。` : ""}升級 Plus，朋友看到你的每一張照片都會套上你選的相框。
-      </PlusSheet>
+        {tr("settings.upgradeToPlusAndFriends", { v: info ? tr("settings.isAPlusFrame", { name: info.name }) : "" })}</PlusSheet>
     </SettingsPage>
   );
 }
@@ -168,6 +169,7 @@ function Swatch({
   onPress: () => void;
   children: React.ReactNode;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   return (
     <PressableScale
@@ -176,7 +178,7 @@ function Swatch({
       scaleTo={0.94}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      accessibilityLabel={locked ? `${label}（Plus）` : label}
+      accessibilityLabel={locked ? tr("settings.plus", { label }) : label}
       style={{ width: size }}
     >
       <View style={[styles.swatchRing, { borderColor: selected ? c.primary : "transparent" }]}>

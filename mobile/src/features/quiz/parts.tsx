@@ -15,6 +15,7 @@ import { dur, ease, spring } from "@/theme/motion";
 import { Avatar } from "@/ui/Avatar";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
+import { tr, useLocale, useT } from "@/i18n";
 
 export const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -24,6 +25,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 export const Bar = memo(function Bar({ ratio, color, height = 10, track }: { ratio: number; color: string; height?: number; track?: string }) {
+  useLocale();
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const w = useSharedValue(reduce ? ratio : 0);
@@ -41,6 +43,7 @@ export const Bar = memo(function Bar({ ratio, color, height = 10, track }: { rat
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export const Ring = memo(function Ring({ ratio, color, size = 132, stroke = 12, children }: { ratio: number; color: string; size?: number; stroke?: number; children?: ReactNode }) {
+  useLocale();
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const r = (size - stroke) / 2;
@@ -80,6 +83,7 @@ export function Pill({ text, tone }: { text: string; tone: "sea" | "sun" | "leaf
 
 /** 選擇題的一個選項：字母圓圈＋文字；選到變天空藍（spring 縮放＋selection 觸感） */
 export const ChoiceRow = memo(function ChoiceRow({ index, text, on, onPress }: { index: number; text: string; on: boolean; onPress: () => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   return (
     <PressableScale
@@ -91,7 +95,7 @@ export const ChoiceRow = memo(function ChoiceRow({ index, text, on, onPress }: {
       }}
       accessibilityRole="radio"
       accessibilityState={{ selected: on }}
-      accessibilityLabel={`${LETTERS[index]}，${text}`}
+      accessibilityLabel={tr("quiz.optionText", { v: LETTERS[index], text })}
       style={[styles.choice, { backgroundColor: on ? palette.sea500 : c.surfaceMuted }, on && shadow("card", palette.sea600)]}
     >
       <View style={[styles.letter, { backgroundColor: c.surface }, !on && { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: c.line }]}>
@@ -108,15 +112,17 @@ export const ChoiceRow = memo(function ChoiceRow({ index, text, on, onPress }: {
 
 /** 對錯小圓 */
 export function RightWrong({ right }: { right: boolean }) {
+  const { tr } = useT();
   return (
-    <View style={[styles.rw, { backgroundColor: right ? palette.leaf500 : palette.coral100 }]} accessibilityLabel={right ? "答對" : "答錯"} accessible>
+    <View style={[styles.rw, { backgroundColor: right ? palette.leaf500 : palette.coral100 }]} accessibilityLabel={right ? tr("quiz.correct2") : tr("quiz.wrong")} accessible>
       {right ? <Check size={15} color="#fff" strokeWidth={3} /> : <X size={15} color={palette.coral700} strokeWidth={3} />}
     </View>
   );
 }
 
 /** 反思題大家的回答（小小的留言串） */
-export function AnswerThread({ answers, profiles, me, empty = "還沒有人寫。" }: { answers: QuizAnswer[]; profiles: Map<ID, Profile>; me: ID; empty?: string }) {
+export function AnswerThread({ answers, profiles, me, empty = tr("quiz.nobodysWrittenAnythingYet") }: { answers: QuizAnswer[]; profiles: Map<ID, Profile>; me: ID; empty?: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   if (!answers.length)
     return (
@@ -135,8 +141,8 @@ export function AnswerThread({ answers, profiles, me, empty = "還沒有人寫�
             <View style={[styles.bubble, { backgroundColor: mine ? c.primarySoft : c.surfaceMuted }]}>
               <View style={styles.bubbleHead}>
                 <Text variant="micro" style={{ color: c.text }} numberOfLines={1}>
-                  {p?.displayName ?? "夥伴"}
-                  {mine ? "（我）" : ""}
+                  {p?.displayName ?? tr("common.buddy")}
+                  {mine ? tr("quiz.me") : ""}
                 </Text>
                 <Text variant="micro" color="textFaint" style={{ fontWeight: "500" }}>
                   {formatRelative(a.createdAt)}

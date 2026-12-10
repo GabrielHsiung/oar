@@ -22,14 +22,15 @@ import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
 import { useSocialStore } from "./bridge";
+import { localized, tr, useT } from "@/i18n";
 
-export const REPORT_REASONS: { id: ReportReason; label: string; emoji: string }[] = [
-  { id: "nudity", label: "不雅或裸露照片", emoji: "🙈" },
-  { id: "harassment", label: "騷擾或霸凌", emoji: "😣" },
-  { id: "spam", label: "垃圾訊息", emoji: "📢" },
-  { id: "violence", label: "暴力或危險", emoji: "⚠️" },
-  { id: "other", label: "其他", emoji: "💬" },
-];
+export const REPORT_REASONS: { id: ReportReason; label: string; emoji: string }[] = localized(() => [
+  { id: "nudity", label: tr("social.nudityOrSexualContent"), emoji: "🙈" },
+  { id: "harassment", label: tr("social.harassmentOrBullying"), emoji: "😣" },
+  { id: "spam", label: tr("social.spam"), emoji: "📢" },
+  { id: "violence", label: tr("social.violenceOrDanger"), emoji: "⚠️" },
+  { id: "other", label: tr("social.somethingElse"), emoji: "💬" },
+]);
 
 export interface SafetyTarget {
   /** 被檢舉的是哪一則（不給＝只針對這個人） */
@@ -58,6 +59,7 @@ export const SafetySheet = memo(function SafetySheet({
   /** 檢舉或封鎖完成（內容已隱藏）：外層可以順便關掉限時動態 */
   onDone?: () => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const { state, actions } = useSocialStore();
   const toast = useToast();
@@ -67,7 +69,7 @@ export const SafetySheet = memo(function SafetySheet({
   const [alsoBlock, setAlsoBlock] = useState(false);
   const blocked = state ? iBlocked(state, userId) : false;
   const pending = useRef<(() => void) | null>(null);
-  const what = target?.kind === "comment" ? "這則留言" : target?.kind === "post" ? "這張照片" : name;
+  const what = target?.kind === "comment" ? tr("social.thisComment") : target?.kind === "post" ? tr("social.thisPhoto") : name;
 
   const close = useCallback(() => {
     onClose();
@@ -114,7 +116,7 @@ export const SafetySheet = memo(function SafetySheet({
   const unblock = () => {
     const r = actions.unblockUser(userId);
     if (!r.ok) return toast(r.error);
-    toast(`已解除封鎖 ${name}`);
+    toast(tr("social.unblocked", { name }));
     close();
   };
 
@@ -123,7 +125,7 @@ export const SafetySheet = memo(function SafetySheet({
     onDone?.();
   };
 
-  const title = step === "report" ? `檢舉${what === name ? ` ${name}` : what}` : step === "block" ? `封鎖 ${name}？` : step === "menu" ? what : "";
+  const title = step === "report" ? tr("social.report", { v: what === name ? ` ${name}` : what }) : step === "block" ? tr("social.block", { name }) : step === "menu" ? what : "";
 
   return (
     <Sheet open={open} onClose={close}>
@@ -135,12 +137,12 @@ export const SafetySheet = memo(function SafetySheet({
 
       {step === "menu" && (
         <View style={[styles.group, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
-          <MenuRow icon={Flag} label={`檢舉${target?.kind ? what : ` ${name}`}`} onPress={() => setStep("report")} />
+          <MenuRow icon={Flag} label={tr("social.report", { v: target?.kind ? what : ` ${name}` })} onPress={() => setStep("report")} />
           <View style={[styles.sep, { backgroundColor: c.line }]} />
           {blocked ? (
-            <MenuRow icon={UserRound} label={`解除封鎖 ${name}`} onPress={unblock} />
+            <MenuRow icon={UserRound} label={tr("social.unblock", { name })} onPress={unblock} />
           ) : (
-            <MenuRow icon={Ban} label={`封鎖 ${name}`} danger onPress={() => setStep("block")} />
+            <MenuRow icon={Ban} label={tr("social.block2", { name })} danger onPress={() => setStep("block")} />
           )}
         </View>
       )}
@@ -148,9 +150,8 @@ export const SafetySheet = memo(function SafetySheet({
       {step === "report" && (
         <Animated.View entering={FadeIn.duration(dur.fast)}>
           <Text variant="caption" color="textMuted" style={styles.lead}>
-            謝謝你告訴我們。檢舉是匿名的，{name}不會知道是誰。
-          </Text>
-          <View style={[styles.group, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityRole="radiogroup" accessibilityLabel="檢舉原因">
+            {tr("social.thanksForTellingUsReports", { name })}</Text>
+          <View style={[styles.group, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityRole="radiogroup" accessibilityLabel={tr("social.reasonForReporting")}>
             {REPORT_REASONS.map((r, i) => {
               const on = reason === r.id;
               return (
@@ -175,14 +176,14 @@ export const SafetySheet = memo(function SafetySheet({
             })}
           </View>
           <Text variant="caption" color="textMuted" style={styles.fieldLabel}>
-            想補充什麼嗎？（選填）
+            {tr("social.anythingToAddOptional")}
           </Text>
           <BottomSheetTextInput
             value={note}
             onChangeText={(t) => setNote(t.slice(0, 500))}
             multiline
             maxLength={500}
-            placeholder="發生了什麼事，讓我們更快處理"
+            placeholder={tr("social.whatHappenedItHelpsUs")}
             placeholderTextColor={c.textFaint}
             selectionColor={c.primary}
             style={[styles.note, { backgroundColor: c.surface, color: c.text }, shadow("card", c.shadow)]}
@@ -198,10 +199,10 @@ export const SafetySheet = memo(function SafetySheet({
             >
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong" style={{ fontSize: 15 }}>
-                  也封鎖 {name}
+                  {tr("social.alsoBlock", { name })}
                 </Text>
                 <Text variant="caption" color="textMuted">
-                  你們不會再看到彼此的照片
+                  {tr("social.youWontSeeEachOthers")}
                 </Text>
               </View>
               <Switch
@@ -213,23 +214,23 @@ export const SafetySheet = memo(function SafetySheet({
               />
             </PressableScale>
           )}
-          <Button title="送出檢舉" disabled={!reason} onPress={sendReport} style={{ marginTop: 18 }} />
+          <Button title={tr("social.sendReport")} disabled={!reason} onPress={sendReport} style={{ marginTop: 18 }} />
         </Animated.View>
       )}
 
       {step === "block" && (
         <Animated.View entering={FadeIn.duration(dur.fast)}>
           <View style={[styles.group, styles.bullets, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
-            <Bullet emoji="🙈" text="你們不會再看到彼此的照片、留言和限時動態" />
-            <Bullet emoji="🔕" text={`${name}不能再敲你`} />
-            <Bullet emoji="🤫" text="不會通知對方；隨時可以在「我 › 已封鎖的人」解除" />
+            <Bullet emoji="🙈" text={tr("social.youWontSeeEachOthers2")} />
+            <Bullet emoji="🔕" text={tr("social.cantKnockOnYourDoor", { name })} />
+            <Bullet emoji="🤫" text={tr("social.theyWontBeNotifiedUnblock")} />
           </View>
           <Text variant="caption" color="textMuted" style={styles.lead}>
-            你們還是會在同一個房間裡，房間的共同進度照常計算。
+            {tr("social.youllStillBeInThe")}
           </Text>
           <View style={styles.twoButtons}>
-            <Button title="先不要" variant="secondary" style={{ flex: 1 }} onPress={() => (start === "block" ? close() : setStep("menu"))} />
-            <Button title="封鎖" variant="danger" style={{ flex: 1 }} onPress={block} />
+            <Button title={tr("common.neverMind")} variant="secondary" style={{ flex: 1 }} onPress={() => (start === "block" ? close() : setStep("menu"))} />
+            <Button title={tr("social.block3")} variant="danger" style={{ flex: 1 }} onPress={block} />
           </View>
         </Animated.View>
       )}
@@ -238,20 +239,20 @@ export const SafetySheet = memo(function SafetySheet({
         <Animated.View entering={FadeIn.duration(dur.base)} style={styles.done}>
           <Mascot mood="happy" size={96} />
           <Text variant="headline" align="center" style={{ marginTop: 12 }}>
-            {step === "reported" ? "收到了，謝謝你" : `已封鎖 ${name}`}
+            {step === "reported" ? tr("social.gotItThankYou") : tr("social.blocked", { name })}
           </Text>
           <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 6, maxWidth: 300 }}>
             {step === "reported"
-              ? `${target?.kind ? `${what}已經從你的畫面拿掉了。` : ""}我們會盡快看過${alsoBlock ? `，也幫你封鎖了 ${name}` : ""}。`
-              : "你們不會再看到彼此的內容。想解除的話，到「我 › 已封鎖的人」。"}
+              ? tr("social.wellTakeALookSoon", { v: target?.kind ? tr("social.weveRemovedFromYourScreen", { what }) : "", v2: alsoBlock ? tr("social.andWeveBlockedForYou", { name }) : "" })
+              : tr("social.youWontSeeEachOthers3")}
           </Text>
           <View style={[styles.badge, { backgroundColor: c.successSoft }]}>
             <ShieldCheck size={15} color={palette.leaf600} />
             <Text variant="caption" style={{ color: palette.leaf600, fontWeight: "700" }}>
-              拍拍想讓每個人都安心
+              {tr("social.paipaiWantsEveryoneToFeel")}
             </Text>
           </View>
-          <Button title="好" onPress={finish} style={{ marginTop: 18, alignSelf: "stretch" }} />
+          <Button title={tr("common.ok")} onPress={finish} style={{ marginTop: 18, alignSelf: "stretch" }} />
         </Animated.View>
       )}
     </Sheet>

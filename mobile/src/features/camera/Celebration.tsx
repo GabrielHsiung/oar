@@ -17,6 +17,7 @@ import { dur, ease, spring } from "@/theme/motion";
 import { Mascot } from "@/ui/Mascot";
 import { Text } from "@/ui/Text";
 import { PhotoImage } from "./PhotoImage";
+import { useT } from "@/i18n";
 
 export interface CelebrationData {
   key: string;
@@ -39,6 +40,7 @@ const COLORS = [palette.sun400, palette.sea400, palette.leaf500, palette.coral40
  * Success 觸感由呼叫端給（和動作結果同一刻）。
  */
 export const Celebration = memo(function Celebration({ data, originY, onDone }: { data: CelebrationData; originY: number; onDone: () => void }) {
+  const { tr } = useT();
   const reduce = useReducedMotion();
   const { width, height } = useWindowDimensions();
   const show = useSharedValue(0);
@@ -100,20 +102,20 @@ export const Celebration = memo(function Celebration({ data, originY, onDone }: 
   );
 
   return (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.layer, layer]} accessibilityLiveRegion="polite" accessibilityLabel={`抵達！${target} 分鐘，辛苦了`}>
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.layer, layer]} accessibilityLiveRegion="polite" accessibilityLabel={tr("camera.arrivedMinNiceWork", { target })}>
       <View style={[styles.stage, { top: centerY - 90 }]}>
         {!reduce && pieces.map((p, i) => <Piece key={i} p={p} t={burst} cx={width / 2} />)}
         <View style={styles.pair}>
           <Animated.View style={[styles.polaroid, shadow("float", "#000"), left]}>
             {data.startPhoto ? <PhotoImage photoRef={data.startPhoto} id={`cel-s-${data.key}`} style={styles.photo} /> : <View style={[styles.photo, { backgroundColor: palette.sun100 }]} />}
             <Text variant="micro" align="center" style={styles.cap}>
-              出發
+              {tr("common.setOff")}
             </Text>
           </Animated.View>
           <Animated.View style={[styles.polaroid, shadow("float", "#000"), right]}>
             {data.endPhoto ? <PhotoImage photoRef={data.endPhoto} id={`cel-e-${data.key}`} style={styles.photo} transition={0} /> : <View style={[styles.photo, { backgroundColor: palette.sea100 }]} />}
             <Text variant="micro" align="center" style={styles.cap}>
-              抵達
+              {tr("common.arrived")}
             </Text>
           </Animated.View>
         </View>
@@ -122,9 +124,9 @@ export const Celebration = memo(function Celebration({ data, originY, onDone }: 
       <View style={[styles.copy, { top: centerY + 92 }]}>
         <Mascot mood="clap" size={64} />
         <View style={styles.numRow}>
-          <Text style={styles.headline}>抵達！</Text>
+          <Text style={styles.headline}>{tr("camera.arrived")}</Text>
           <AnimatedTextInput editable={false} animatedProps={countProps} defaultValue={reduce ? `${target}` : "0"} style={[styles.headline, styles.num]} underlineColorAndroid="transparent" />
-          <Text style={styles.headline}> 分鐘，辛苦了 ✨</Text>
+          <Text style={styles.headline}> {tr("camera.minNiceWork")}</Text>
         </View>
         {!!data.line && (
           <Text variant="callout" align="center" style={styles.line}>

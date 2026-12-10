@@ -38,6 +38,7 @@ import { FeedSkeleton } from "./FeedSkeleton";
 import { PostCard, type PostCardHandlers } from "./PostCard";
 import { RoomChips } from "./RoomChips";
 import { useFeedItems, type FeedItem } from "./useFeedItems";
+import { useT } from "@/i18n";
 
 const PAGE = 30;
 /** 和相機 MomentsHandle 約定的 key（數字，ms） */
@@ -45,6 +46,7 @@ export const FEED_SEEN_KEY = "feed:seenAt";
 
 /** initialRoomId：從房間「看全部 ›」進來時先篩選那個房間 */
 export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null } = {}) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -121,7 +123,7 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
     const fresh = items.filter((i) => !was.has(i.id) && !i.mine).length;
     if (fresh > 0) {
       before.current = null;
-      toast(`有 ${fresh} 張新照片`);
+      toast(tr("feed.newPhotos", { fresh }));
     }
   }, [items, toast]);
 
@@ -135,7 +137,7 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
 
   const offline = net.isConnected === false;
   const empty = !loading && items.length === 0;
-  const moreAuthor = more ? (more.author?.displayName ?? "成員") : "";
+  const moreAuthor = more ? (more.author?.displayName ?? tr("common.members")) : "";
 
   return (
     <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top }]}>
@@ -145,9 +147,9 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
         <View style={[styles.grabber, { backgroundColor: c.line }]} />
         <View style={styles.titleRow}>
           <Text variant="headline" accessibilityRole="header">
-            大家的瞬間
+            {tr("feed.everyonesMoments")}
           </Text>
-          <PressableScale haptic="light" onPress={close} hitSlop={8} accessibilityLabel="回相機" style={[styles.down, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+          <PressableScale haptic="light" onPress={close} hitSlop={8} accessibilityLabel={tr("feed.backToCamera")} style={[styles.down, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
             <ChevronDown size={22} strokeWidth={2.4} color={c.text} />
           </PressableScale>
         </View>
@@ -157,7 +159,7 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
         <Animated.View entering={FadeIn.duration(dur.fast)} exiting={FadeOut.duration(dur.fast)} style={[styles.offline, { backgroundColor: c.surfaceMuted }]}>
           <CloudOff size={14} color={c.textMuted} />
           <Text variant="caption" color="textMuted">
-            離線中，先顯示上次的照片
+            {tr("feed.offlineShowingPhotosFromLast")}
           </Text>
         </Animated.View>
       )}
@@ -209,30 +211,32 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
 }
 
 function Empty({ onShoot }: { onShoot: () => void }) {
+  const { tr } = useT();
   return (
     <View style={styles.state}>
       <Mascot mood="clap" size={120} />
       <Text variant="headline" align="center" style={{ marginTop: 14 }}>
-        還沒有人分享，拍第一張吧！
+        {tr("feed.nobodysSharedYetTakeThe")}
       </Text>
       <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 4 }}>
-        朋友拍的照片都會出現在這裡
+        {tr("feed.yourFriendsPhotosWillShow")}
       </Text>
-      <Button title="去拍照" onPress={onShoot} style={{ marginTop: 20, alignSelf: "stretch" }} />
+      <Button title={tr("feed.takeAPhoto")} onPress={onShoot} style={{ marginTop: 20, alignSelf: "stretch" }} />
     </View>
   );
 }
 
 function End({ onShoot }: { onShoot: () => void }) {
+  const { tr } = useT();
   return (
     <View style={styles.end}>
       <Mascot mood="sleepy" size={88} />
       <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 8 }}>
-        都看完了，換你拍一張？
+        {tr("feed.youreAllCaughtUpYour")}
       </Text>
-      <PressableScale haptic="light" onPress={onShoot} style={[styles.endBtn, { backgroundColor: palette.sun400 }]} accessibilityLabel="去拍照">
+      <PressableScale haptic="light" onPress={onShoot} style={[styles.endBtn, { backgroundColor: palette.sun400 }]} accessibilityLabel={tr("feed.takeAPhoto")}>
         <Text variant="bodyStrong" style={{ color: palette.ink900, fontSize: 15 }}>
-          去拍照
+          {tr("feed.takeAPhoto")}
         </Text>
       </PressableScale>
     </View>

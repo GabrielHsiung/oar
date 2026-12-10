@@ -54,6 +54,7 @@ import { supabase } from "@/lib/supabase";
 import { serverClock } from "./clock";
 import { flagStore, jobStore, snapshotStore } from "./local";
 import { isForeground, isOnline, onForegroundChange, onOnlineChange } from "./net";
+import { tr } from "@/i18n";
 
 export type { CreateRoomInput, FinishTimerOptions, JoinResult, NewTaskInput, PrototypeActions, Result } from "@paipai/core/store/actions";
 
@@ -225,7 +226,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
 function useCtx(): Ctx {
   const ctx = useContext(StoreContext);
-  if (!ctx) throw new Error("useStore／useData 要放在 DataProvider 裡");
+  if (!ctx) throw new Error(tr("system.usestoreUsedataMustBeUsed"));
   return ctx;
 }
 

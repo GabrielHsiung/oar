@@ -15,6 +15,7 @@ import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { createMMKV } from "react-native-mmkv";
 import { supabase } from "./supabase";
+import { localized, onLocaleChange, tr } from "@/i18n";
 
 const store = createMMKV({ id: "paipai-push" });
 const K = {
@@ -93,12 +94,12 @@ export function markSoftAsked(now = Date.now()) {
 /** 和 send-push 的 channel 名稱一致（social／poke／reminder／friend_posted） */
 export type PushChannel = "social" | "poke" | "reminder" | "friend_posted";
 
-const CHANNELS: { id: PushChannel; name: string; description: string; importance: Notifications.AndroidImportance }[] = [
-  { id: "social", name: "互動", description: "夥伴出發、完成目標、聊天訊息、加入申請", importance: Notifications.AndroidImportance.HIGH },
-  { id: "poke", name: "敲一下", description: "朋友敲了你一下", importance: Notifications.AndroidImportance.HIGH },
-  { id: "reminder", name: "提醒", description: "每日提醒（那天還沒有紀錄才提醒）", importance: Notifications.AndroidImportance.DEFAULT },
-  { id: "friend_posted", name: "朋友剛拍了", description: "同一個旅程的朋友剛拍了照片", importance: Notifications.AndroidImportance.HIGH },
-];
+const CHANNELS: { id: PushChannel; name: string; description: string; importance: Notifications.AndroidImportance }[] = localized(() => [
+  { id: "social", name: tr("push.activity"), description: tr("push.buddiesSettingOffGoalsReached"), importance: Notifications.AndroidImportance.HIGH },
+  { id: "poke", name: tr("push.knocks"), description: tr("push.aFriendKnockedOnYour"), importance: Notifications.AndroidImportance.HIGH },
+  { id: "reminder", name: tr("push.reminders"), description: tr("push.dailyReminderOnlyIfYou"), importance: Notifications.AndroidImportance.DEFAULT },
+  { id: "friend_posted", name: tr("push.aFriendJustSnapped2"), description: tr("push.aFriendInTheSame"), importance: Notifications.AndroidImportance.HIGH },
+]);
 
 let channelsReady: Promise<void> | null = null;
 /** 建立 Android 通知頻道（可以重複呼叫；名稱改了會更新，使用者調過的重要性不會被蓋掉） */
@@ -119,6 +120,13 @@ export function ensureAndroidChannels(): Promise<void> {
   ).then(() => undefined);
   return channelsReady;
 }
+
+// 語言換了：頻道名稱（系統設定 › 通知裡看到的）跟著換
+onLocaleChange(() => {
+  if (!channelsReady) return;
+  channelsReady = null;
+  void ensureAndroidChannels();
+});
 
 /* ───────────────────────── token 註冊 ───────────────────────── */
 

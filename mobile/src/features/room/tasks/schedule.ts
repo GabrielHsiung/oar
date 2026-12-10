@@ -3,6 +3,7 @@
  */
 import { addDays, fromDateKey, todayKey } from "@paipai/core/dates";
 import type { DateKey, Task } from "@paipai/core/types";
+import { localized, tr } from "@/i18n";
 
 export type ScheduleKind = "daily" | "weekdays" | "days" | "perWeek" | "once";
 
@@ -14,7 +15,7 @@ export interface ScheduleValue {
 }
 
 export const DEFAULT_SCHEDULE: ScheduleValue = { kind: "daily", days: [1, 3, 5], perWeek: 3 };
-export const DAY_NAMES = ["日", "一", "二", "三", "四", "五", "六"];
+export const DAY_NAMES = localized(() => [tr("common.sun"), tr("common.mon"), tr("common.tue"), tr("common.wed"), tr("common.thu"), tr("common.fri"), tr("common.sat")]);
 /** 顯示順序：一二三四五六日 */
 export const CHIP_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
@@ -25,10 +26,10 @@ export function shortDate(d: DateKey): string {
 
 /** 「今天」「明天」「12/8 週一」 */
 export function dayWord(d: DateKey, today: DateKey = todayKey()): string {
-  if (d === today) return "今天";
-  if (d === addDays(today, 1)) return "明天";
-  if (d === addDays(today, -1)) return "昨天";
-  return `${shortDate(d)} 週${DAY_NAMES[fromDateKey(d).getDay()]}`;
+  if (d === today) return tr("common.today");
+  if (d === addDays(today, 1)) return tr("roomTasks.tomorrow");
+  if (d === addDays(today, -1)) return tr("roomTasks.yesterday");
+  return tr("roomTasks.dateWeekday", { shortDate: shortDate(d), v: DAY_NAMES[fromDateKey(d).getDay()] });
 }
 
 export function scheduleFromTask(task: Pick<Task, "scheduleDays" | "timesPerWeek" | "onlyDate">): ScheduleValue {
@@ -60,26 +61,26 @@ export const scheduleValid = (v: ScheduleValue) => (v.kind === "days" ? v.days.l
 export function scheduleWords(v: ScheduleValue): string {
   switch (v.kind) {
     case "daily":
-      return "每天";
+      return tr("roomTasks.everyDay");
     case "weekdays":
-      return "平日（週一到週五）";
+      return tr("roomTasks.weekdaysMonFri");
     case "days":
-      if (!v.days.length) return "還沒選星期";
-      if (v.days.length === 7) return "每天";
-      return `每週${CHIP_ORDER.filter((d) => v.days.includes(d))
+      if (!v.days.length) return tr("roomTasks.noDaysPickedYet");
+      if (v.days.length === 7) return tr("roomTasks.everyDay");
+      return tr("roomTasks.every", { join: CHIP_ORDER.filter((d) => v.days.includes(d))
         .map((d) => DAY_NAMES[d])
-        .join("、")}`;
+        .join(tr("common.listSeparator")) });
     case "perWeek":
-      return `一週任選 ${v.perWeek} 天`;
+      return tr("roomTasks.anyDaysAWeek", { perWeek: v.perWeek });
     case "once":
-      return v.date ? (v.date === todayKey() ? "今天就好" : `${shortDate(v.date)} 這天就好`) : "還沒選日期";
+      return v.date ? (v.date === todayKey() ? tr("roomTasks.justToday") : tr("roomTasks.just2", { shortDate: shortDate(v.date) })) : tr("roomTasks.noDatePickedYet");
   }
 }
 
-export const SCHEDULE_OPTIONS: { kind: ScheduleKind; label: string; hint: string; emoji: string }[] = [
-  { kind: "once", label: "這天就好", hint: "做一次就好", emoji: "📌" },
-  { kind: "daily", label: "每天", hint: "天天都做", emoji: "🔁" },
-  { kind: "weekdays", label: "平日", hint: "週一到週五", emoji: "💼" },
-  { kind: "days", label: "指定星期", hint: "例：一、三、五", emoji: "🗓️" },
-  { kind: "perWeek", label: "一週 N 天", hint: "哪天做都可以", emoji: "🎯" },
-];
+export const SCHEDULE_OPTIONS: { kind: ScheduleKind; label: string; hint: string; emoji: string }[] = localized(() => [
+  { kind: "once", label: tr("roomTasks.justThatDay"), hint: tr("roomTasks.doItOnce"), emoji: "📌" },
+  { kind: "daily", label: tr("roomTasks.everyDay"), hint: tr("roomTasks.everyDay2"), emoji: "🔁" },
+  { kind: "weekdays", label: tr("roomTasks.weekdays"), hint: tr("roomTasks.monToFri"), emoji: "💼" },
+  { kind: "days", label: tr("roomTasks.pickDays"), hint: tr("roomTasks.eGMonWedFri"), emoji: "🗓️" },
+  { kind: "perWeek", label: tr("roomTasks.nDaysAWeek"), hint: tr("roomTasks.anyDayWorks"), emoji: "🎯" },
+]);

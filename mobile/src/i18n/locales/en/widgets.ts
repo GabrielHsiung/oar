@@ -1,0 +1,27 @@
+import type { Messages } from "..";
+
+export const widgets: Messages["widgets"] = {
+  paipaiFriendsMoments: "Paipai: friends' moments",
+  noMomentsFromFriendsYet: "No moments from friends yet",
+  openPaipai: "Open Paipai",
+  inviteFriendsToSnapTogether: "Invite friends to snap together ›",
+  signInToSeeFriends: "Sign in to see friends' photos here",
+  sPhoto: "{name}'s photo, {when}{v}",
+  commaRoom: ", {room}",
+  openTheCameraToSnap: "Open the camera to snap today's",
+  paipai: "Paipai: {title}, {subtitle}",
+  privateTask: "Private task",
+  under1Min: "Under 1 min",
+  min: "{m} min",
+  hrMin: "{h} hr {v} min",
+  hr: "{h} hr",
+  signInToSeeTodays: "Sign in to see today's status here",
+  pausedSoFar: "Paused · {minutes} so far",
+  timingSetOffAt: "Timing · set off at {clock}",
+  snappedToday: "Snapped today",
+  dayStreakSeeYouTomorrow: "{streak}-day streak. See you tomorrow!",
+  letsKeepItUpTomorrow: "Let's keep it up tomorrow",
+  haventSnappedToday: "Haven't snapped today",
+  snapOneToMakeDays: "Snap one to make 🔥 {v} days",
+  snapOneToLightTodays: "Snap one to light today's flame",
+};

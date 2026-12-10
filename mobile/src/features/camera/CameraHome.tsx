@@ -1,3 +1,4 @@
+import { unitLabel } from "@paipai/core/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, BackHandler, Keyboard, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import type { CameraType, FlashMode } from "expo-camera";
@@ -37,11 +38,12 @@ import { FrameButton, RoundButton, Shutter } from "./Shutter";
 import { EmptyDial, LockedDial, TaskDial, type DialItem } from "./TaskDial";
 import { TextCard, type TextCardHandle } from "./TextCard";
 import { TopBar } from "./TopBar";
+import { localized, tr, useT } from "@/i18n";
 
 type SheetName = "room" | "streak" | "short" | null;
 
 const FLASH_NEXT: Record<FlashMode, FlashMode> = { off: "on", on: "auto", auto: "off", screen: "off" };
-const FLASH_LABEL: Record<FlashMode, string> = { off: "閃光燈：關", on: "閃光燈：開", auto: "閃光燈：自動", screen: "閃光燈：螢幕" };
+const FLASH_LABEL: Record<FlashMode, string> = localized(() => ({ off: tr("camera.flashOff"), on: tr("camera.flashOn"), auto: tr("camera.flashAuto"), screen: tr("camera.flashScreen") }));
 
 /** App 在前景嗎 */
 function useAppActive() {
@@ -61,6 +63,7 @@ function useAppActive() {
  * 狀態切換時方框與快門位置完全不動；計時跳秒只重繪 ElapsedText。
  */
 export function CameraHome() {
+  const { tr } = useT();
   // 版面用頁面實際高度算（第一次用螢幕高度，Splash 關掉前就量好了）
   const [rootH, setRootH] = useState<number | null>(null);
   const L = useCameraLayout(rootH);
@@ -86,8 +89,8 @@ export function CameraHome() {
 
   const dialItems = useMemo<DialItem[]>(() => {
     if (!state || !dest) return [];
-    return [...stripTasks(state, dest.roomId).map(({ task: t, done }) => ({ taskId: t.id, label: t.title, done })), { taskId: null, label: "只分享" }];
-  }, [state, dest?.roomId]); // eslint-disable-line react-hooks/exhaustive-deps
+    return [...stripTasks(state, dest.roomId).map(({ task: t, done }) => ({ taskId: t.id, label: t.title, done })), { taskId: null, label: tr("camera.justShare") }];
+  }, [state, dest?.roomId, tr]); // eslint-disable-line react-hooks/exhaustive-deps
   const dialIndex = Math.max(
     0,
     dialItems.findIndex((x) => x.taskId === (dest?.taskId ?? null)),
@@ -185,7 +188,7 @@ export function CameraHome() {
       const p = await camRef.current?.take();
       if (!p) {
         feel.warning();
-        toast("拍照失敗，再試一次");
+        toast(tr("camera.couldntTakeThePhotoTry"));
         return;
       }
       const key = `${Date.now()}`;
@@ -197,7 +200,7 @@ export function CameraHome() {
     } finally {
       setBusy(false);
     }
-  }, [busy, flashV, toast]);
+  }, [busy, flashV, toast, tr]);
 
   const pickFromGallery = useCallback(async () => {
     try {
@@ -208,15 +211,15 @@ export function CameraHome() {
       setShot({ key: `${Date.now()}`, uri: sq.uri });
     } catch {
       feel.warning();
-      toast("讀不到這張照片");
+      toast(tr("camera.couldntReadThisPhoto"));
     }
-  }, [toast]);
+  }, [toast, tr]);
 
   const onShutter = () => {
     if (!state) return;
     if (!dest || !room) {
       feel.warning();
-      toast("先建立或加入一個旅程，就能拍照囉");
+      toast(tr("camera.createOrJoinAJourney"));
       setSheet("room");
       return;
     }
@@ -258,7 +261,7 @@ export function CameraHome() {
       const localUri = shot?.uri ?? (textOn ? await textRef.current?.capture() : null) ?? null;
       if (textOn && !localUri) {
         feel.warning();
-        toast("文字卡做不出來，再試一次");
+        toast(tr("camera.couldntMakeTheTextCard"));
         return;
       }
       const photo = localUri ? await savePendingPhoto(localUri, dest.roomId) : null;
@@ -292,7 +295,7 @@ export function CameraHome() {
         const res = actions.startTimer(dest.roomId, task.id, { photo, note });
         if (!res.ok) return fail(res.error);
         feel.depart();
-        toast("出發！拍拍幫你計時 ⏱️");
+        toast(tr("camera.youreOffPaipaisTimingYou"));
         dropIt();
         reset();
         return;
@@ -311,12 +314,12 @@ export function CameraHome() {
       const res = shareToRoom(null);
       if (!res.ok) return fail(res.error);
       feel.success();
-      toast("分享出去了 ✨");
+      toast(tr("camera.shared"));
       dropIt();
       reset();
     } catch (e) {
       feel.warning();
-      toast(e instanceof Error && e.message ? e.message : "沒有成功，再試一次");
+      toast(e instanceof Error && e.message ? e.message : tr("camera.thatDidntWorkTryAgain"));
     } finally {
       setBusy(false);
     }
@@ -330,8 +333,8 @@ export function CameraHome() {
     shareToRoom: (taskId: string | null) => { ok: boolean; error?: string },
   ): { ok: true; message: string } | { ok: false; error: string } => {
     const ok = (message: string) => ({ ok: true as const, message });
-    const bad = (r: { ok: boolean; error?: string }) => ({ ok: false as const, error: r.error ?? "沒有成功，再試一次" });
-    if (!state || !dest) return { ok: false, error: "沒有成功，再試一次" };
+    const bad = (r: { ok: boolean; error?: string }) => ({ ok: false as const, error: r.error ?? tr("camera.thatDidntWorkTryAgain") });
+    if (!state || !dest) return { ok: false, error: tr("camera.thatDidntWorkTryAgain") };
 
     if (t.trackingType === "checklist") {
       const item = listChoice ? listItems.find((x) => x.id === listChoice) : null;
@@ -341,20 +344,20 @@ export function CameraHome() {
       }
       const s = shareToRoom(t.id);
       if (!s.ok) return bad(s);
-      return ok(item ? `勾好了：${item.title} ✅` : "分享出去了 ✨");
+      return ok(item ? tr("camera.checkedOff", { title: item.title }) : tr("camera.shared"));
     }
     const base = { roomId: dest.roomId, taskId: t.id, note, photo, source: "input" as const };
     if (t.simpleCheck) {
       if (taskDayProgress(state, t, me).done) {
         const r = shareToRoom(t.id);
-        return r.ok ? ok("今天已經打過卡，這張分享給大家了") : bad(r);
+        return r.ok ? ok(tr("camera.alreadyCheckedInTodaySo")) : bad(r);
       }
       const r = actions.addRecord({ ...base, value: Math.max(1, personalTarget(state, t, me)) });
-      return r.ok ? ok(`${t.title}，打卡完成！`) : bad(r);
+      return r.ok ? ok(tr("camera.checkedIn", { title: t.title })) : bad(r);
     }
     const value = t.trackingType === "free" ? 1 : amount;
     const r = actions.addRecord({ ...base, value });
-    return r.ok ? ok(t.trackingType === "free" ? "打卡完成！" : `+${value} ${t.unit}，打卡完成！`) : bad(r);
+    return r.ok ? ok(t.trackingType === "free" ? tr("camera.checkedIn2") : tr("camera.checkedIn3", { value, unit: unitLabel(t.unit, value) })) : bad(r);
   };
 
   const toggleTimer = useCallback(() => {
@@ -422,13 +425,13 @@ export function CameraHome() {
         locked={!!session}
         single={rooms.length <= 1}
         streak={streak}
-        onRoom={() => (session ? toast("抵達之後就能換房間囉") : setSheet("room"))}
+        onRoom={() => (session ? toast(tr("camera.youCanSwitchRoomsOnce")) : setSheet("room"))}
         onStreak={() => setSheet("streak")}
       />
 
       {/* 2. 朋友列（限時動態，feed／stories 負責） */}
       <View style={{ height: L.friendsH }}>
-        <StoriesRow height={L.friendsH} onPressMe={() => toast("按下快門，拍今天的第一張吧 📸")} />
+        <StoriesRow height={L.friendsH} onPressMe={() => toast(tr("camera.tapTheShutterForTodays"))} />
       </View>
 
       {/* 3. 方框 */}
@@ -447,28 +450,28 @@ export function CameraHome() {
 
           {shot && (
             <Animated.View entering={FadeIn.duration(60)} exiting={FadeOut.duration(120)} style={StyleSheet.absoluteFill}>
-              <Image source={{ uri: shot.uri }} contentFit="cover" transition={0} style={StyleSheet.absoluteFill} accessibilityLabel="剛拍的照片" />
+              <Image source={{ uri: shot.uri }} contentFit="cover" transition={0} style={StyleSheet.absoluteFill} accessibilityLabel={tr("camera.photoYouJustTook")} />
             </Animated.View>
           )}
 
           {textOn && <TextCard ref={textRef} value={caption} onChange={setCaption} placeholder={PLACEHOLDER[mode]} cameraDenied={camBlocked} onSubmit={() => void send()} />}
 
-          {session && <RunningOverlay session={session} title={task?.title ?? "計時"} compact={composing} offsetMs={clockOffsetMs} onToggle={toggleTimer} />}
+          {session && <RunningOverlay session={session} title={task?.title ?? tr("common.timer")} compact={composing} offsetMs={clockOffsetMs} onToggle={toggleTimer} />}
 
-          {showAmount && task && <AmountPill value={amount} unit={task.unit} onChange={setAmount} />}
+          {showAmount && task && <AmountPill value={amount} unit={unitLabel(task.unit, amount)} onChange={setAmount} />}
           {showList && <ChecklistPicker items={listItems} pick={listChoice} onPick={setListPick} />}
 
           {/* 角落浮鈕：待機 左上 Aa、右上閃光燈（計時中移到下面兩角，讓出出發照與暫停）；預覽 左上 重拍／回到相機 */}
           {composing ? (
             <View style={[styles.corner, styles.tl]}>
-              <FrameButton label={shot ? "重拍" : "回到相機"} onPress={reset}>
+              <FrameButton label={shot ? tr("camera.retake") : tr("camera.backToCamera")} onPress={reset}>
                 <X size={20} color={palette.white} strokeWidth={2.6} />
               </FrameButton>
             </View>
           ) : (
             <>
               <View style={[styles.corner, cornersTop ? styles.tl : styles.bl]}>
-                <FrameButton label="不拍照，只打字" onPress={() => setTextPref(true)}>
+                <FrameButton label={tr("camera.noPhotoJustType")} onPress={() => setTextPref(true)}>
                   <Text style={styles.aa}>Aa</Text>
                 </FrameButton>
               </View>
@@ -512,7 +515,7 @@ export function CameraHome() {
         ) : !dest ? (
           <EmptyDial onPress={() => setSheet("room")} />
         ) : session ? (
-          <LockedDial label={task?.title ?? "任務"} onPress={() => toast("抵達之後就能換任務囉")} />
+          <LockedDial label={task?.title ?? tr("common.tasks")} onPress={() => toast(tr("camera.youCanSwitchTasksOnce"))} />
         ) : (
           <TaskDial items={dialItems} selected={dialIndex} resetKey={dest.roomId} onSelect={onDial} />
         )}
@@ -520,11 +523,11 @@ export function CameraHome() {
 
       {/* 5. 快門列 */}
       <View style={[styles.shutterRow, { height: SHUTTER_ROW }]}>
-        <RoundButton label="從相簿選" onPress={() => void pickFromGallery()}>
+        <RoundButton label={tr("camera.chooseFromLibrary")} onPress={() => void pickFromGallery()}>
           <Images size={22} color={c.text} />
         </RoundButton>
         <Shutter mode={mode} composing={composing} disabled={busy} onPress={onShutter} />
-        <RoundButton label="翻轉鏡頭" onPress={onFlipButton} disabled={composing || camStatus !== "live"}>
+        <RoundButton label={tr("camera.flipCamera")} onPress={onFlipButton} disabled={composing || camStatus !== "live"}>
           <Animated.View style={flipStyle}>
             <RefreshCcw size={22} color={c.text} />
           </Animated.View>
@@ -551,7 +554,7 @@ export function CameraHome() {
           setSheet(null);
           const r = actions.cancelTimer();
           reset();
-          if (r.ok) toast("這次出發取消了");
+          if (r.ok) toast(tr("camera.thisTripWasCanceled"));
           else toast(r.error);
         }}
       />

@@ -17,6 +17,7 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { feel } from "./feel";
 import { shortTitle } from "./destination";
+import { useLocale, useT } from "@/i18n";
 
 export interface DialItem {
   /** null＝只分享 */
@@ -50,6 +51,7 @@ export const TaskDial = memo(function TaskDial({
   resetKey: string;
   onSelect: (index: number) => void;
 }) {
+  const { tr } = useT();
   const { width } = useWindowDimensions();
   const ref = useAnimatedRef<Animated.ScrollView>();
   const labels = useMemo(() => items.map((it) => shortTitle(it.label)), [items]);
@@ -168,7 +170,7 @@ export const TaskDial = memo(function TaskDial({
       contentOffset={{ x: offsets[selected] ?? 0, y: 0 }}
       contentContainerStyle={{ paddingLeft: padLeft, paddingRight: padRight, alignItems: "center" }}
       accessibilityRole="adjustable"
-      accessibilityLabel="選擇任務"
+      accessibilityLabel={tr("camera.chooseATask")}
     >
       {items.map((it, i) => (
         <DialCell key={it.taskId ?? "__share__"} label={labels[i]} done={it.done} width={widths[i]} offset={offsets[i]} x={x} onPress={() => goTo(i)} />
@@ -192,6 +194,7 @@ const DialCell = memo(function DialCell({
   x: SharedValue<number>;
   onPress: () => void;
 }) {
+  useLocale();
   const { c } = useTheme();
   const cell = useAnimatedStyle(() => {
     const d = Math.min(110, Math.abs(x.value - offset));
@@ -223,16 +226,17 @@ const DialCell = memo(function DialCell({
 
 /** 計時中：轉盤換成鎖定膠囊（點了提示） */
 export const LockedDial = memo(function LockedDial({ label, onPress }: { label: string; onPress: () => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   return (
     <View style={styles.center}>
-      <PressableScale onPress={onPress} haptic="light" accessibilityLabel={`${label} 前進中，抵達之後就能換任務`} style={[styles.locked, { backgroundColor: c.surface, borderColor: c.line }]}>
+      <PressableScale onPress={onPress} haptic="light" accessibilityLabel={tr("camera.isOnTheMoveYou", { label })} style={[styles.locked, { backgroundColor: c.surface, borderColor: c.line }]}>
         <Lock size={14} color={palette.coral400} strokeWidth={2.6} />
         <Text variant="callout" numberOfLines={1} style={{ fontWeight: "700", maxWidth: 200 }}>
           {shortTitle(label)}
         </Text>
         <Text variant="callout" color="textMuted">
-          前進中
+          {tr("common.onTheMove")}
         </Text>
       </PressableScale>
     </View>
@@ -241,11 +245,12 @@ export const LockedDial = memo(function LockedDial({ label, onPress }: { label: 
 
 /** 沒有任何房間：轉盤換成一顆膠囊 */
 export const EmptyDial = memo(function EmptyDial({ onPress }: { onPress: () => void }) {
+  const { tr } = useT();
   return (
     <View style={styles.center}>
-      <PressableScale onPress={onPress} haptic="light" accessibilityLabel="先建立或加入一個旅程" style={[styles.locked, { backgroundColor: palette.sun100, borderColor: "transparent" }]}>
+      <PressableScale onPress={onPress} haptic="light" accessibilityLabel={tr("camera.createOrJoinAJourney2")} style={[styles.locked, { backgroundColor: palette.sun100, borderColor: "transparent" }]}>
         <Text variant="callout" style={{ fontWeight: "700", color: palette.sun700 }}>
-          先建立或加入一個旅程 →
+          {tr("camera.createOrJoinAJourney3")}
         </Text>
       </PressableScale>
     </View>

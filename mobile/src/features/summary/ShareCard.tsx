@@ -17,12 +17,14 @@ import { Mascot } from "@/ui/Mascot";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
 import { cardStats, dateRangeText, totalText, type JourneySummary } from "./compute";
+import { useT } from "@/i18n";
 
 export const CARD_W = 320;
 export const CARD_H = 400;
 
 export const ShareCard = memo(
   forwardRef<ComponentRef<typeof View>, { summary: JourneySummary }>(function ShareCard({ summary }, ref) {
+    const { tr } = useT();
     const { room } = summary;
     const ended = room.status === "ended";
     const photos = summary.photos.slice(-4);
@@ -50,7 +52,7 @@ export const ShareCard = memo(
         </View>
         <View style={styles.body}>
           <Text variant="micro" style={{ color: palette.sea600, letterSpacing: 1 }}>
-            拍拍 Paipai・旅程成果
+            {tr("summary.paipaiJourneyResults")}
           </Text>
           <Text variant="headline" numberOfLines={1} style={{ color: palette.ink900, marginTop: 2 }}>
             {room.name}
@@ -71,10 +73,10 @@ export const ShareCard = memo(
             ))}
           </View>
           <Text variant="caption" style={{ color: palette.ink700, marginTop: 6, marginRight: 52 }} numberOfLines={1}>
-            一起累積了 {totalText(summary)}
+            {tr("summary.togetherWeLogged", { talText: totalText(summary) })}
           </Text>
           <Text variant="callout" style={{ color: palette.leaf600, fontWeight: "800", marginTop: 4, marginRight: 52 }} numberOfLines={1}>
-            {ended ? "我們一起完成了這段旅程。" : "我們正一起往前走。"}
+            {ended ? tr("summary.weFinishedThisJourneyTogether") : tr("summary.wereMovingForwardTogether")}
           </Text>
         </View>
         <View style={styles.seal} pointerEvents="none">
@@ -87,6 +89,7 @@ export const ShareCard = memo(
 
 /** 「分享成果卡」：擷取 → 系統分享 */
 export function ShareCardButton({ target, roomName }: { target: React.RefObject<ComponentRef<typeof View> | null>; roomName: string }) {
+  const { tr } = useT();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -98,21 +101,21 @@ export function ShareCardButton({ target, roomName }: { target: React.RefObject<
     try {
       const uri = await captureRef(target as unknown as Parameters<typeof captureRef>[0], { format: "png", quality: 1, width: 1080, height: 1350, result: "tmpfile" });
       if (await Sharing.isAvailableAsync().catch(() => false)) {
-        await Sharing.shareAsync(uri, { mimeType: "image/png", UTI: "public.png", dialogTitle: `分享「${roomName}」的旅程成果` });
+        await Sharing.shareAsync(uri, { mimeType: "image/png", UTI: "public.png", dialogTitle: tr("summary.shareTheResultsOf", { roomName }) });
       } else if (Platform.OS === "ios") {
-        await Share.share({ url: uri, message: `「${roomName}」的旅程成果` });
+        await Share.share({ url: uri, message: tr("summary.resultsOf", { roomName }) });
       } else {
-        toast("這台裝置沒辦法分享圖片");
+        toast(tr("summary.thisDeviceCantShareImages"));
       }
     } catch {
       haptics.warning();
-      toast("成果卡產生失敗，請再試一次");
+      toast(tr("summary.couldntMakeTheResultsCard"));
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [target, roomName, toast]);
-  return <Button title={busy ? "成果卡產生中…" : "分享成果卡"} icon={busy ? undefined : <Share2 size={18} color="#fff" />} busy={busy} onPress={() => void share()} />;
+  }, [target, roomName, toast, tr]);
+  return <Button title={busy ? tr("summary.makingTheResultsCard") : tr("summary.shareResultsCard")} icon={busy ? undefined : <Share2 size={18} color="#fff" />} busy={busy} onPress={() => void share()} />;
 }
 
 /** 卡片外面的框（畫面上看起來像一張放在桌上的拍立得） */

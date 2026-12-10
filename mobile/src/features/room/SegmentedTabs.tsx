@@ -5,6 +5,7 @@ import { haptics } from "@/lib/haptics";
 import { radii, shadow, useTheme } from "@/theme";
 import { spring, springOrTiming } from "@/theme/motion";
 import { Text } from "@/ui/Text";
+import { useT } from "@/i18n";
 
 /**
  * 分段控制（RN-UX §4 SegmentedTabs）：膠囊底、白色指示條 spring.snappy、切換 selection 觸感。
@@ -26,6 +27,7 @@ export const SegmentedTabs = memo(function SegmentedTabs<T extends string>({
   badges?: Partial<Record<T, number>>;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const [w, setW] = useState(0);
@@ -65,7 +67,7 @@ export const SegmentedTabs = memo(function SegmentedTabs<T extends string>({
             style={styles.tab}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={badge ? `${t.label}，${badge} 則新訊息` : t.label}
+            accessibilityLabel={badge ? tr("room.newMessages", { label: t.label, badge }) : t.label}
             hitSlop={4}
           >
             <Text variant="callout" style={{ fontWeight: on ? "800" : "600", color: on ? (accent ?? c.text) : c.textMuted }}>

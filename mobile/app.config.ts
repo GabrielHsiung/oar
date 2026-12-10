@@ -37,6 +37,11 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     backgroundColor: native.backgroundColor,
+    // iOS 的系統文字（App 名稱、相機／相簿權限說明）依手機語言顯示；App 內文字見 src/i18n
+    locales: {
+      "zh-Hant": "./locales/ios/zh-Hant.json",
+      en: "./locales/ios/en.json",
+    },
     ios: {
       bundleIdentifier: native.appId,
       supportsTablet: false,
@@ -92,6 +97,14 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
           resizeMode: "contain",
           backgroundColor: native.splashBackgroundColor,
           dark: { image: "./assets/splash-icon.png", backgroundColor: native.splashBackgroundColorDark },
+        },
+      ],
+      // 多語系（src/i18n）：iOS 宣告支援的語言；Android 改系統語言時不重建 Activity（回到前景時 App 自己換）
+      [
+        "expo-localization",
+        {
+          supportedLocales: { ios: ["zh-Hant", "en"], android: ["zh-Hant", "en"] },
+          allowDynamicLocaleChangesAndroid: true,
         },
       ],
       [

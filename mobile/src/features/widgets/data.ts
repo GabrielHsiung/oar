@@ -11,6 +11,7 @@
 import { addDays, formatClock, formatRelative, todayKey } from "@paipai/core/dates";
 import { bestStreak, getProfile, getRoom, snapFeed, type FeedPost } from "@paipai/core/selectors";
 import type { ID, PrototypeState } from "@paipai/core/types";
+import { tr } from "@/i18n";
 
 export const WIDGET_DATA_VERSION = 1;
 
@@ -96,7 +97,7 @@ export function buildWidgetData(state: PrototypeState, now: number = Date.now(),
     friend = {
       postId: post.id,
       userId: post.userId,
-      name: clip(author?.displayName?.trim() || "朋友", 16),
+      name: clip(author?.displayName?.trim() || tr("common.friend"), 16),
       room: clip(getRoom(state, post.roomId)?.name ?? "", 20),
       task: clip(post.task?.title ?? "", 20),
       caption: clip(post.caption.trim(), 40),
@@ -115,7 +116,7 @@ export function buildWidgetData(state: PrototypeState, now: number = Date.now(),
     const task = state.tasks.find((t) => t.id === s.taskId);
     const toDevice = (iso: string) => new Date(iso).getTime() - clockOffsetMs;
     session = {
-      task: task?.isPrivate ? "私人任務" : clip(task?.title ?? "計時", 20),
+      task: task?.isPrivate ? tr("widgets.privateTask") : clip(task?.title ?? tr("common.timer"), 20),
       running: s.status === "running" && !!s.resumedAt,
       accumulatedSec: Math.max(0, Math.round(s.accumulatedSeconds)),
       resumedAt: s.status === "running" && s.resumedAt ? toDevice(s.resumedAt) : null,
@@ -153,10 +154,10 @@ export function sessionElapsed(s: WidgetSession, now: number = Date.now()): numb
 
 export function formatMinutes(sec: number): string {
   const m = Math.floor(sec / 60);
-  if (m < 1) return "不到 1 分鐘";
-  if (m < 60) return `${m} 分鐘`;
+  if (m < 1) return tr("widgets.under1Min");
+  if (m < 60) return tr("widgets.min", { m });
   const h = Math.floor(m / 60);
-  return m % 60 ? `${h} 小時 ${m % 60} 分` : `${h} 小時`;
+  return m % 60 ? tr("widgets.hrMin", { h, v: m % 60 }) : tr("widgets.hr", { h });
 }
 
 /**
@@ -165,17 +166,17 @@ export function formatMinutes(sec: number): string {
  * - 計時中：主文字是「幾點出發」（不會過時），經過時間只當補充。
  */
 export function todayView(d: WidgetData | null, now: number = Date.now()): TodayView {
-  if (!d || !d.signedIn) return { kind: "signedOut", streak: 0, title: "打開拍拍", subtitle: "登入後這裡會顯示今天的狀態" };
+  if (!d || !d.signedIn) return { kind: "signedOut", streak: 0, title: tr("widgets.openPaipai"), subtitle: tr("widgets.signInToSeeTodays") };
   const today = todayKey(new Date(now));
   const sameDay = d.day === today;
   const streak = sameDay || (d.day === addDays(today, -1) && d.doneToday) ? d.streak : 0;
   if (d.session) {
     const startIso = new Date(d.session.startedAt).toISOString();
-    if (!d.session.running) return { kind: "timer", streak, title: d.session.task, subtitle: `暫停中 · 已累積 ${formatMinutes(d.session.accumulatedSec)}` };
-    return { kind: "timer", streak, title: d.session.task, subtitle: `計時中 · ${formatClock(startIso)} 出發` };
+    if (!d.session.running) return { kind: "timer", streak, title: d.session.task, subtitle: tr("widgets.pausedSoFar", { minutes: formatMinutes(d.session.accumulatedSec) }) };
+    return { kind: "timer", streak, title: d.session.task, subtitle: tr("widgets.timingSetOffAt", { clock: formatClock(startIso) }) };
   }
-  if (sameDay && d.doneToday) return { kind: "done", streak, title: "今天拍過了", subtitle: streak > 0 ? `連續 ${streak} 天，明天見！` : "明天也一起加油" };
-  return { kind: "todo", streak, title: "還沒拍今天的", subtitle: streak > 0 ? `拍一張，讓 🔥 變成 ${streak + 1} 天` : "拍一張，點亮今天的火" };
+  if (sameDay && d.doneToday) return { kind: "done", streak, title: tr("widgets.snappedToday"), subtitle: streak > 0 ? tr("widgets.dayStreakSeeYouTomorrow", { streak }) : tr("widgets.letsKeepItUpTomorrow") };
+  return { kind: "todo", streak, title: tr("widgets.haventSnappedToday"), subtitle: streak > 0 ? tr("widgets.snapOneToMakeDays", { v: streak + 1 }) : tr("widgets.snapOneToLightTodays") };
 }
 
 /** 朋友照片的時間：「3 分鐘前」（一天內）或「12/8」 */

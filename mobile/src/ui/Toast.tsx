@@ -1,3 +1,4 @@
+import { localizeError } from "@/i18n";
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
@@ -21,7 +22,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((text: string) => {
     if (timer.current) clearTimeout(timer.current);
     seq.current += 1;
-    setMsg({ id: seq.current, text });
+    // 伺服器／core 的錯誤訊息是中文：顯示前換成現在的語言（src/i18n/errors.ts）
+    setMsg({ id: seq.current, text: localizeError(text) });
     timer.current = setTimeout(() => setMsg(null), 2400);
   }, []);
 

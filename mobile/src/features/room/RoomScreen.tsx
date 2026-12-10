@@ -50,14 +50,15 @@ import { ProgressTab } from "./progress/ProgressTab";
 import { SegmentedTabs } from "./SegmentedTabs";
 import { TasksTab } from "./tasks/TasksTab";
 import { useRoomColors } from "./theme";
+import { localized, tr, useT } from "@/i18n";
 
 export type RoomTab = "home" | "tasks" | "chat" | "progress";
-const TABS: { key: RoomTab; label: string }[] = [
-  { key: "home", label: "首頁" },
-  { key: "tasks", label: "任務" },
-  { key: "chat", label: "聊天" },
-  { key: "progress", label: "進度" },
-];
+const TABS: { key: RoomTab; label: string }[] = localized(() => [
+  { key: "home", label: tr("room.home") },
+  { key: "tasks", label: tr("common.tasks") },
+  { key: "chat", label: tr("room.chat") },
+  { key: "progress", label: tr("room.progress") },
+]);
 
 const COVER = 180;
 const INFO = 108;
@@ -78,6 +79,7 @@ export function RoomScreen({ roomId, initialTab }: { roomId: string; initialTab?
 }
 
 function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: RoomTab }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -174,10 +176,10 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
   const left = daysLeft(room.endDate);
   const notYet = daysUntilStart(room.startDate);
   const dayLine = !active
-    ? "旅程完成 🎉"
+    ? tr("room.journeyComplete")
     : notYet > 0
-      ? `${notYet} 天後出發`
-      : `第 ${journeyDay(room.startDate, room.endDate)} 天${left !== null ? ` · 還有 ${left} 天` : ""}`;
+      ? tr("room.setsOffInDays", { notYet })
+      : tr("room.day", { journeyDay: journeyDay(room.startDate, room.endDate), v: left !== null ? tr("room.daysLeft", { left }) : "" });
 
   const panes = useMemo(
     () => ({
@@ -219,7 +221,7 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
               {room.name}
             </Text>
             <View style={styles.infoRow}>
-              <PressableScale haptic="light" onPress={goSettings} style={styles.stack} accessibilityLabel={`${members.length} 位成員`}>
+              <PressableScale haptic="light" onPress={goSettings} style={styles.stack} accessibilityLabel={tr("room.members", { count: members.length })}>
                 {members.slice(0, 5).map((m, i) => (
                   <Avatar key={m.userId} profile={m.profile} size={28} ring={colors.bg} style={i ? { marginLeft: -9 } : undefined} />
                 ))}
@@ -235,7 +237,7 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
                 {dayLine}
               </Text>
               {active && (
-                <PressableScale haptic="light" onPress={() => setStreakOpen(true)} style={[styles.streak, { backgroundColor: palette.sun100 }]} accessibilityLabel={`連續 ${streak} 天`}>
+                <PressableScale haptic="light" onPress={() => setStreakOpen(true)} style={[styles.streak, { backgroundColor: palette.sun100 }]} accessibilityLabel={tr("room.dayStreak", { streak })}>
                   <Text variant="caption" style={{ color: palette.sun700, fontWeight: "800" }}>
                     🔥 {streak}
                   </Text>
@@ -249,7 +251,7 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
         {!active && (
           <View style={[styles.ended, { backgroundColor: palette.leaf50 }]}>
             <Text variant="bodyStrong" style={{ color: palette.leaf600 }}>
-              旅程完成 🎉 大家辛苦了
+              {tr("room.journeyCompleteGreatWorkEveryone")}
             </Text>
           </View>
         )}
@@ -287,7 +289,7 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
       {/* 頂列（返回、房名、⋯） */}
       <View style={[styles.bar, { height: barH, paddingTop: insets.top }]} pointerEvents="box-none">
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }, barBg]} />
-        <RoundIcon onPress={goBack} label="返回">
+        <RoundIcon onPress={goBack} label={tr("common.back")}>
           <ChevronLeft size={24} color={c.text} strokeWidth={2.4} />
         </RoundIcon>
         <Animated.View style={[styles.barTitle, titleStyle]} pointerEvents="none">
@@ -295,7 +297,7 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
             {room.name}
           </Text>
         </Animated.View>
-        <RoundIcon onPress={() => setMoreOpen(true)} label="房間選單">
+        <RoundIcon onPress={() => setMoreOpen(true)} label={tr("room.roomMenu")}>
           <Ellipsis size={22} color={c.text} strokeWidth={2.4} />
         </RoundIcon>
       </View>
@@ -303,10 +305,10 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
       {/* 拍一張 */}
       {active && (tab === "home" || tab === "tasks") && (
         <Animated.View entering={FadeIn.duration(dur.fast)} style={[styles.fab, { bottom: insets.bottom + 18 }]}>
-          <PressableScale haptic="medium" onPress={onSnap} accessibilityLabel="拍一張" style={[styles.fabBtn, { backgroundColor: colors.primary }, shadow("float", colors.primaryStrong)]}>
+          <PressableScale haptic="medium" onPress={onSnap} accessibilityLabel={tr("room.snapOne")} style={[styles.fabBtn, { backgroundColor: colors.primary }, shadow("float", colors.primaryStrong)]}>
             <Camera size={22} color="#fff" strokeWidth={2.4} />
             <Text variant="bodyStrong" style={{ color: "#fff" }}>
-              拍一張
+              {tr("room.snapOne")}
             </Text>
           </PressableScale>
         </Animated.View>
@@ -319,18 +321,18 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
           {room.name}
         </Text>
         <View style={{ gap: 8 }}>
-          <MenuRow icon={<Settings size={20} color={c.text} />} label="房間設定" onPress={() => (setMoreOpen(false), goSettings())} />
+          <MenuRow icon={<Settings size={20} color={c.text} />} label={tr("room.roomSettings")} onPress={() => (setMoreOpen(false), goSettings())} />
           {active && (
             <MenuRow
               icon={<Share2 size={20} color={c.text} />}
-              label="邀請朋友"
+              label={tr("room.inviteFriends")}
               onPress={() => {
                 setMoreOpen(false);
                 void shareInvite(room);
               }}
             />
           )}
-          <MenuRow icon={<Compass size={20} color={c.text} />} label="我們的初衷" onPress={() => (setMoreOpen(false), goMission())} />
+          <MenuRow icon={<Compass size={20} color={c.text} />} label={tr("room.whyWeStarted")} onPress={() => (setMoreOpen(false), goMission())} />
         </View>
       </Sheet>
       <StreakSheet roomId={room.id} open={streakOpen} onClose={() => setStreakOpen(false)} />
@@ -379,17 +381,18 @@ function RoomSkeleton() {
 }
 
 function RoomMissing() {
+  const { tr } = useT();
   const { c } = useTheme();
   return (
     <View style={[styles.root, styles.center, { backgroundColor: c.bg }]}>
       <Mascot mood="sleepy" size={120} />
       <Text variant="headline" style={{ marginTop: 14 }}>
-        找不到這個房間
+        {tr("room.couldntFindThisRoom")}
       </Text>
       <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 4, paddingHorizontal: 40 }}>
-        它可能已經被刪除，或你已經不在裡面了
+        {tr("room.itMayHaveBeenDeleted")}
       </Text>
-      <Button title="回到旅程" onPress={() => router.dismissTo("/rooms" as Href)} style={{ marginTop: 22, alignSelf: "stretch", marginHorizontal: 40 }} />
+      <Button title={tr("room.backToJourneys")} onPress={() => router.dismissTo("/rooms" as Href)} style={{ marginTop: 22, alignSelf: "stretch", marginHorizontal: 40 }} />
     </View>
   );
 }

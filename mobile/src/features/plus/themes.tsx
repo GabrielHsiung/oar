@@ -7,16 +7,17 @@ import { memo } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Path } from "react-native-svg";
+import { localized, tr, useLocale } from "@/i18n";
 
 export type ThemeId = "aurora" | "sakura" | "starry" | "ocean" | "sunset";
 
-export const SHOWCASE_THEMES: { id: ThemeId; name: string; line: string; sky: [string, string, string]; accent: string }[] = [
-  { id: "aurora", name: "極光", line: "夜空裡慢慢流動的綠光", sky: ["#0d2a3a", "#0d6558", "#68d5bb"], accent: "#a3e9d6" },
-  { id: "sakura", name: "櫻花", line: "花瓣一片一片飄下來", sky: ["#ffe1e9", "#ffc4d4", "#f6759a"], accent: "#ffffff" },
-  { id: "starry", name: "星空", line: "星星眨眼，偶爾一顆流星", sky: ["#14123a", "#3d389c", "#7f81f1"], accent: "#e0e3ff" },
-  { id: "ocean", name: "深海", line: "光線灑進海裡，泡泡往上冒", sky: ["#9edfea", "#118ca6", "#0b586c"], accent: "#e9f8fb" },
-  { id: "sunset", name: "夕陽", line: "海面上一整片暖暖的光", sky: ["#ffcaa4", "#f88a47", "#9e4118"], accent: "#fff5ed" },
-];
+export const SHOWCASE_THEMES: { id: ThemeId; name: string; line: string; sky: [string, string, string]; accent: string }[] = localized(() => [
+  { id: "aurora", name: tr("plus.aurora"), line: tr("plus.greenLightDriftingSlowlyAcross"), sky: ["#0d2a3a", "#0d6558", "#68d5bb"], accent: "#a3e9d6" },
+  { id: "sakura", name: tr("plus.cherryBlossoms"), line: tr("plus.petalsFloatingDownOneBy"), sky: ["#ffe1e9", "#ffc4d4", "#f6759a"], accent: "#ffffff" },
+  { id: "starry", name: tr("plus.starryNight"), line: tr("plus.twinklingStarsAndTheOdd"), sky: ["#14123a", "#3d389c", "#7f81f1"], accent: "#e0e3ff" },
+  { id: "ocean", name: tr("plus.deepSea"), line: tr("plus.sunlightStreamingIntoTheSea"), sky: ["#9edfea", "#118ca6", "#0b586c"], accent: "#e9f8fb" },
+  { id: "sunset", name: tr("plus.sunset"), line: tr("plus.warmLightAllAcrossThe"), sky: ["#ffcaa4", "#f88a47", "#9e4118"], accent: "#fff5ed" },
+]);
 
 export function getShowcaseTheme(id: ThemeId) {
   return SHOWCASE_THEMES.find((t) => t.id === id) ?? SHOWCASE_THEMES[0];
@@ -24,6 +25,7 @@ export function getShowcaseTheme(id: ThemeId) {
 
 /** 主題插畫（填滿容器） */
 export const ThemeArt = memo(function ThemeArt({ theme, style }: { theme: ThemeId; style?: StyleProp<ViewStyle> }) {
+  useLocale();
   const t = getShowcaseTheme(theme);
   return (
     <View style={[styles.fill, style]} pointerEvents="none">

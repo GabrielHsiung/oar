@@ -1,4 +1,5 @@
 import type { DateKey } from "./types";
+import { coreLocale, coreMessages, fill, plural, type CoreLocale } from "./i18n";
 
 /** 依使用者本地時區的日期字串 YYYY-MM-DD */
 export function toDateKey(d: Date): DateKey {
@@ -106,18 +107,19 @@ export function eachDay(start: DateKey, end: DateKey): DateKey[] {
   return out;
 }
 
-const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** 「12 月 1 日（二）」 */
-export function formatDateLong(key: DateKey): string {
+/** 「12 月 1 日（二）」／"Tue, Dec 1" */
+export function formatDateLong(key: DateKey, locale: CoreLocale = coreLocale()): string {
   const d = fromDateKey(key);
-  return `${d.getMonth() + 1} 月 ${d.getDate()} 日（${WEEKDAYS[d.getDay()]}）`;
+  const t = coreMessages(locale).dates;
+  return fill(t.long, { m: d.getMonth() + 1, mon: MONTHS_EN[d.getMonth()], d: d.getDate(), w: t.weekdays[d.getDay()] });
 }
 
 /** 「12/1」 */
-export function formatDateShort(key: DateKey): string {
+export function formatDateShort(key: DateKey, locale: CoreLocale = coreLocale()): string {
   const d = fromDateKey(key);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
+  return fill(coreMessages(locale).dates.short, { m: d.getMonth() + 1, d: d.getDate() });
 }
 
 /** 「2026/12/01」 */
@@ -125,25 +127,25 @@ export function formatDateFull(key: DateKey): string {
   return key.replaceAll("-", "/");
 }
 
-/** 「下午 3:05」 */
-export function formatClock(iso: string): string {
+/** 「下午 3:05」／"3:05 PM" */
+export function formatClock(iso: string, locale: CoreLocale = coreLocale()): string {
   const d = new Date(iso);
   const h = d.getHours();
-  const m = String(d.getMinutes()).padStart(2, "0");
-  const period = h < 12 ? "上午" : "下午";
+  const t = coreMessages(locale).dates;
   const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${period} ${h12}:${m}`;
+  return fill(t.clock, { period: h < 12 ? t.am : t.pm, h: h12, mm: String(d.getMinutes()).padStart(2, "0") });
 }
 
 /** 「剛剛」「12 分鐘前」「3 小時前」「昨天」「3 天前」 */
-export function formatRelative(iso: string, now: Date = new Date()): string {
+export function formatRelative(iso: string, now: Date = new Date(), locale: CoreLocale = coreLocale()): string {
+  const t = coreMessages(locale).dates;
   const diff = Math.max(0, now.getTime() - new Date(iso).getTime());
   const min = Math.floor(diff / 60_000);
-  if (min < 1) return "剛剛";
-  if (min < 60) return `${min} 分鐘前`;
+  if (min < 1) return t.justNow;
+  if (min < 60) return plural(t.minutesAgo, min, locale);
   const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr} 小時前`;
+  if (hr < 24) return plural(t.hoursAgo, hr, locale);
   const days = diffDays(toDateKey(new Date(iso)), toDateKey(now));
-  if (days <= 1) return "昨天";
-  return `${days} 天前`;
+  if (days <= 1) return t.yesterday;
+  return plural(t.daysAgo, days, locale);
 }

@@ -11,6 +11,7 @@ import { Mascot } from "@/ui/Mascot";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { feel } from "./feel";
+import { useT } from "@/i18n";
 
 export type CameraStatus = "checking" | "undetermined" | "denied" | "unavailable" | "starting" | "live";
 
@@ -47,6 +48,7 @@ export const CameraBox = memo(function CameraBox({
   onFlip: () => void;
   onTextMode: () => void;
 }) {
+  const { tr } = useT();
   const [perm, request] = useCameraPermissions();
   const cam = useRef<CameraView>(null);
   const [ready, setReady] = useState(false);
@@ -175,11 +177,11 @@ export const CameraBox = memo(function CameraBox({
       <View style={[StyleSheet.absoluteFill, styles.permission]}>
         <Mascot mood={denied ? "sleepy" : "wave"} size={92} />
         <Text variant="bodyStrong" align="center" style={styles.permTitle}>
-          {failed ? "這台裝置找不到相機" : denied ? "相機還沒打開" : "拍拍想看看你在做什麼"}
+          {failed ? tr("camera.thisDeviceHasNoCamera") : denied ? tr("camera.camerasNotOnYet") : tr("camera.paipaiWantsToSeeWhat")}
         </Text>
         {!failed && (
           <Button
-            title={denied ? "去設定打開" : "打開相機"}
+            title={denied ? tr("camera.turnOnInSettings") : tr("camera.turnOnCamera")}
             variant="sun"
             size="md"
             onPress={() => {
@@ -192,9 +194,9 @@ export const CameraBox = memo(function CameraBox({
             style={styles.permButton}
           />
         )}
-        <PressableScale onPress={onTextMode} haptic="light" hitSlop={10} accessibilityLabel="先用文字記錄" style={styles.permLink}>
+        <PressableScale onPress={onTextMode} haptic="light" hitSlop={10} accessibilityLabel={tr("camera.logItWithTextInstead")} style={styles.permLink}>
           <Text variant="caption" style={{ color: "rgba(255,255,255,0.78)" }}>
-            {denied ? "先用文字記錄" : "也可以先打字記錄"}
+            {denied ? tr("camera.logItWithTextInstead") : tr("camera.orJustTypeItFor")}
           </Text>
         </PressableScale>
       </View>

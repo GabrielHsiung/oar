@@ -18,12 +18,14 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Screen } from "@/ui/Screen";
 import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
+import { useT } from "@/i18n";
 
 /**
  * 旅程牆：兩欄錯落的拍立得（FlashList v2 masonry）。資料來自 core selectors。
  * 點房間 → 原生房間頁；建立／邀請碼 → 原生建房精靈與加入；公開房間 → 原生探索頁（/explore）。
  */
 export default function RoomsScreen() {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const state = useData(selectState);
@@ -66,9 +68,9 @@ export default function RoomsScreen() {
   const header = (
     <View style={styles.header}>
       <Text variant="title" accessibilityRole="header">
-        旅程
+        {tr("common.journeys")}
       </Text>
-      <PressableScale onPress={() => setActions(true)} accessibilityLabel="新增旅程" style={[styles.plus, { backgroundColor: c.primarySoft }]}>
+      <PressableScale onPress={() => setActions(true)} accessibilityLabel={tr("rooms.newJourney")} style={[styles.plus, { backgroundColor: c.primarySoft }]}>
         <Plus size={24} color={c.primaryPressed} strokeWidth={2.6} />
       </PressableScale>
     </View>
@@ -80,16 +82,16 @@ export default function RoomsScreen() {
         <PressableScale
           onPress={() => setShowEnded((v) => !v)}
           haptic="select"
-          accessibilityLabel={showEnded ? "收起已抵達的旅程" : `已抵達 ${cards.ended.length} 個旅程`}
+          accessibilityLabel={showEnded ? tr("rooms.hideFinishedJourneys") : tr("rooms.finishedJourneys", { count: cards.ended.length })}
           style={[styles.endedRow, { backgroundColor: c.surface }]}
         >
           <Text variant="callout" color="textMuted">
-            {showEnded ? "收起已抵達的旅程" : `已抵達 ${cards.ended.length} 個旅程`}
+            {showEnded ? tr("rooms.hideFinishedJourneys") : tr("rooms.finishedJourneys", { count: cards.ended.length })}
           </Text>
           <ChevronRight size={18} color={c.textMuted} style={{ transform: [{ rotate: showEnded ? "-90deg" : "90deg" }] }} />
         </PressableScale>
       )}
-      <ActionRow icon={Compass} tone="leaf" title="找新夥伴" line="逛逛公開房間" onPress={() => router.push("/explore" as Href)} />
+      <ActionRow icon={Compass} tone="leaf" title={tr("rooms.findNewBuddies")} line={tr("rooms.browsePublicRooms")} onPress={() => router.push("/explore" as Href)} />
     </View>
   ) : null;
 
@@ -107,7 +109,7 @@ export default function RoomsScreen() {
             ))}
           </View>
           <Text variant="caption" color="textMuted" align="center">
-            拍拍在暖身…
+            {tr("rooms.paipaiIsWarmingUp")}
           </Text>
         </View>
       ) : (
@@ -128,19 +130,19 @@ export default function RoomsScreen() {
       {status === "error" && state && (
         <Animated.View entering={FadeIn} style={[styles.offline, { top: insets.top + 6, backgroundColor: c.surface }]} pointerEvents="none">
           <Text variant="caption" color="textMuted">
-            網路不太穩，先顯示上次的旅程
+            {tr("rooms.connectionsShakyShowingYourJourneys")}
           </Text>
         </Animated.View>
       )}
 
       <Sheet open={actions} onClose={() => setActions(false)}>
         <Text variant="headline" style={{ marginBottom: 12 }}>
-          新增旅程
+          {tr("rooms.newJourney")}
         </Text>
         <View style={{ gap: 10 }}>
-          <ActionRow icon={Plus} tone="sea" title="建立新旅程" line="找幾個朋友，一起出發" onPress={() => (setActions(false), router.push("/room/new" as Href))} />
-          <ActionRow icon={Ticket} tone="sun" title="輸入邀請碼" line="朋友給你的 6 碼" onPress={() => (setActions(false), router.push("/join" as Href))} />
-          <ActionRow icon={Compass} tone="leaf" title="逛逛公開房間" line="找新夥伴" onPress={() => (setActions(false), router.push("/explore" as Href))} />
+          <ActionRow icon={Plus} tone="sea" title={tr("rooms.startANewJourney")} line={tr("rooms.getAFewFriendsAnd")} onPress={() => (setActions(false), router.push("/room/new" as Href))} />
+          <ActionRow icon={Ticket} tone="sun" title={tr("common.enterInviteCode")} line={tr("rooms.the6CharacterCodeFrom")} onPress={() => (setActions(false), router.push("/join" as Href))} />
+          <ActionRow icon={Compass} tone="leaf" title={tr("rooms.browsePublicRooms")} line={tr("rooms.findNewBuddies")} onPress={() => (setActions(false), router.push("/explore" as Href))} />
         </View>
       </Sheet>
     </Screen>
@@ -148,18 +150,19 @@ export default function RoomsScreen() {
 }
 
 function Empty({ onCreate, onJoin }: { onCreate: () => void; onJoin: () => void }) {
+  const { tr } = useT();
   return (
     <Animated.View entering={FadeIn.duration(360)} style={styles.empty}>
       <Mascot mood="wave" size={120} />
       <Text variant="headline" align="center" style={{ marginTop: 16 }}>
-        還沒有旅程
+        {tr("rooms.noJourneysYet")}
       </Text>
       <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 6 }}>
-        找幾個朋友，一起出發吧
+        {tr("rooms.getAFewFriendsAnd2")}
       </Text>
       <View style={styles.emptyButtons}>
-        <Button title="建立" onPress={onCreate} style={{ flex: 1 }} />
-        <Button title="我有邀請碼" variant="secondary" onPress={onJoin} style={{ flex: 1 }} />
+        <Button title={tr("rooms.create")} onPress={onCreate} style={{ flex: 1 }} />
+        <Button title={tr("rooms.iHaveAnInviteCode")} variant="secondary" onPress={onJoin} style={{ flex: 1 }} />
       </View>
     </Animated.View>
   );

@@ -14,6 +14,7 @@ import * as Notifications from "expo-notifications";
 import { getPushPermission, requestPushPermission } from "@/lib/push";
 import { storage } from "@/lib/storage";
 import type { PomoEvent } from "./model";
+import { onLocaleChange, tr } from "@/i18n";
 
 export const POMO_KIND = "pomodoro";
 const CHANNEL = "timer";
@@ -26,8 +27,8 @@ let channel: Promise<unknown> | null = null;
 function ensureChannel() {
   if (Platform.OS !== "android") return Promise.resolve();
   channel ??= Notifications.setNotificationChannelAsync(CHANNEL, {
-    name: "計時・番茄鐘",
-    description: "專注時間到、休息結束",
+    name: tr("pomodoro.timerPomodoro"),
+    description: tr("pomodoro.focusTimesUpBreaksOver"),
     importance: Notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 200, 120, 200],
     lightColor: "#ff6b5e",
@@ -36,12 +37,19 @@ function ensureChannel() {
   return channel;
 }
 
+// 語言換了：頻道名稱跟著換（已經建立過才需要）
+onLocaleChange(() => {
+  if (!channel) return;
+  channel = null;
+  void ensureChannel();
+});
+
 function contentFor(e: PomoEvent, task: string): Notifications.NotificationContentInput {
   const data = { kind: POMO_KIND, route: "/", channel: CHANNEL };
   if (e.kind === "workDone")
-    return { title: `🍅 第 ${e.round} 輪專注完成！`, body: `${task}・休息 ${e.brk} 分鐘，喝口水、伸個懶腰 ☕`, data, sound: "default" };
-  if (e.auto) return { title: `⏱️ 第 ${e.round + 1} 輪開始囉`, body: `${task}・拍拍幫你繼續計時，加油！`, data, sound: "default" };
-  return { title: "休息結束，回來繼續吧 💪", body: `打開拍拍，按「下一輪」繼續${task}`, data, sound: "default" };
+    return { title: tr("pomodoro.roundDone", { round: e.round }), body: tr("pomodoro.minBreakGrabSomeWater", { task, brk: e.brk }), data, sound: "default" };
+  if (e.auto) return { title: tr("pomodoro.roundStartsNow", { v: e.round + 1 }), body: tr("pomodoro.paipaisStillTimingYouYouve", { task }), data, sound: "default" };
+  return { title: tr("pomodoro.breaksOverComeOnBack"), body: tr("pomodoro.openPaipaiAndTapNext", { task }), data, sound: "default" };
 }
 
 /** 取消所有番茄鐘的通知：看系統排著的（data.kind）＋自己記的 id（登出清掉 MMKV 後也找得到） */

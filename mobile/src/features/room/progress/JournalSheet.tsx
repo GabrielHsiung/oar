@@ -11,6 +11,7 @@ import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
 import { ConfirmSheet } from "../ConfirmSheet";
 import { Chip, Field } from "../form";
+import { useT } from "@/i18n";
 
 /** 寫／改一則日誌：分享給房間或只有我（私人只在「我的私人」出現） */
 export const JournalSheet = memo(function JournalSheet({
@@ -26,6 +27,7 @@ export const JournalSheet = memo(function JournalSheet({
   prompt: string;
   accent?: string;
 }) {
+  const { tr } = useT();
   const actions = useActions();
   const toast = useToast();
   const [content, setContent] = useState("");
@@ -51,29 +53,29 @@ export const JournalSheet = memo(function JournalSheet({
       return;
     }
     haptics.success();
-    toast(vis === "room" ? "分享給大家了 ✨" : "收進你的私人日誌了");
+    toast(vis === "room" ? tr("roomProgress.sharedWithEveryone") : tr("roomProgress.savedToYourPrivateJournal"));
     onClose();
   };
 
   return (
     <>
       <Sheet open={!!target && !confirmDel} onClose={onClose}>
-        <Text variant="headline">{entry ? "改日誌" : prompt}</Text>
+        <Text variant="headline">{entry ? tr("roomProgress.editJournal") : prompt}</Text>
         <View style={[styles.row, { marginTop: 12 }]}>
-          <Chip label="分享給房間" on={vis === "room"} accent={accent} onPress={() => setVis("room")} />
-          <Chip label="只有我" on={vis === "private"} accent={accent} onPress={() => setVis("private")} />
+          <Chip label={tr("roomProgress.shareWithRoom")} on={vis === "room"} accent={accent} onPress={() => setVis("room")} />
+          <Chip label={tr("roomProgress.justMe")} on={vis === "private"} accent={accent} onPress={() => setVis("private")} />
         </View>
         <View style={{ marginTop: 12 }}>
-          <Field inSheet value={content} onChangeText={setContent} placeholder="寫幾句就好…" maxLength={LIMITS.journal} multiline autoFocus={!entry} accessibilityLabel="日誌內容" />
+          <Field inSheet value={content} onChangeText={setContent} placeholder={tr("roomProgress.aFewLinesIsPlenty")} maxLength={LIMITS.journal} multiline autoFocus={!entry} accessibilityLabel={tr("roomProgress.journalEntry")} />
         </View>
-        <Button title="儲存" onPress={save} disabled={!content.trim()} style={{ marginTop: 16 }} />
-        {entry && <Button title="刪除這則" variant="ghost" onPress={() => setConfirmDel(true)} style={{ marginTop: 6 }} />}
+        <Button title={tr("common.save")} onPress={save} disabled={!content.trim()} style={{ marginTop: 16 }} />
+        {entry && <Button title={tr("roomProgress.deleteThisEntry")} variant="ghost" onPress={() => setConfirmDel(true)} style={{ marginTop: 6 }} />}
       </Sheet>
       <ConfirmSheet
         open={confirmDel}
-        title="刪除這則日誌？"
-        body="刪掉後沒辦法復原。"
-        confirm="刪除"
+        title={tr("roomProgress.deleteThisJournalEntry")}
+        body={tr("roomProgress.onceDeletedItCantBe")}
+        confirm={tr("common.delete")}
         danger
         onClose={() => setConfirmDel(false)}
         onConfirm={() => {
@@ -81,7 +83,7 @@ export const JournalSheet = memo(function JournalSheet({
           if (!entry) return;
           const r = actions.deleteJournal(entry.id);
           if (!r.ok) toast(r.error);
-          else toast("刪掉了");
+          else toast(tr("common.deleted"));
           onClose();
         }}
       />

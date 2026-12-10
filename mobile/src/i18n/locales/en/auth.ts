@@ -1,0 +1,31 @@
+import { p } from "../../types";
+import type { Messages } from "..";
+
+export const auth: Messages["auth"] = {
+  pleaseEnterAValidEmail: "Please enter a valid email, like name@example.com.",
+  signInToPaipai: "Sign in to Paipai",
+  noPasswordOneTapAnd: "No password. One tap and you're off.",
+  continueWithGoogle: "Continue with Google",
+  openingGoogle: "Opening Google…",
+  orUseEmail: "Or use email",
+  sending: "Sending…",
+  sendCode: "Send code",
+  firstTimeWellCreateYour: "First time? We'll create your account automatically.",
+  checkYourInbox: "Check your inbox",
+  enterThe6DigitCode: "Enter the 6-digit code from the email",
+  verificationCodeDigitsEntered: p("Verification code, {count} digits entered", { one: "Verification code, {count} digit entered" }),
+  signingIn: "Signing in…",
+  signIn: "Sign in",
+  resendInS: "Resend in {remaining}s",
+  resendCode: "Resend code",
+  signingInWithGoogle: "Signing in with Google…",
+  googleSignInIsntAvailable: "Google sign-in isn't available yet. Please use email for now.",
+  googleSignInDidntWork: "Google sign-in didn't work. Try again, or use email instead.",
+  tooManyEmailsSentPlease: "Too many emails sent. Please wait a minute and try again.",
+  thisEmailCantBeUsed: "This email can't be used. Please check that it's correct.",
+  theConnectionIsABit: "The connection is a bit shaky. Please try again.",
+  couldntSendPleaseTryAgain: "Couldn't send. Please try again later.",
+  enterThe6DigitCode2: "Enter the 6-digit code from the email.",
+  thatCodeIsWrongOr: "That code is wrong or has expired. Check it again, or resend a new one.",
+  verificationFailedPleaseCheckThe: "Verification failed. Please check the code again.",
+};

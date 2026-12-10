@@ -6,6 +6,7 @@
  * 也可以直接 import 子路徑，例如 "@paipai/core/selectors"。
  */
 export * from "./types";
+export * from "./i18n";
 export * from "./dates";
 export * from "./format";
 export * from "./plans";

@@ -18,20 +18,22 @@ import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
 import { useToast } from "@/ui/Toast";
+import { localized, tr, useT } from "@/i18n";
 
 const MAX_NAME = 30;
 const MAX_BIO = 80;
-const TONES: { tone: AvatarTone; label: string }[] = [
-  { tone: "sea", label: "海藍" },
-  { tone: "leaf", label: "葉綠" },
-  { tone: "sun", label: "暖陽" },
-  { tone: "coral", label: "珊瑚" },
-  { tone: "sand", label: "沙灘" },
-];
+const TONES: { tone: AvatarTone; label: string }[] = localized(() => [
+  { tone: "sea", label: tr("settings.ocean") },
+  { tone: "leaf", label: tr("settings.leaf") },
+  { tone: "sun", label: tr("settings.sunshine") },
+  { tone: "coral", label: tr("settings.coral") },
+  { tone: "sand", label: tr("settings.sand") },
+]);
 const SWATCH: Record<AvatarTone, string> = { sea: palette.sea400, leaf: palette.leaf500, sun: palette.sun400, coral: palette.coral400, sand: palette.sand300 };
 
 /** 編輯個人資料：頭像（相簿選照片→正方形→上傳）、名字、一句話、頭像顏色；有改才能儲存 */
 export default function ProfileScreen() {
+  const { tr } = useT();
   const { c } = useTheme();
   const toast = useToast();
   const { me, actions } = useMe();
@@ -53,8 +55,8 @@ export default function ProfileScreen() {
 
   const trimmedName = name.trim();
   const trimmedBio = bio.trim();
-  const nameError = trimmedName.length === 0 ? "名字不能空白" : [...trimmedName].length > MAX_NAME ? `最多 ${MAX_NAME} 個字` : null;
-  const bioError = [...trimmedBio].length > MAX_BIO ? `最多 ${MAX_BIO} 個字` : null;
+  const nameError = trimmedName.length === 0 ? tr("settings.yourNameCantBeEmpty") : [...trimmedName].length > MAX_NAME ? tr("settings.upToCharacters", { MAX_NAME }) : null;
+  const bioError = [...trimmedBio].length > MAX_BIO ? tr("settings.upToCharacters2", { MAX_BIO }) : null;
   const dirty = !!me && loaded && (trimmedName !== me.displayName || trimmedBio !== me.bio || tone !== me.avatarTone);
   const canSave = dirty && !nameError && !bioError;
 
@@ -75,7 +77,7 @@ export default function ProfileScreen() {
       return toast(r.error);
     }
     haptics.success();
-    toast("已儲存");
+    toast(tr("settings.saved"));
     goBack();
   };
 
@@ -100,10 +102,10 @@ export default function ProfileScreen() {
       }
       if (old?.startsWith(`sb:avatars/${me.id}/`)) void removeStoredPhoto(old);
       haptics.success();
-      toast("頭像已更新");
+      toast(tr("settings.avatarUpdated"));
     } catch (e) {
       haptics.warning();
-      toast(e instanceof Error ? e.message : "頭像上傳失敗，請再試一次。");
+      toast(e instanceof Error ? e.message : tr("settings.theAvatarDidntUploadPlease"));
     } finally {
       setBusy(false);
     }
@@ -116,18 +118,18 @@ export default function ProfileScreen() {
     const r = actions.updateProfile({ avatarPhoto: null });
     if (!r.ok) return toast(r.error);
     if (old?.startsWith(`sb:avatars/${me.id}/`)) void removeStoredPhoto(old);
-    toast("已移除照片");
+    toast(tr("settings.photoRemoved"));
   };
 
   const preview = useMemo(() => (me ? { ...me, displayName: trimmedName || me.displayName, avatarTone: tone } : null), [me, trimmedName, tone]);
 
   return (
     <SettingsPage
-      title="個人資料"
+      title={tr("settings.profile")}
       right={
-        <PressableScale onPress={save} disabled={!canSave} haptic={false} accessibilityLabel="儲存" style={[styles.saveChip, { backgroundColor: canSave ? c.primary : c.surfaceMuted }]}>
+        <PressableScale onPress={save} disabled={!canSave} haptic={false} accessibilityLabel={tr("common.save")} style={[styles.saveChip, { backgroundColor: canSave ? c.primary : c.surfaceMuted }]}>
           <Text variant="caption" style={{ color: canSave ? c.onPrimary : c.textFaint, fontWeight: "800" }}>
-            儲存
+            {tr("common.save")}
           </Text>
         </PressableScale>
       }
@@ -135,7 +137,7 @@ export default function ProfileScreen() {
       {/* 頭像 */}
       <View style={styles.avatarWrap}>
         {preview ? (
-          <PressableScale onPress={() => setPhotoMenu(true)} disabled={busy} scaleTo={0.94} accessibilityLabel="換頭像" style={{ opacity: 1 }}>
+          <PressableScale onPress={() => setPhotoMenu(true)} disabled={busy} scaleTo={0.94} accessibilityLabel={tr("settings.changeAvatar")} style={{ opacity: 1 }}>
             <View style={[styles.avatarRing, { backgroundColor: c.surface }, shadow("float", c.shadow)]}>
               <Avatar profile={preview} size={112} />
               {busy && (
@@ -152,16 +154,16 @@ export default function ProfileScreen() {
           <Skeleton width={124} height={124} radius={62} />
         )}
         <Text variant="caption" color="textMuted" style={{ marginTop: 12 }}>
-          {busy ? "上傳中…" : "點頭像換照片"}
+          {busy ? tr("settings.uploading") : tr("settings.tapYourAvatarToChange")}
         </Text>
       </View>
 
       <Animated.View style={shakeStyle}>
-        <Field label="名字" count={[...trimmedName].length} max={MAX_NAME} error={loaded ? nameError : null}>
+        <Field label={tr("settings.name")} count={[...trimmedName].length} max={MAX_NAME} error={loaded ? nameError : null}>
           <TextField
             value={name}
             onChangeText={setName}
-            placeholder="大家怎麼叫你？"
+            placeholder={tr("settings.whatShouldEveryoneCallYou")}
             maxLength={MAX_NAME + 10}
             autoComplete="nickname"
             returnKeyType="done"
@@ -170,11 +172,11 @@ export default function ProfileScreen() {
           />
         </Field>
 
-        <Field label="一句話介紹" count={[...trimmedBio].length} max={MAX_BIO} error={bioError}>
+        <Field label={tr("settings.bio")} count={[...trimmedBio].length} max={MAX_BIO} error={bioError}>
           <TextField
             value={bio}
             onChangeText={setBio}
-            placeholder="例如：一步一步，一起往前"
+            placeholder={tr("settings.eGOneStepAt")}
             maxLength={MAX_BIO + 10}
             returnKeyType="done"
             invalid={!!bioError}
@@ -184,9 +186,9 @@ export default function ProfileScreen() {
       </Animated.View>
 
       <Text variant="caption" color="textMuted" style={styles.label}>
-        頭像顏色
+        {tr("settings.avatarColor")}
       </Text>
-      <View style={[styles.tones, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityRole="radiogroup" accessibilityLabel="頭像顏色">
+      <View style={[styles.tones, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityRole="radiogroup" accessibilityLabel={tr("settings.avatarColor")}>
         {TONES.map((t) => {
           const on = t.tone === tone;
           return (
@@ -206,34 +208,34 @@ export default function ProfileScreen() {
         })}
       </View>
       <Text variant="caption" color="textMuted" style={{ marginTop: 8, marginLeft: 16 }}>
-        沒有照片時，頭像會用名字第一個字和這個顏色。
+        {tr("settings.withoutAPhotoYourAvatar")}
       </Text>
 
-      <Button title="儲存" onPress={save} disabled={!canSave} style={{ marginTop: 28 }} />
+      <Button title={tr("common.save")} onPress={save} disabled={!canSave} style={{ marginTop: 28 }} />
       {dirty && (
-        <Button title="不改了" variant="ghost" onPress={() => setLeave(true)} style={{ marginTop: 6 }} />
+        <Button title={tr("settings.neverMind")} variant="ghost" onPress={() => setLeave(true)} style={{ marginTop: 6 }} />
       )}
 
       {/* 換照片 */}
       <Sheet open={photoMenu} onClose={() => setPhotoMenu(false)}>
         <Text variant="headline" align="center">
-          頭像
+          {tr("settings.avatar")}
         </Text>
         <Group style={{ marginTop: 14 }}>
-          <Row icon={Camera} title="從相簿選一張" onPress={() => void choosePhoto()} />
-          {me?.avatarPhoto ? <Row icon={ImageOff} iconColor={palette.coral400} title="移除照片" tone="danger" onPress={removePhoto} chevron={false} /> : null}
+          <Row icon={Camera} title={tr("settings.pickOneFromYourLibrary")} onPress={() => void choosePhoto()} />
+          {me?.avatarPhoto ? <Row icon={ImageOff} iconColor={palette.coral400} title={tr("settings.removePhoto")} tone="danger" onPress={removePhoto} chevron={false} /> : null}
         </Group>
-        <Button title="取消" variant="ghost" onPress={() => setPhotoMenu(false)} style={{ marginTop: 10 }} />
+        <Button title={tr("settings.cancel")} variant="ghost" onPress={() => setPhotoMenu(false)} style={{ marginTop: 10 }} />
       </Sheet>
 
       <ConfirmSheet
         open={leave}
         onClose={() => setLeave(false)}
         mood="sleepy"
-        title="不儲存就離開？"
-        body="剛剛改的名字、介紹和顏色不會留下來。"
-        confirmLabel="不儲存"
-        cancelLabel="繼續編輯"
+        title={tr("settings.leaveWithoutSaving")}
+        body={tr("settings.yourChangesToTheName")}
+        confirmLabel={tr("settings.dontSave")}
+        cancelLabel={tr("settings.keepEditing")}
         onConfirm={() => {
           setLeave(false);
           goBack();

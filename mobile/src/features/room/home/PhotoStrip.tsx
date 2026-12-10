@@ -10,6 +10,7 @@ import { postTime } from "@/features/social/time";
 import { shadow, useTheme } from "@/theme";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
+import { useT } from "@/i18n";
 
 const H = 168;
 const PHOTO = 128;
@@ -35,6 +36,7 @@ export const PhotoStrip = memo(function PhotoStrip({
   onOpen: (post: FeedPost) => void;
   onAll: () => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const data: Item[] = [...posts.map((post) => ({ kind: "post" as const, post, author: profiles.get(post.userId) })), { kind: "all", count: total }];
 
@@ -42,23 +44,22 @@ export const PhotoStrip = memo(function PhotoStrip({
     ({ item }: { item: Item }) => {
       if (item.kind === "all")
         return (
-          <PressableScale haptic="light" onPress={onAll} style={[styles.all, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel="看全部照片">
-            <Text variant="bodyStrong">看全部</Text>
+          <PressableScale haptic="light" onPress={onAll} style={[styles.all, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel={tr("roomHome.seeAllPhotos")}>
+            <Text variant="bodyStrong">{tr("common.seeAll")}</Text>
             <Text variant="caption" color="textMuted">
-              {item.count} 張
-            </Text>
+              {tr("roomHome.photos", { count: item.count })}</Text>
             <ChevronRight size={18} color={c.textMuted} />
           </PressableScale>
         );
       const tilt = seeded(item.post.id) * 2.5;
-      const name = item.author?.displayName ?? "成員";
+      const name = item.author?.displayName ?? tr("common.members");
       return (
         <PressableScale
           haptic="light"
           tilt={tilt}
           scaleTo={1.02}
           onPress={() => onOpen(item.post)}
-          accessibilityLabel={`${name} 的照片${item.post.caption ? `：${item.post.caption}` : ""}，${postTime(item.post.createdAt)}`}
+          accessibilityLabel={tr("roomHome.sPhoto", { name, v: item.post.caption ? tr("roomHome.captionSuffix", { caption: item.post.caption }) : "", postTime: postTime(item.post.createdAt) })}
           style={styles.cell}
         >
           <View style={[styles.paper, { backgroundColor: c.paper }, shadow("card", c.shadow)]}>
@@ -70,7 +71,7 @@ export const PhotoStrip = memo(function PhotoStrip({
         </PressableScale>
       );
     },
-    [c, onAll, onOpen],
+    [c, onAll, onOpen, tr],
   );
 
   return (
@@ -81,6 +82,7 @@ export const PhotoStrip = memo(function PhotoStrip({
         keyExtractor={(i) => (i.kind === "all" ? "all" : i.post.id)}
         getItemType={(i) => i.kind}
         renderItem={renderItem}
+          extraData={tr}
         showsHorizontalScrollIndicator={false}
         snapToInterval={W + GAP}
         decelerationRate="fast"

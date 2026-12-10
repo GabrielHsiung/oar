@@ -11,6 +11,7 @@
 import { FlexWidget, TextWidget } from "react-native-android-widget";
 import { links, todayView, type WidgetData } from "../data";
 import { widgetDark, widgetLight, type WidgetColors } from "./theme";
+import { tr } from "@/i18n";
 
 export interface TodayWidgetProps {
   data: WidgetData | null;
@@ -44,7 +45,7 @@ function Shutter({ c, size }: { c: WidgetColors; size: number }) {
     <FlexWidget
       clickAction="OPEN_URI"
       clickActionData={{ uri: links.camera }}
-      accessibilityLabel="打開相機拍今天的"
+      accessibilityLabel={tr("widgets.openTheCameraToSnap")}
       style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.accent, justifyContent: "center", alignItems: "center" }}
     >
       <FlexWidget
@@ -87,7 +88,7 @@ function render(props: TodayWidgetProps, c: WidgetColors) {
     <FlexWidget
       clickAction="OPEN_URI"
       clickActionData={{ uri: links.camera }}
-      accessibilityLabel={`拍拍：${v.title}，${v.subtitle}`}
+      accessibilityLabel={tr("widgets.paipai", { title: v.title, subtitle: v.subtitle })}
       style={{
         height: "match_parent",
         width: "match_parent",

@@ -221,7 +221,7 @@ function BulkForm({ room, task, onDone }: { room: Room; task: Task; onDone: () =
       entries: entries.map((x) => ({ date: x.date, value: x.value, note: x.note })),
       cumulative,
     });
-    const skipped = r.skipped?.length ? `，略過 ${[...new Set(r.skipped)].map(formatDateShort).join("、")}` : "";
+    const skipped = r.skipped?.length ? `，略過 ${[...new Set(r.skipped)].map((d) => formatDateShort(d)).join("、")}` : "";
     if (!r.ok) {
       toast(`${r.error}${skipped}`, "error");
       return;

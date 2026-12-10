@@ -9,6 +9,7 @@ import { Mascot } from "@/ui/Mascot";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { MODE, type SnapMode } from "./destination";
+import { useLocale, useT } from "@/i18n";
 
 /**
  * 快門（docs/RN-UX.md §5.1）：84pt，外環顏色＝模式（出發黃／抵達珊瑚／打卡綠／分享藍），上方 6pt 模式小標。
@@ -26,9 +27,10 @@ export const Shutter = memo(function Shutter({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const m = MODE[mode];
-  const label = composing ? `送出・${m.label}` : m.label;
+  const label = composing ? tr("camera.send", { label: m.label }) : m.label;
   return (
     <View style={styles.col}>
       <View style={[styles.tag, composing ? { backgroundColor: m.ring } : { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
@@ -41,7 +43,7 @@ export const Shutter = memo(function Shutter({
         disabled={disabled}
         scaleTo={0.9}
         haptic={false}
-        accessibilityLabel={composing ? label : `拍照・${m.label}`}
+        accessibilityLabel={composing ? label : tr("camera.takePhoto", { label: m.label })}
         style={[styles.shutter, { borderColor: m.ring }, shadow("float", c.shadow)]}
       >
         {composing ? (
@@ -72,6 +74,7 @@ export const RoundButton = memo(function RoundButton({
   children: ReactNode;
   disabled?: boolean;
 }) {
+  useLocale();
   const { c } = useTheme();
   return (
     <PressableScale onPress={onPress} disabled={disabled} haptic="light" hitSlop={8} accessibilityLabel={label} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
@@ -82,6 +85,7 @@ export const RoundButton = memo(function RoundButton({
 
 /** 方框角落的浮鈕：44pt 半透明黑底 */
 export const FrameButton = memo(function FrameButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+  useLocale();
   return (
     <PressableScale onPress={onPress} haptic="light" hitSlop={6} accessibilityLabel={label} style={styles.frameBtn}>
       {children}

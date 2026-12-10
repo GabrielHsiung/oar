@@ -10,6 +10,7 @@ import { File } from "expo-file-system";
 import { randomUUID } from "expo-crypto";
 import NetInfo from "@react-native-community/netinfo";
 import { supabase } from "@/lib/supabase";
+import { tr } from "@/i18n";
 
 const BUCKET = "photos";
 
@@ -20,7 +21,7 @@ export async function pickImage(square: boolean): Promise<PickResult> {
   try {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted && perm.accessPrivileges !== "limited") {
-      return { ok: false, error: "拍拍還沒有相簿權限，可以到系統設定打開。" };
+      return { ok: false, error: tr("settings.paipaiDoesntHavePhotoAccess") };
     }
     const r = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
@@ -32,7 +33,7 @@ export async function pickImage(square: boolean): Promise<PickResult> {
     const a = r.assets[0];
     return { ok: true, uri: a.uri, width: a.width, height: a.height };
   } catch {
-    return { ok: false, error: "打不開相簿，再試一次看看。" };
+    return { ok: false, error: tr("settings.couldntOpenYourLibraryGive") };
   }
 }
 
@@ -73,35 +74,35 @@ async function upload(path: string, fileUri: string): Promise<void> {
 }
 
 export async function uploadAvatar(picked: { uri: string; width: number; height: number }, userId: string): Promise<string> {
-  if (!(await online())) throw new Error("現在沒有網路，連上之後再換頭像。");
+  if (!(await online())) throw new Error(tr("settings.noInternetRightNowChange"));
   let out: { uri: string };
   try {
     out = await squareJpeg(picked.uri, picked.width, picked.height, 512, 0.85);
   } catch {
-    throw new Error("這張照片處理不了，換一張試試。");
+    throw new Error(tr("settings.couldntProcessThisPhotoTry"));
   }
   const path = `avatars/${userId}/${randomUUID()}.jpg`;
   try {
     await upload(path, out.uri);
   } catch {
-    throw new Error("頭像上傳失敗，請再試一次。");
+    throw new Error(tr("settings.theAvatarDidntUploadPlease"));
   }
   return `sb:${path}`;
 }
 
 export async function uploadFeedbackShot(picked: { uri: string; width: number; height: number }, userId: string): Promise<string> {
-  if (!(await online())) throw new Error("現在沒有網路，連上之後再附截圖。");
+  if (!(await online())) throw new Error(tr("settings.noInternetRightNowAttach"));
   let out: { uri: string };
   try {
     out = await fitJpeg(picked.uri, picked.width, picked.height, 1600, 0.8);
   } catch {
-    throw new Error("這張圖處理不了，換一張試試。");
+    throw new Error(tr("settings.couldntProcessThisImageTry"));
   }
   const path = `feedback/${userId}/${randomUUID()}.jpg`;
   try {
     await upload(path, out.uri);
   } catch {
-    throw new Error("截圖上傳失敗，請再試一次。");
+    throw new Error(tr("settings.theScreenshotDidntUploadPlease"));
   }
   return `sb:${path}`;
 }

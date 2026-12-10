@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { Button } from "@/ui/Button";
 import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
+import { tr, useLocale } from "@/i18n";
 
 /**
  * 確認面板（取代 Alert.alert）：標題＋說明＋主要動作（可以是 danger）＋「先不要」。
@@ -14,7 +15,7 @@ export const ConfirmSheet = memo(function ConfirmSheet({
   body,
   confirm,
   danger,
-  cancel = "先不要",
+  cancel = tr("common.neverMind"),
   onConfirm,
   onClose,
   children,
@@ -29,6 +30,7 @@ export const ConfirmSheet = memo(function ConfirmSheet({
   onClose: () => void;
   children?: ReactNode;
 }) {
+  useLocale();
   return (
     <Sheet open={open} onClose={onClose}>
       <Text variant="headline" style={{ marginBottom: 6 }}>

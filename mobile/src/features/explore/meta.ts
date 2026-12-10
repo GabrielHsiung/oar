@@ -3,8 +3,9 @@
  * 我跟房間的關係、期間／倒數文字、搜尋、篩選。
  */
 import { daysLeft, daysUntilStart, formatDateShort, journeyDay } from "@paipai/core/dates";
-import { formatNumber } from "@paipai/core/format";
+import { formatNumber, unitLabel } from "@paipai/core/format";
 import type { GoalType, PublicRoom } from "@paipai/core/types";
+import { localized, tr } from "@/i18n";
 
 /** 我跟公開房間的關係（滿員只在還沒加入時才算） */
 export type ExploreStatus = "member" | "pending" | "rejected" | "full" | "open";
@@ -17,43 +18,43 @@ export function exploreStatus(r: PublicRoom): ExploreStatus {
   return "open";
 }
 
-export const STATUS_STICKER: Record<Exclude<ExploreStatus, "open">, { label: string; tone: "leaf" | "sun" | "coral" | "sand" }> = {
-  member: { label: "已加入", tone: "leaf" },
-  pending: { label: "申請中", tone: "sun" },
-  rejected: { label: "可再申請", tone: "coral" },
-  full: { label: "已滿員", tone: "sand" },
-};
+export const STATUS_STICKER: Record<Exclude<ExploreStatus, "open">, { label: string; tone: "leaf" | "sun" | "coral" | "sand" }> = localized(() => ({
+  member: { label: tr("explore.joined"), tone: "leaf" },
+  pending: { label: tr("explore.requested"), tone: "sun" },
+  rejected: { label: tr("explore.canRequestAgain"), tone: "coral" },
+  full: { label: tr("explore.full"), tone: "sand" },
+}));
 
-export const GOAL_TYPE_INFO: Record<GoalType, { label: string; emoji: string }> = {
-  time: { label: "計時", emoji: "⏱️" },
-  count: { label: "次數", emoji: "🔁" },
-  quantity: { label: "數量", emoji: "📦" },
-  pages: { label: "讀書", emoji: "📖" },
-  distance: { label: "距離", emoji: "🏃" },
-  checklist: { label: "里程碑", emoji: "✅" },
-};
+export const GOAL_TYPE_INFO: Record<GoalType, { label: string; emoji: string }> = localized(() => ({
+  time: { label: tr("common.timer"), emoji: "⏱️" },
+  count: { label: tr("explore.count"), emoji: "🔁" },
+  quantity: { label: tr("common.amount"), emoji: "📦" },
+  pages: { label: tr("explore.reading"), emoji: "📖" },
+  distance: { label: tr("explore.distance"), emoji: "🏃" },
+  checklist: { label: tr("explore.milestones"), emoji: "✅" },
+}));
 
 /** 期間文字：「12/1 – 12/30」或「12/1 起・不設期限」 */
 export function periodText(r: Pick<PublicRoom, "startDate" | "endDate">): string {
-  return r.endDate ? `${formatDateShort(r.startDate)} – ${formatDateShort(r.endDate)}` : `${formatDateShort(r.startDate)} 起・不設期限`;
+  return r.endDate ? `${formatDateShort(r.startDate)} – ${formatDateShort(r.endDate)}` : tr("explore.fromNoEndDate", { dateShort: formatDateShort(r.startDate) });
 }
 
 /** 倒數文字：N 天後出發／剩 N 天／最後一天／第 N 天 */
 export function countdownText(r: Pick<PublicRoom, "startDate" | "endDate">): string {
   const wait = daysUntilStart(r.startDate);
-  if (wait > 0) return `${wait} 天後出發`;
+  if (wait > 0) return tr("explore.setsOffInDays", { wait });
   const left = daysLeft(r.endDate);
-  if (left === null) return `第 ${journeyDay(r.startDate, null)} 天`;
-  return left <= 1 ? "最後一天" : `剩 ${left} 天`;
+  if (left === null) return tr("explore.day", { journeyDay: journeyDay(r.startDate, null) });
+  return left <= 1 ? tr("explore.lastDay") : tr("explore.daysLeft", { left });
 }
 
 /** 目標的一句話 */
 export function goalText(r: PublicRoom): string {
-  if (r.goalMode === "none") return "各自前進，不設共同目標";
-  if (r.goalMode === "individual") return `各自設定每天的${GOAL_TYPE_INFO[r.goalType].label}目標`;
-  if (r.goalType === "checklist") return `一起完成 ${formatNumber(r.goalTarget)} 個里程碑`;
-  if (r.goalMode === "per_member") return `每人 ${formatNumber(r.goalTarget)} ${r.goalUnit}`;
-  return `一起累積 ${formatNumber(r.goalTarget)} ${r.goalUnit}`;
+  if (r.goalMode === "none") return tr("explore.everyoneAtTheirOwnPace");
+  if (r.goalMode === "individual") return tr("explore.everyoneSetsTheirOwnDaily", { label: GOAL_TYPE_INFO[r.goalType].label });
+  if (r.goalType === "checklist") return tr("explore.milestonesTogether", { number: formatNumber(r.goalTarget) });
+  if (r.goalMode === "per_member") return tr("explore.each", { number: formatNumber(r.goalTarget), goalUnit: unitLabel(r.goalUnit, r.goalTarget) });
+  return tr("explore.together", { number: formatNumber(r.goalTarget), goalUnit: unitLabel(r.goalUnit, r.goalTarget) });
 }
 
 /** 搜尋：名稱、說明、使命、初衷、房主 */
@@ -78,10 +79,10 @@ export function matchesFilter(r: PublicRoom, f: ExploreFilter): boolean {
 /** 篩選膠囊：固定的三個＋清單裡真的有的目標類型（沒有的不顯示，不會點了變空） */
 export function filtersFor(rooms: PublicRoom[]): { key: ExploreFilter; label: string }[] {
   const out: { key: ExploreFilter; label: string }[] = [
-    { key: "all", label: "全部" },
-    { key: "open", label: "有空位" },
+    { key: "all", label: tr("explore.all") },
+    { key: "open", label: tr("explore.hasSpots") },
   ];
-  if (rooms.some((r) => daysUntilStart(r.startDate) > 0)) out.push({ key: "soon", label: "快要出發" });
+  if (rooms.some((r) => daysUntilStart(r.startDate) > 0)) out.push({ key: "soon", label: tr("explore.startingSoon") });
   const types = new Set(rooms.map((r) => r.goalType));
   for (const t of Object.keys(GOAL_TYPE_INFO) as GoalType[])
     if (types.has(t)) out.push({ key: `type:${t}`, label: `${GOAL_TYPE_INFO[t].emoji} ${GOAL_TYPE_INFO[t].label}` });

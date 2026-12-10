@@ -8,6 +8,7 @@ import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
 import { useSocialStore } from "./bridge";
 import { scheduleDelete } from "./pendingDelete";
+import { useT } from "@/i18n";
 
 /**
  * 自己照片的「⋯」→ 刪除這張（RN-UX §5.5 ConfirmSheet）。
@@ -15,6 +16,7 @@ import { scheduleDelete } from "./pendingDelete";
  * 確認後貼文馬上消失，底部出現「刪掉了・復原」5 秒（UndoBar）；5 秒後才真的刪。
  */
 export const OwnPostSheet = memo(function OwnPostSheet({ post, onClose }: { post: FeedPost | null; onClose: () => void }) {
+  const { tr } = useT();
   const { actions } = useSocialStore();
   const toast = useToast();
   const [last, setLast] = useState<FeedPost | null>(post);
@@ -30,7 +32,7 @@ export const OwnPostSheet = memo(function OwnPostSheet({ post, onClose }: { post
     haptics.medium();
     scheduleDelete({
       id: target.id,
-      label: "刪掉了",
+      label: tr("common.deleted"),
       commit: () => (target.kind === "record" ? actions.deleteRecord(target.id) : actions.deleteJournal(target.id)),
       onError: (e) => toast(e),
     });
@@ -39,17 +41,17 @@ export const OwnPostSheet = memo(function OwnPostSheet({ post, onClose }: { post
   return (
     <Sheet open={!!post} onClose={onClose}>
       <Text variant="headline" style={{ marginTop: 4 }}>
-        刪除這張？
+        {tr("social.deleteThisPhoto")}
       </Text>
       <Text variant="callout" color="textMuted" style={{ marginTop: 6 }}>
-        {timed ? "刪掉後，這次的紀錄和進度也會一起消失喔" : isRecord ? "刪掉後，這筆紀錄也會一起消失喔" : "刪掉之後大家都看不到了。"}
+        {timed ? tr("social.deletingItAlsoRemovesThis") : isRecord ? tr("social.deletingItAlsoRemovesThis2") : tr("social.onceDeletedNobodyCanSee")}
       </Text>
       <Text variant="caption" color="textFaint" style={{ marginTop: 4 }}>
-        5 秒內可以復原。
+        {tr("social.youCanUndoWithin5")}
       </Text>
       <View style={styles.row}>
-        <Button title="先不要" variant="secondary" style={{ flex: 1 }} onPress={onClose} />
-        <Button title="刪除" variant="danger" style={{ flex: 1 }} onPress={remove} />
+        <Button title={tr("common.neverMind")} variant="secondary" style={{ flex: 1 }} onPress={onClose} />
+        <Button title={tr("common.delete")} variant="danger" style={{ flex: 1 }} onPress={remove} />
       </View>
     </Sheet>
   );

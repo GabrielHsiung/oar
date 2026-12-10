@@ -9,25 +9,25 @@
  *   App 用 refresh() 讀回來。
  *   restorePurchases() → Purchases.restorePurchases()
  */
+import { localized, tr } from "@/i18n";
 export type PlusPeriod = "monthly" | "yearly";
 
 export const PURCHASES_READY = false;
 
-export const PLUS_PRICES: Record<PlusPeriod, { label: string; price: string | null; note?: string }> = {
-  monthly: { label: "月繳", price: null },
-  yearly: { label: "年繳", price: null, note: "省 30%" },
-};
+export const PLUS_PRICES: Record<PlusPeriod, { label: string; price: string | null; note?: string }> = localized(() => ({
+  monthly: { label: tr("plus.monthly"), price: null },
+  yearly: { label: tr("plus.yearly"), price: null, note: tr("plus.save30") },
+}));
 
 export type PurchaseResult = { ok: true } | { ok: false; reason: "coming_soon" | "cancelled" | "failed"; message: string };
 
-const COMING_SOON = "Plus 即將推出，開放訂閱時會在 App 裡通知你 💛";
 
 export async function purchasePlus(_period: PlusPeriod): Promise<PurchaseResult> {
-  if (!PURCHASES_READY) return { ok: false, reason: "coming_soon", message: COMING_SOON };
-  return { ok: false, reason: "failed", message: "沒有完成購買，等一下再試一次。" };
+  if (!PURCHASES_READY) return { ok: false, reason: "coming_soon", message: tr("plus.plusIsComingSoonWell") };
+  return { ok: false, reason: "failed", message: tr("plus.thePurchaseDidntGoThrough") };
 }
 
 export async function restorePurchases(): Promise<PurchaseResult> {
-  if (!PURCHASES_READY) return { ok: false, reason: "coming_soon", message: "還沒有可以恢復的購買紀錄。" };
-  return { ok: false, reason: "failed", message: "沒有找到購買紀錄。" };
+  if (!PURCHASES_READY) return { ok: false, reason: "coming_soon", message: tr("plus.noPurchasesToRestoreYet") };
+  return { ok: false, reason: "failed", message: tr("plus.noPurchasesFound") };
 }

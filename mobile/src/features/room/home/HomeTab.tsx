@@ -8,7 +8,7 @@ import { router, type Href } from "expo-router";
 import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 import { ChevronRight, Quote } from "lucide-react-native";
 import { todayKey } from "@paipai/core/dates";
-import { formatNumber } from "@paipai/core/format";
+import { formatNumber, MINUTES_UNIT, unitLabel } from "@paipai/core/format";
 import {
   dayStatus,
   getTask,
@@ -39,13 +39,15 @@ import { Mascot } from "@/ui/Mascot";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
-import { DEFAULT_MOTIVATION } from "../create/draft";
+import { isDefaultMotivation } from "../create/draft";
 import { ACTIVITY_EMOJI, activityText, CHEERS, SYSTEM_ACTIVITIES } from "../labels";
 import { CountUp, useFirstAppear } from "../motion";
 import { PhotoStrip } from "./PhotoStrip";
 import { teamLine, TeamRow } from "./TeamRow";
+import { tr, useT } from "@/i18n";
 
 export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap }: { room: Room; accent: string; onGoTasks: () => void; onSnap: () => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const state = useData(selectState)!;
   const pendingHidden = usePendingHidden();
@@ -76,7 +78,7 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap }
   const quizzes = roomQuizzes(state, room.id).filter((q) => !q.closesOn || q.closesOn >= todayKey());
   const openQuiz = quizzes.find((q) => !quizScore(state, q.id).submitted) ?? null;
   const admin = isAdmin(state, room.id);
-  const defaultMotivation = room.motivation === DEFAULT_MOTIVATION;
+  const defaultMotivation = isDefaultMotivation(room.motivation);
   const missionText = defaultMotivation && admin ? "" : (defaultMotivation ? room.mission : room.motivation || room.mission).trim();
   const enter = (i: number) => (first.current ? FadeInDown.delay(i * 30).duration(dur.base) : undefined);
 
@@ -91,7 +93,7 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap }
 
       <Animated.View entering={enter(1)} style={{ marginTop: 22 }}>
         <Text variant="section" style={styles.h}>
-          照片
+          {tr("common.photos")}
         </Text>
         {feed.length > 0 ? (
           <PhotoStrip
@@ -102,12 +104,12 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap }
             onAll={() => router.push({ pathname: "/feed", params: { room: room.id } } as Href)}
           />
         ) : (
-          <PressableScale haptic="light" onPress={onSnap} scaleTo={0.98} style={[styles.card, styles.rowCard, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel="拍第一張">
+          <PressableScale haptic="light" onPress={onSnap} scaleTo={0.98} style={[styles.card, styles.rowCard, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel={tr("roomHome.takeTheFirstPhoto")}>
             <Mascot mood="clap" size={52} />
             <View style={{ flex: 1 }}>
-              <Text variant="bodyStrong">還沒有人分享，拍第一張吧！</Text>
+              <Text variant="bodyStrong">{tr("roomHome.nobodysSharedYetTakeThe")}</Text>
               <Text variant="caption" color="textMuted">
-                出發、抵達、打卡都可以拍
+                {tr("roomHome.snapWhenYouSetOff")}
               </Text>
             </View>
             <ChevronRight size={20} color={c.textFaint} />
@@ -126,7 +128,7 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap }
             scaleTo={0.98}
             onPress={() => router.push({ pathname: "/room/[roomId]/mission", params: { roomId: room.id } } as Href)}
             style={[styles.card, { backgroundColor: c.surface }, shadow("card", c.shadow)]}
-            accessibilityLabel={missionText ? `初衷：${missionText}` : "寫下你們的初衷"}
+            accessibilityLabel={missionText ? tr("roomHome.whyWeStarted", { missionText }) : tr("roomHome.writeDownWhyYouStarted")}
           >
             {missionText ? (
               <>
@@ -135,16 +137,16 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap }
                   {missionText}
                 </Text>
                 <Text variant="caption" style={{ color: accent, fontWeight: "700", marginTop: 8 }}>
-                  我們的初衷 ›
+                  {tr("roomHome.whyWeStarted2")}
                 </Text>
               </>
             ) : (
               <View style={styles.rowCardInner}>
                 <Text style={{ fontSize: 26 }}>🧭</Text>
                 <View style={{ flex: 1 }}>
-                  <Text variant="bodyStrong">寫下你們的初衷 ›</Text>
+                  <Text variant="bodyStrong">{tr("roomHome.writeDownWhyYouStarted2")}</Text>
                   <Text variant="caption" color="textMuted">
-                    累的時候，大家會回來看這段話
+                    {tr("roomHome.whenThingsGetTiringEveryone")}
                   </Text>
                 </View>
               </View>
@@ -172,6 +174,7 @@ const openQuizRoute = (roomId: string, quizId: string) => router.push({ pathname
  * 房主另外有「＋ 出一份小回顧」。都沒有就不出現。
  */
 const QuizCard = memo(function QuizCard({ room, openQuizId, admin }: { room: Room; openQuizId: string | null; admin: boolean }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const state = useData(selectState)!;
   const quizzes = roomQuizzes(state, room.id);
@@ -182,28 +185,28 @@ const QuizCard = memo(function QuizCard({ room, openQuizId, admin }: { room: Roo
   return (
     <View style={{ gap: 10, marginTop: 18 }}>
       {open && (
-        <PressableScale haptic="light" scaleTo={0.98} onPress={() => openQuizRoute(room.id, open.id)} style={[styles.card, styles.rowCard, { backgroundColor: palette.sun100 }]} accessibilityLabel={`小回顧：${open.title}`}>
+        <PressableScale haptic="light" scaleTo={0.98} onPress={() => openQuizRoute(room.id, open.id)} style={[styles.card, styles.rowCard, { backgroundColor: palette.sun100 }]} accessibilityLabel={tr("roomHome.recap", { title: open.title })}>
           <Text style={{ fontSize: 26 }}>📝</Text>
           <View style={{ flex: 1 }}>
             <Text variant="bodyStrong" numberOfLines={1}>
               {open.title}
             </Text>
             <Text variant="caption" color="textMuted">
-              {open.createdBy === state.currentUserId ? "你出的小回顧，自己也可以作答" : "房主出了一份小回顧，花一分鐘想一想"}
+              {open.createdBy === state.currentUserId ? tr("roomHome.youMadeThisRecapAnd") : tr("roomHome.theOwnerMadeARecap")}
             </Text>
           </View>
           <ChevronRight size={20} color={c.textMuted} />
         </PressableScale>
       )}
       {latest && (
-        <PressableScale haptic="light" scaleTo={0.98} onPress={() => openQuizRoute(room.id, latest.id)} style={[styles.card, styles.rowCard, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel={`${latest.title}，看看大家怎麼答`}>
+        <PressableScale haptic="light" scaleTo={0.98} onPress={() => openQuizRoute(room.id, latest.id)} style={[styles.card, styles.rowCard, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel={tr("roomHome.seeHowEveryoneAnswered", { title: latest.title })}>
           <Text style={{ fontSize: 24 }}>💬</Text>
           <View style={{ flex: 1 }}>
             <Text variant="bodyStrong" numberOfLines={1}>
               {latest.title}
             </Text>
             <Text variant="caption" color="textMuted">
-              {score?.submitted ? (score.choiceTotal ? `答對 ${score.correct}/${score.choiceTotal}・看看大家怎麼答` : "看看大家怎麼答") : "看看大家怎麼答"}
+              {score?.submitted ? (score.choiceTotal ? tr("roomHome.correctSeeHowEveryoneAnswered", { correct: score.correct, choiceTotal: score.choiceTotal }) : tr("roomHome.seeHowEveryoneAnswered2")) : tr("roomHome.seeHowEveryoneAnswered2")}
             </Text>
           </View>
           <ChevronRight size={20} color={c.textFaint} />
@@ -215,15 +218,15 @@ const QuizCard = memo(function QuizCard({ room, openQuizId, admin }: { room: Roo
           scaleTo={0.98}
           onPress={() => router.push({ pathname: "/room/[roomId]/quiz/new", params: { roomId: room.id } } as Href)}
           style={[styles.card, styles.rowCard, styles.dashed, { borderColor: c.line }]}
-          accessibilityLabel="出一份小回顧"
+          accessibilityLabel={tr("roomHome.makeAQuickRecap")}
         >
           <Text style={{ fontSize: 22 }}>✍️</Text>
           <View style={{ flex: 1 }}>
             <Text variant="bodyStrong" style={{ fontSize: 15 }}>
-              ＋ 出一份小回顧
+              {tr("roomHome.makeAQuickRecap2")}
             </Text>
             <Text variant="caption" color="textMuted">
-              選擇題或反思題，一起回頭看看這一週
+              {tr("roomHome.multipleChoiceOrReflectionA")}
             </Text>
           </View>
         </PressableScale>
@@ -235,7 +238,8 @@ const QuizCard = memo(function QuizCard({ room, openQuizId, admin }: { room: Roo
 /* ───────── 共同進度 ───────── */
 
 function minutesWord(v: number, big: boolean) {
-  return big ? { n: Math.round((v / 60) * 10) / 10, unit: "小時", decimals: 1 } : { n: v, unit: "分鐘", decimals: 0 };
+  // i18n-exempt: unit keys of core unitLabel
+  return big ? { n: Math.round((v / 60) * 10) / 10, unit: unitLabel("小時"), decimals: 1 } : { n: v, unit: unitLabel(MINUTES_UNIT), decimals: 0 };
 }
 
 function ProgressBar({ ratio, color }: { ratio: number; color: string }) {
@@ -254,6 +258,7 @@ function ProgressBar({ ratio, color }: { ratio: number; color: string }) {
 }
 
 const SharedProgress = memo(function SharedProgress({ room, accent }: { room: Room; accent: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const state = useData(selectState)!;
   const p = roomProgress(state, room.id);
@@ -265,11 +270,11 @@ const SharedProgress = memo(function SharedProgress({ room, accent }: { room: Ro
     const st = dayStatus(state, room.id, state.currentUserId, today);
     return (
       <View style={card}>
-        <Text variant="section">{mine !== null ? "我的進度" : "今天的我"}</Text>
+        <Text variant="section">{mine !== null ? tr("roomHome.myProgress") : tr("roomHome.meToday")}</Text>
         <View style={styles.bigRow}>
           <CountUp value={mine !== null ? Math.round(mine * 100) : st.doneCount} suffix={mine !== null ? "%" : ""} style={{ color: accent }} />
           <Text variant="callout" color="textMuted">
-            {mine !== null ? "各自目標的完成率" : st.total ? `/ ${st.total} 項今天要做的` : "今天沒有排任務"}
+            {mine !== null ? tr("roomHome.completionOfEveryonesOwnGoals") : st.total ? tr("roomHome.toDoToday", { total: st.total }) : tr("roomHome.nothingScheduledToday")}
           </Text>
         </View>
         <ProgressBar ratio={mine ?? (st.total ? st.doneCount / st.total : 0)} color={accent} />
@@ -277,17 +282,17 @@ const SharedProgress = memo(function SharedProgress({ room, accent }: { room: Ro
     );
   }
 
-  const time = p.unit === "分鐘";
+  const time = p.unit === MINUTES_UNIT;
   const big = time && p.target >= 120;
-  const done = time ? minutesWord(p.completed, big) : { n: p.completed, unit: p.unit, decimals: 0 };
-  const target = time ? minutesWord(p.target, big) : { n: p.target, unit: p.unit, decimals: 0 };
+  const done = time ? minutesWord(p.completed, big) : { n: p.completed, unit: unitLabel(p.unit, p.completed), decimals: 0 };
+  const target = time ? minutesWord(p.target, big) : { n: p.target, unit: unitLabel(p.unit, p.target), decimals: 0 };
   return (
     <View style={card}>
       <View style={styles.titleRow}>
-        <Text variant="section">共同進度</Text>
+        <Text variant="section">{tr("roomHome.sharedProgress")}</Text>
         {p.finished && (
           <Text variant="caption" style={{ color: palette.leaf600, fontWeight: "800" }}>
-            達標了 🎉
+            {tr("roomHome.goalReached")}
           </Text>
         )}
       </View>
@@ -299,8 +304,7 @@ const SharedProgress = memo(function SharedProgress({ room, accent }: { room: Ro
       </View>
       <ProgressBar ratio={p.ratio} color={p.finished ? palette.leaf500 : accent} />
       <Text variant="caption" color="textMuted" style={{ marginTop: 8 }}>
-        一起{time ? "累積了" : "做了"} {formatNumber(done.n)} {done.unit}
-        {p.remaining > 0 ? `，再 ${formatNumber(time ? minutesWord(p.remaining, big).n : p.remaining)} ${target.unit}就到了` : ""}
+        {tr("roomHome.together", { v: time ? tr("roomHome.weveLogged") : tr("roomHome.weveDone"), number: formatNumber(done.n), unit: done.unit, v2: p.remaining > 0 ? tr("roomHome.toGo", { number: formatNumber(time ? minutesWord(p.remaining, big).n : p.remaining), unit: target.unit }) : "" })}
       </Text>
     </View>
   );
@@ -309,6 +313,7 @@ const SharedProgress = memo(function SharedProgress({ room, accent }: { room: Ro
 /* ───────── 動態 ───────── */
 
 const Activities = memo(function Activities({ room, profiles }: { room: Room; profiles: Map<string, Profile> }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const state = useData(selectState)!;
   const actions = useActions();
@@ -331,12 +336,12 @@ const Activities = memo(function Activities({ room, profiles }: { room: Room; pr
   return (
     <View style={{ marginTop: 22 }}>
       <Text variant="section" style={styles.h}>
-        動態
+        {tr("roomHome.activity")}
       </Text>
       <View style={[styles.card, { backgroundColor: c.surface, paddingVertical: 6, marginTop: 0 }, shadow("card", c.shadow)]}>
         {list.map((a, i) => {
           const p = profiles.get(a.userId);
-          const name = a.userId === me ? "我" : (p?.displayName ?? "成員");
+          const name = a.userId === me ? tr("common.me") : (p?.displayName ?? tr("common.members"));
           const reactions = reactionsFor(state, a.id);
           const canCheer = a.userId !== me && !SYSTEM_ACTIVITIES.includes(a.activityType) && room.status === "active";
           const mine = new Set(reactions.filter((r) => r.senderId === me).map((r) => r.reactionType));
@@ -370,7 +375,7 @@ const Activities = memo(function Activities({ room, profiles }: { room: Room; pr
                         haptic={false}
                         onPress={() => cheer(a, ch.type)}
                         hitSlop={6}
-                        accessibilityLabel={`${ch.label}${n ? `，${n} 個` : ""}`}
+                        accessibilityLabel={`${ch.label}${n ? tr("roomHome.commaCount", { n }) : ""}`}
                         style={[styles.cheer, { backgroundColor: on ? c.primarySoft : c.surfaceMuted }]}
                       >
                         <Text variant="micro" style={{ fontWeight: "600" }}>

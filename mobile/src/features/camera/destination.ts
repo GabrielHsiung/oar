@@ -7,6 +7,7 @@ import { getMyRooms, getMyTasks, isScheduledOn, taskDayProgress } from "@paipai/
 import type { PrototypeState, Room, Task, TaskSession } from "@paipai/core/types";
 import { palette } from "@/theme";
 import { readJSON, writeJSON } from "@/lib/storage";
+import { localized, tr } from "@/i18n";
 
 /** taskId=null：只分享到房間 */
 export interface Dest {
@@ -16,19 +17,19 @@ export interface Dest {
 
 export type SnapMode = "depart" | "arrive" | "checkin" | "share";
 
-export const MODE: Record<SnapMode, { label: string; ring: string; ink: string }> = {
-  depart: { label: "出發", ring: palette.sun400, ink: palette.sun700 },
-  arrive: { label: "抵達", ring: palette.coral400, ink: palette.coral700 },
-  checkin: { label: "打卡", ring: palette.leaf500, ink: palette.leaf600 },
-  share: { label: "分享", ring: palette.sea500, ink: palette.sea600 },
-};
+export const MODE: Record<SnapMode, { label: string; ring: string; ink: string }> = localized(() => ({
+  depart: { label: tr("common.setOff"), ring: palette.sun400, ink: palette.sun700 },
+  arrive: { label: tr("common.arrived"), ring: palette.coral400, ink: palette.coral700 },
+  checkin: { label: tr("camera.checkIn"), ring: palette.leaf500, ink: palette.leaf600 },
+  share: { label: tr("camera.share"), ring: palette.sea500, ink: palette.sea600 },
+}));
 
-export const PLACEHOLDER: Record<SnapMode, string> = {
-  depart: "出發前說一句…",
-  arrive: "抵達了，說一句…",
-  checkin: "說一句話…",
-  share: "說一句話…",
-};
+export const PLACEHOLDER: Record<SnapMode, string> = localized(() => ({
+  depart: tr("camera.saySomethingBeforeYouGo"),
+  arrive: tr("camera.youMadeItSaySomething"),
+  checkin: tr("camera.saySomething2"),
+  share: tr("camera.saySomething2"),
+}));
 
 const KEY = "snap:dest";
 /** 每個房間各自記得上次選的任務 */

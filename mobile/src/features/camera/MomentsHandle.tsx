@@ -14,6 +14,7 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { PhotoImage } from "./PhotoImage";
 import { HANDLE } from "./layout";
+import { useT } from "@/i18n";
 
 /**
  * feed 看過的時間（ms）：大家的瞬間頁打開時寫入 MMKV `feed:seenAt`（feed 負責）。
@@ -36,6 +37,7 @@ export const MomentsHandle = memo(function MomentsHandle({
   bump: number;
   onOpen: () => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const { photos, fresh } = useMemo(() => {
@@ -74,13 +76,13 @@ export const MomentsHandle = memo(function MomentsHandle({
   return (
     <GestureDetector gesture={pan}>
       <Animated.View style={[styles.wrap, { height: HANDLE }, liftStyle]}>
-        <PressableScale onPress={onOpen} haptic="light" scaleTo={0.98} accessibilityRole="button" accessibilityLabel={fresh ? `大家的瞬間，${fresh} 張新照片` : "大家的瞬間"} accessibilityHint="往上滑或點一下打開" style={styles.press}>
+        <PressableScale onPress={onOpen} haptic="light" scaleTo={0.98} accessibilityRole="button" accessibilityLabel={fresh ? tr("camera.everyonesMomentsNewPhotos", { fresh }) : tr("camera.everyonesMoments")} accessibilityHint={tr("camera.swipeUpOrTapTo")} style={styles.press}>
           <View style={[styles.grabber, { backgroundColor: c.line }]} />
           <View style={styles.row}>
             <View style={styles.title}>
               <ChevronUp size={16} color={c.textMuted} strokeWidth={2.6} />
               <Text variant="callout" style={{ fontWeight: "800" }}>
-                大家的瞬間
+                {tr("camera.everyonesMoments")}
               </Text>
             </View>
             <Animated.View style={[styles.thumbs, popStyle]}>

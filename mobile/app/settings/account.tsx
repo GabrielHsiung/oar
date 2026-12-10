@@ -12,12 +12,14 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
+import { useT } from "@/i18n";
 
 /**
  * 設定 › 登入方式：Email（一定有）＋ Google（連結／解除）。
  * 同一個 Email 的 Google 第一次登入時 Supabase 會自動合併；這裡處理「不同 Email」或想先綁好的情況。
  */
 export default function AccountScreen() {
+  const { tr } = useT();
   const { c } = useTheme();
   const toast = useToast();
   const [ids, setIds] = useState<Identities | null | undefined>(undefined);
@@ -39,7 +41,7 @@ export default function AccountScreen() {
     setBusy(false);
     if (r.ok) {
       haptics.success();
-      toast("已連結 Google，下次可以直接用 Google 登入");
+      toast(tr("settings.googleLinkedNextTimeYou"));
       void load();
     } else if (!r.cancelled) {
       haptics.warning();
@@ -55,16 +57,16 @@ export default function AccountScreen() {
     setConfirm(false);
     if (!ok) {
       haptics.warning();
-      return toast("沒有解除成功，再試一次看看。");
+      return toast(tr("settings.couldntUnlinkGiveItAnother"));
     }
     haptics.success();
-    toast("已解除 Google 連結");
+    toast(tr("settings.googleUnlinked"));
     void load();
   };
 
   return (
-    <SettingsPage title="登入方式">
-      <Group title="可以用這些方式登入" footer="連結後，用 Email 驗證碼或 Google 都會登入同一個帳號，房間和照片都在。">
+    <SettingsPage title={tr("settings.signInMethod")}>
+      <Group title={tr("settings.youCanSignInWith")} footer={tr("settings.onceLinkedAnEmailCode")}>
         <View style={styles.row}>
           <RowIcon icon={Mail} color={ICON.sea} />
           <View style={styles.text}>
@@ -73,11 +75,11 @@ export default function AccountScreen() {
               <Skeleton width={160} height={13} style={{ marginTop: 4 }} />
             ) : (
               <Text variant="caption" color="textMuted" numberOfLines={1}>
-                {ids?.email ?? "讀不到，等一下再看看"}
+                {ids?.email ?? tr("settings.couldntLoadThisCheckBack")}
               </Text>
             )}
           </View>
-          <Check size={20} color={c.primary} strokeWidth={3} accessibilityLabel="已啟用" />
+          <Check size={20} color={c.primary} strokeWidth={3} accessibilityLabel={tr("settings.enabled")} />
         </View>
 
         <View style={styles.row}>
@@ -90,29 +92,29 @@ export default function AccountScreen() {
               <Skeleton width={120} height={13} style={{ marginTop: 4 }} />
             ) : (
               <Text variant="caption" color="textMuted" numberOfLines={1}>
-                {google ? (googleEmail ?? "已連結") : "還沒連結"}
+                {google ? (googleEmail ?? tr("settings.linked")) : tr("settings.notLinked")}
               </Text>
             )}
           </View>
           {ids === undefined ? null : google ? (
             canUnlink ? (
-              <PressableScale haptic="select" onPress={() => setConfirm(true)} accessibilityLabel="解除 Google 連結" style={[styles.pill, { backgroundColor: c.surfaceMuted }]}>
+              <PressableScale haptic="select" onPress={() => setConfirm(true)} accessibilityLabel={tr("settings.unlinkGoogle")} style={[styles.pill, { backgroundColor: c.surfaceMuted }]}>
                 <Text variant="caption" color="textMuted" style={{ fontWeight: "700" }}>
-                  解除
+                  {tr("settings.unlink")}
                 </Text>
               </PressableScale>
             ) : (
-              <Check size={20} color={c.primary} strokeWidth={3} accessibilityLabel="已連結" />
+              <Check size={20} color={c.primary} strokeWidth={3} accessibilityLabel={tr("settings.linked")} />
             )
           ) : (
-            <PressableScale onPress={() => void link()} disabled={busy} accessibilityLabel="連結 Google" style={[styles.pill, { backgroundColor: c.primary }]}>
+            <PressableScale onPress={() => void link()} disabled={busy} accessibilityLabel={tr("settings.linkGoogle")} style={[styles.pill, { backgroundColor: c.primary }]}>
               {busy ? (
                 <Animated.View entering={FadeIn.duration(120)}>
                   <ActivityIndicator size="small" color="#fff" />
                 </Animated.View>
               ) : (
                 <Text variant="caption" style={{ color: c.onPrimary, fontWeight: "800" }}>
-                  連結
+                  {tr("settings.link")}
                 </Text>
               )}
             </PressableScale>
@@ -124,9 +126,9 @@ export default function AccountScreen() {
         open={confirm}
         onClose={() => setConfirm(false)}
         mood="wow"
-        title="解除 Google 連結？"
-        body={`之後就只能用 Email 驗證碼登入${ids?.email ? `（${ids.email}）` : ""}。帳號和資料都不會受影響。`}
-        confirmLabel="解除"
+        title={tr("settings.unlinkGoogle2")}
+        body={tr("settings.afterThisYouCanOnly", { v: ids?.email ? tr("settings.emailInParens", { email: ids.email }) : "" })}
+        confirmLabel={tr("settings.unlink")}
         danger
         busy={busy}
         onConfirm={() => void unlink()}

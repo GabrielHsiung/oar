@@ -1,0 +1,5 @@
+{
+  "CFBundleDisplayName": "Paipai",
+  "NSCameraUsageDescription": "Paipai uses the camera so you can snap what you're doing today.",
+  "NSPhotoLibraryUsageDescription": "Paipai reads your photo library so you can pick a photo to share with your buddies."
+}

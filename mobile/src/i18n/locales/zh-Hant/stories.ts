@@ -1,0 +1,26 @@
+import { p } from "../../types";
+
+export const stories = {
+  youGotThis: "加油 🔥",
+  takingABreak: "休息一下",
+  cheeredOn: "幫 {name} 加油了 🔥",
+  cheerOn: "幫 {name} 加油",
+  isntAcceptingCheersRightNow: "{name}目前不接受加油",
+  cheerAgain: "再加油一次",
+  cheerThemOn: "幫他加油 🔥",
+  findFriendsToSnapWith: "找朋友一起拍",
+  findFriendsToSnapWith2: "找朋友一起拍 →",
+  seeMyStory: "看我的限時動態",
+  iHaventSnappedToday: "我今天還沒拍",
+  isDoing: "{name}正在{v}",
+  hasNewPhotos: p("{name}有 {unseen} 張新照片"),
+  sStory: "{name}的限時動態",
+  hasntSnappedTodayKnockKnock: "{name}今天還沒拍，敲一下",
+  replySent: "回覆送出了 ✨",
+  replyTo: "回覆{name}…",
+  takeBackHeart: "收回愛心",
+  sendAHeart: "送一顆愛心",
+  more: "更多",
+  reactions: p("{total} 個回應"),
+  noReactionsYet: "還沒有人回應",
+};

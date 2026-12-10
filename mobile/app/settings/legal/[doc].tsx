@@ -7,9 +7,11 @@ import { openWeb } from "@/lib/web";
 import { radii, shadow, useTheme } from "@/theme";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
+import { useT } from "@/i18n";
 
 /** 隱私權政策／服務條款（原生顯示；內容見 src/features/settings/legal.ts） */
 export default function LegalScreen() {
+  const { tr } = useT();
   const { c } = useTheme();
   const { doc } = useLocalSearchParams<{ doc?: string }>();
   if (!isLegalDoc(doc)) return <Redirect href="/settings/about" />;
@@ -17,7 +19,7 @@ export default function LegalScreen() {
   return (
     <SettingsPage title={d.title}>
       <Text variant="caption" color="textMuted" style={{ marginLeft: 4 }}>
-        草稿 · 最後更新 {d.updated}
+        {tr("settings.draftLastUpdated", { updated: d.updated })}
       </Text>
       <View style={[styles.card, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
         {d.sections.map((s, i) => (
@@ -41,10 +43,10 @@ export default function LegalScreen() {
           </View>
         ))}
       </View>
-      <PressableScale haptic="select" onPress={() => openWeb(d.path)} style={styles.web} accessibilityLabel="在瀏覽器打開">
+      <PressableScale haptic="select" onPress={() => openWeb(d.path)} style={styles.web} accessibilityLabel={tr("settings.openInBrowser")}>
         <ExternalLink size={16} color={c.primaryPressed} />
         <Text variant="callout" style={{ color: c.primaryPressed, fontWeight: "700" }}>
-          在瀏覽器打開
+          {tr("settings.openInBrowser")}
         </Text>
       </PressableScale>
     </SettingsPage>

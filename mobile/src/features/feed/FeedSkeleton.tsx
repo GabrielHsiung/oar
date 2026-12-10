@@ -2,12 +2,14 @@ import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { radii, useTheme } from "@/theme";
 import { Skeleton } from "@/ui/Skeleton";
+import { useT } from "@/i18n";
 
 /** 「大家的瞬間」載入中：3 張卡片骨架（頭列＋正方形＋回應列），形狀和真的卡片一樣 */
 export const FeedSkeleton = memo(function FeedSkeleton({ width }: { width: number }) {
+  const { tr } = useT();
   const { c } = useTheme();
   return (
-    <View accessibilityLabel="拍拍在暖身…">
+    <View accessibilityLabel={tr("feed.paipaiIsWarmingUp")}>
       {[0, 1, 2].map((i) => (
         <View key={i} style={styles.card}>
           <View style={styles.head}>

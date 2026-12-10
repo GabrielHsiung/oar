@@ -4,6 +4,7 @@
  * - 畫法在 src/components/frames/PhotoFrame.tsx。
  * - Plus 過期：設定留著，但不再顯示（frameOf 會回傳 null），續訂後自動回來。
  */
+import { coreLocale, coreMessages, type CoreLocale } from "./i18n";
 import { planOf } from "./plans";
 import type { Profile } from "./types";
 
@@ -31,8 +32,14 @@ export function isFrameId(v: unknown): v is FrameId {
   return typeof v === "string" && FRAMES.some((f) => f.id === v);
 }
 
-export function getFrame(id: string | null | undefined): PhotoFrameInfo | null {
-  return FRAMES.find((f) => f.id === id) ?? null;
+/** 相框清單（依語言；FRAMES 是繁體中文原文） */
+export function framesFor(locale: CoreLocale = coreLocale()): PhotoFrameInfo[] {
+  const t = coreMessages(locale).frames;
+  return FRAMES.map((f) => ({ ...f, ...t[f.id] }));
+}
+
+export function getFrame(id: string | null | undefined, locale: CoreLocale = coreLocale()): PhotoFrameInfo | null {
+  return framesFor(locale).find((f) => f.id === id) ?? null;
 }
 
 /** 這個人的照片現在要套哪個相框（不是 Plus、或不認得的 id＝不套） */

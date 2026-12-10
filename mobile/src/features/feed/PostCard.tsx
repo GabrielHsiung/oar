@@ -27,6 +27,7 @@ import { PhotoImage } from "@/features/social/PhotoImage";
 import { ReactionBar } from "@/features/social/ReactionBar";
 import { postTime } from "@/features/social/time";
 import type { FeedItem } from "./useFeedItems";
+import { useT } from "@/i18n";
 
 export interface PostCardHandlers {
   onReact: (item: FeedItem, emoji: string) => void;
@@ -43,10 +44,11 @@ const EDGE = 6;
 const EDGE_BOTTOM = 18;
 
 export const PostCard = memo(function PostCard({ item, width, h, canStory }: { item: FeedItem; width: number; h: PostCardHandlers; canStory: boolean }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const { post, author } = item;
-  const name = item.mine ? "我" : (author?.displayName ?? "成員");
+  const name = item.mine ? tr("common.me") : (author?.displayName ?? tr("common.members"));
   const [swapped, setSwapped] = useState(false);
   const [bursts, setBursts] = useState<{ id: number; x: number; y: number }[]>([]);
 
@@ -89,7 +91,7 @@ export const PostCard = memo(function PostCard({ item, width, h, canStory }: { i
     <View style={[styles.card, { width }]}>
       {/* 頭列 */}
       <View style={styles.head}>
-        <PressableScale haptic={canStory ? "light" : false} scaleTo={canStory ? 0.96 : 1} onPress={() => canStory && h.onAvatar(item)} hitSlop={6} accessibilityLabel={canStory ? `看 ${name} 的限時動態` : name} style={styles.who}>
+        <PressableScale haptic={canStory ? "light" : false} scaleTo={canStory ? 0.96 : 1} onPress={() => canStory && h.onAvatar(item)} hitSlop={6} accessibilityLabel={canStory ? tr("feed.seeSStory", { name }) : name} style={styles.who}>
           <Avatar profile={author} size={32} />
           <View style={{ flex: 1 }}>
             <View style={styles.nameRow}>
@@ -107,7 +109,7 @@ export const PostCard = memo(function PostCard({ item, width, h, canStory }: { i
             )}
           </View>
         </PressableScale>
-        <PressableScale haptic="light" hitSlop={10} onPress={() => h.onMore(item)} style={styles.more} accessibilityLabel={item.mine ? "刪除這張" : "檢舉或封鎖"}>
+        <PressableScale haptic="light" hitSlop={10} onPress={() => h.onMore(item)} style={styles.more} accessibilityLabel={item.mine ? tr("feed.deleteThisPhoto") : tr("common.reportOrBlock")}>
           <Ellipsis size={20} color={c.textMuted} />
         </PressableScale>
       </View>
@@ -115,12 +117,12 @@ export const PostCard = memo(function PostCard({ item, width, h, canStory }: { i
       {/* 拍立得 */}
       <View style={[styles.polaroid, { backgroundColor: c.paper }, shadow("card", c.shadow)]}>
         <GestureDetector gesture={doubleTap}>
-          <View style={{ width: photoSize, height: photoSize }} collapsable={false} accessibilityHint="點兩下送愛心">
+          <View style={{ width: photoSize, height: photoSize }} collapsable={false} accessibilityHint={tr("feed.doubleTapToSendA")}>
             <PhotoImage key={big} photoRef={big} recyclingKey={`${post.id}:${swapped ? "s" : "a"}`} tone={author?.avatarTone} style={[StyleSheet.absoluteFill, { borderRadius: 10 }]} />
             <PhotoFrame frame={item.frame} date={formatDateShort(post.date)} />
 
             {small && (
-              <PressableScale haptic={false} scaleTo={0.92} onPress={swap} style={styles.thumbHit} accessibilityLabel={swapped ? "換回抵達照" : "看出發照"}>
+              <PressableScale haptic={false} scaleTo={0.92} onPress={swap} style={styles.thumbHit} accessibilityLabel={swapped ? tr("feed.backToArrivalPhoto") : tr("feed.seeDeparturePhoto")}>
                 <Animated.View style={[styles.thumb, shadow("float", c.shadow), thumbStyle]}>
                   <PhotoImage photoRef={small} tone={author?.avatarTone} style={styles.thumbImg} />
                 </Animated.View>
@@ -130,16 +132,16 @@ export const PostCard = memo(function PostCard({ item, width, h, canStory }: { i
             {post.minutes != null && (
               <View style={[styles.duration, { bottom: (item.frame ? photoSize * 0.18 : 0) + 12 }]} pointerEvents="none">
                 <Text variant="micro" style={{ color: palette.white, fontWeight: "700" }} tabular>
-                  出發 → 抵達 · {formatMinutes(post.minutes)}
+                  {tr("feed.setOffArrived", { minutes: formatMinutes(post.minutes) })}
                 </Text>
               </View>
             )}
 
             {item.pending && (
-              <View style={styles.sync} pointerEvents="none" accessibilityLabel="還沒送出">
+              <View style={styles.sync} pointerEvents="none" accessibilityLabel={tr("feed.notSentYet")}>
                 <CloudUpload size={14} color={palette.ink500} />
                 <Text variant="micro" color="textMuted">
-                  還沒送出
+                  {tr("feed.notSentYet")}
                 </Text>
               </View>
             )}

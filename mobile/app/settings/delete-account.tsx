@@ -13,13 +13,13 @@ import { Mascot } from "@/ui/Mascot";
 import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
 import { useToast } from "@/ui/Toast";
+import { localizeError, localized, tr, useT } from "@/i18n";
 
-const WORD = "刪除";
-const LOST: { emoji: string; text: string }[] = [
-  { emoji: "🙂", text: "你的名字、頭像和自我介紹" },
-  { emoji: "📸", text: "你的紀錄、照片、心得、留言和回應" },
-  { emoji: "⛵", text: "你開的房間：還有其他夥伴的，會交給最早加入的夥伴繼續；只有你一個人的，會一起刪除" },
-];
+const LOST: { emoji: string; text: string }[] = localized(() => [
+  { emoji: "🙂", text: tr("settings.yourNameAvatarAndBio") },
+  { emoji: "📸", text: tr("settings.yourRecordsPhotosReflectionsComments") },
+  { emoji: "⛵", text: tr("settings.roomsYouCreatedIfOther") },
+]);
 
 /**
  * 刪除帳號（RN-UX §6.11，商店要求 App 內可刪）：
@@ -27,6 +27,7 @@ const LOST: { emoji: string; text: string }[] = [
  * → 登出回登入頁，Toast「帳號已刪除…」。後端失敗（例如 RPC 還沒上線）時留在這頁、說明清楚。
  */
 export default function DeleteAccountScreen() {
+  const { tr } = useT();
   const { c } = useTheme();
   const toast = useToast();
   const actions = useActions();
@@ -37,7 +38,9 @@ export default function DeleteAccountScreen() {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ok = typed.trim() === WORD;
+  // 要打的確認字（「刪除」／"DELETE"）；英文不分大小寫
+  const WORD = tr("settings.deleteWord");
+  const ok = typed.trim().toLocaleLowerCase() === WORD.toLocaleLowerCase();
 
   const shake = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
@@ -50,7 +53,7 @@ export default function DeleteAccountScreen() {
     }
     if (!sync.online) {
       haptics.warning();
-      setError("刪除帳號需要網路，連上之後再試一次。");
+      setError(tr("settings.deletingYourAccountNeedsInternet"));
       return;
     }
     setError(null);
@@ -63,30 +66,30 @@ export default function DeleteAccountScreen() {
     try {
       r = await actions.deleteAccount();
     } catch {
-      r = { ok: false, error: "刪除沒有成功，請再試一次。如果一直失敗，請到「意見回饋」告訴我們。" };
+      r = { ok: false, error: tr("settings.theDeletionDidntGoThrough") };
     }
     if (!r.ok) {
       setBusy(false);
       setConfirm(false);
       haptics.warning();
-      setError(r.error);
+      setError(localizeError(r.error));
       return;
     }
     haptics.success();
-    toast("帳號已刪除，謝謝你曾經一起拍拍");
+    toast(tr("settings.accountDeletedThankYouFor"));
     // 引擎已經登出；再清一次本機快照（換帳號不會看到上一個人的資料）
     await signOut();
   };
 
   return (
-    <SettingsPage title="刪除帳號">
+    <SettingsPage title={tr("settings.deleteAccount")}>
       {step === 1 ? (
         <Animated.View key="s1" exiting={FadeOutLeft.duration(dur.fast)}>
           <View style={styles.hero}>
             <Mascot mood="sleepy" size={96} />
           </View>
           <Text variant="callout" style={styles.lead}>
-            刪除後，這些資料都會永久消失，沒辦法復原：
+            {tr("settings.onceDeletedAllOfThis")}
           </Text>
           <View style={[styles.card, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
             {LOST.map((x) => (
@@ -99,21 +102,21 @@ export default function DeleteAccountScreen() {
             ))}
           </View>
           <Text variant="caption" color="textMuted" style={{ marginTop: 14, marginHorizontal: 6 }}>
-            只是想休息一下的話，可以先登出，或把房間封存起來。
+            {tr("settings.ifYouJustNeedA")}
           </Text>
           <View style={{ gap: 8, marginTop: 26 }}>
-            <Button title="繼續" variant="secondary" onPress={() => setStep(2)} />
-            <Button title="先不要" variant="ghost" onPress={goBack} />
+            <Button title={tr("common.continue")} variant="secondary" onPress={() => setStep(2)} />
+            <Button title={tr("common.neverMind")} variant="ghost" onPress={goBack} />
           </View>
         </Animated.View>
       ) : (
         <Animated.View key="s2" entering={FadeInRight.duration(dur.base)}>
           <Text variant="callout" style={styles.lead}>
-            請在下面輸入「
+            {tr("settings.type")}
             <Text variant="callout" style={{ color: c.danger, fontWeight: "800" }}>
               {WORD}
             </Text>
-            」兩個字，確認要永久刪除帳號。
+            {tr("settings.belowToConfirmYouWant")}
           </Text>
           <Animated.View style={[{ marginTop: 14 }, shakeStyle]}>
             <TextField
@@ -126,7 +129,7 @@ export default function DeleteAccountScreen() {
               autoFocus
               autoCorrect={false}
               autoComplete="off"
-              accessibilityLabel={`輸入「${WORD}」確認`}
+              accessibilityLabel={tr("settings.typeToConfirm", { WORD })}
               returnKeyType="done"
               onSubmitEditing={tryDelete}
               invalid={!!error}
@@ -141,8 +144,8 @@ export default function DeleteAccountScreen() {
             </Animated.View>
           ) : null}
           <View style={{ gap: 8, marginTop: 22 }}>
-            <Button title="永久刪除帳號" variant="danger" onPress={tryDelete} style={!ok ? { opacity: 0.4 } : undefined} accessibilityLabel={ok ? "永久刪除帳號" : `先輸入「${WORD}」`} />
-            <Button title="取消" variant="ghost" onPress={goBack} />
+            <Button title={tr("settings.deleteAccountPermanently")} variant="danger" onPress={tryDelete} style={!ok ? { opacity: 0.4 } : undefined} accessibilityLabel={ok ? tr("settings.deleteAccountPermanently") : tr("settings.typeFirst", { WORD })} />
+            <Button title={tr("settings.cancel")} variant="ghost" onPress={goBack} />
           </View>
         </Animated.View>
       )}
@@ -151,10 +154,10 @@ export default function DeleteAccountScreen() {
         open={confirm}
         onClose={() => setConfirm(false)}
         mood="wow"
-        title="最後確認"
-        body="按下去之後，帳號和資料會永久刪除，沒辦法復原。"
-        confirmLabel="永久刪除"
-        cancelLabel="我再想想"
+        title={tr("settings.finalCheck")}
+        body={tr("settings.onceYouTapThisYour")}
+        confirmLabel={tr("settings.deletePermanently")}
+        cancelLabel={tr("settings.letMeThink")}
         danger
         busy={busy}
         onConfirm={() => void run()}

@@ -7,6 +7,7 @@ import { dur, spring } from "@/theme/motion";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { QUICK_EMOJIS } from "./emoji";
+import { useT } from "@/i18n";
 
 export interface ReactionSummary {
   emoji: string;
@@ -42,6 +43,7 @@ export const ReactionBar = memo(function ReactionBar({
   onWho?: () => void;
   tone?: "default" | "dark";
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const dark = tone === "dark";
   const myEmoji = reactions.find((r) => r.mine)?.emoji ?? null;
@@ -51,7 +53,7 @@ export const ReactionBar = memo(function ReactionBar({
   return (
     <View style={styles.wrap}>
       {total > 0 && (
-        <Pressable onPress={onWho} hitSlop={6} style={styles.summary} accessibilityRole="button" accessibilityLabel={`${total} 個回應：${names}`}>
+        <Pressable onPress={onWho} hitSlop={6} style={styles.summary} accessibilityRole="button" accessibilityLabel={tr("social.reactions", { total, names })}>
           <View style={styles.stack}>
             {reactions.slice(0, 3).map((r, i) => (
               <View key={r.emoji} style={[styles.stackItem, { backgroundColor: dark ? "rgba(255,255,255,0.14)" : c.surface, marginLeft: i ? -8 : 0, zIndex: 3 - i }]}>
@@ -68,7 +70,7 @@ export const ReactionBar = memo(function ReactionBar({
       )}
 
       <View style={styles.row}>
-        <View style={[styles.quick, { backgroundColor: dark ? "rgba(255,255,255,0.12)" : c.surface, borderColor: dark ? "transparent" : c.line }]} accessibilityRole="toolbar" accessibilityLabel="回應這張照片">
+        <View style={[styles.quick, { backgroundColor: dark ? "rgba(255,255,255,0.12)" : c.surface, borderColor: dark ? "transparent" : c.line }]} accessibilityRole="toolbar" accessibilityLabel={tr("social.reactToThisPhoto")}>
           {QUICK_EMOJIS.map((e) => (
             <EmojiButton key={e} emoji={e} on={myEmoji === e} onPress={onReact} />
           ))}
@@ -76,7 +78,7 @@ export const ReactionBar = memo(function ReactionBar({
             haptic="light"
             scaleTo={0.85}
             onPress={onMore}
-            accessibilityLabel={customMine ? `我的回應 ${customMine}，選別的表情` : "更多表情"}
+            accessibilityLabel={customMine ? tr("social.myReactionPickAnotherEmoji", { customMine }) : tr("social.moreEmoji")}
             style={[styles.emojiBtn, customMine && { backgroundColor: palette.coral100 }]}
           >
             {customMine ? (
@@ -89,10 +91,10 @@ export const ReactionBar = memo(function ReactionBar({
           </PressableScale>
         </View>
 
-        <PressableScale haptic="light" scaleTo={0.9} onPress={onReply} hitSlop={6} style={styles.reply} accessibilityLabel={replies ? `回覆（${replies} 則）` : "回覆"}>
+        <PressableScale haptic="light" scaleTo={0.9} onPress={onReply} hitSlop={6} style={styles.reply} accessibilityLabel={replies ? tr("social.replies", { replies }) : tr("social.reply")}>
           <MessageCircle size={20} strokeWidth={2.2} color={dark ? palette.white : c.text} />
           <Text variant="callout" style={[{ fontWeight: "700" }, dark && { color: palette.white }]}>
-            回覆
+            {tr("social.reply")}
           </Text>
           {replies > 0 && (
             <Text variant="callout" color={dark ? undefined : "textMuted"} tabular style={dark && { color: "rgba(255,255,255,0.75)" }}>
@@ -107,6 +109,7 @@ export const ReactionBar = memo(function ReactionBar({
 
 /** 一顆表情：選到時從按鈕往上彈 24pt 再落回 */
 const EmojiButton = memo(function EmojiButton({ emoji, on, onPress }: { emoji: string; on: boolean; onPress: (e: string) => void }) {
+  const { tr } = useT();
   const reduce = useReducedMotion();
   const y = useSharedValue(0);
   const s = useSharedValue(1);
@@ -124,7 +127,7 @@ const EmojiButton = memo(function EmojiButton({ emoji, on, onPress }: { emoji: s
       haptic="light"
       scaleTo={0.8}
       onPress={() => onPress(emoji)}
-      accessibilityLabel={on ? `收回 ${emoji}` : `回應 ${emoji}`}
+      accessibilityLabel={on ? tr("social.remove", { emoji }) : tr("social.reactWith", { emoji })}
       accessibilityState={{ selected: on }}
       style={[styles.emojiBtn, on && { backgroundColor: palette.coral100 }]}
     >

@@ -18,18 +18,19 @@ import { advance, nextTransitionAt, upcoming, type PomoEvent } from "./model";
 import { POMO_KIND, cancelPomoNotifications, syncPomoNotifications } from "./notify";
 import { pruneSessions, readSession, usePomoVersion, writeSession } from "./store";
 import { pomoStateFor } from "./usePomodoro";
+import { tr } from "@/i18n";
 
 /** 回前景補算時，太久以前的事件不再跳 Toast（只說最後一件） */
 const TOAST_FRESH_MS = 10 * 60_000;
 
 function eventText(e: PomoEvent): string {
-  if (e.kind === "workDone") return `🍅 第 ${e.round} 輪專注完成，休息 ${e.brk} 分鐘 ☕`;
-  return e.auto ? `⏱️ 休息結束，第 ${e.round + 1} 輪開始囉` : "休息結束，按「下一輪」繼續 💪";
+  if (e.kind === "workDone") return tr("pomodoro.roundDoneTakeMin", { round: e.round, brk: e.brk });
+  return e.auto ? tr("pomodoro.breaksOverRoundStartsNow", { v: e.round + 1 }) : tr("pomodoro.breaksOverTapNextRound");
 }
 
 export function PomodoroDriver() {
   const session = useData((s) => (s.state ? (getActiveSession(s.state) ?? null) : null));
-  const taskTitle = useData((s) => (s.state && session ? (getTask(s.state, session.taskId)?.title ?? "計時") : "計時"));
+  const taskTitle = useData((s) => (s.state && session ? (getTask(s.state, session.taskId)?.title ?? tr("common.timer")) : tr("common.timer")));
   const offset = useData((s) => s.sync.clockOffsetMs);
   const signedIn = useData((s) => !!s.state?.currentUserId);
   const v = usePomoVersion();

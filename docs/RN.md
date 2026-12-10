@@ -385,3 +385,60 @@ supabase functions deploy send-push --project-ref njycmcbibxgbeqhdksrp --no-veri
 - 沒有在實機跑過：轉盤在 Sheet 裡的手勢、view-shot＋expo-sharing、本機通知（Android 12+ 沒有精確鬧鐘權限時系統可能晚幾分鐘送；回到 App 時畫面一定是對的）。
 - 沒有每週回顧頁（網頁 /r/[roomId]/review）：小測驗從房間首頁進。
 - 成果卡沒有網頁版的船（統一成共同進度條，RN-UX「不用船的比喻」）。
+
+---
+
+## 多語系 i18n（2026-12-10）
+
+> App 有兩種語言：**繁體中文（zh-Hant，原文、預設）**與 **English（en）**。架構上之後加簡體中文、日文只要加語言檔。網頁不變（一直是繁體中文）。
+
+### 做法
+- **自己寫的小型 i18n**（`mobile/src/i18n/`），沒有用 i18next：型別直接從繁體中文語言檔推出來，**key 打錯、其他語言少 key 都會讓 `tsc` 失敗**；執行時只有一個查表＋`{參數}`替換＋單複數。
+- 語言檔：`src/i18n/locales/<語言>/<功能>.ts`（common、auth、camera、me、rooms、room、roomTasks、roomChat、roomHome、roomProgress、roomSettings、roomCreate、roomJoin、explore、feed、stories、social、summary、quiz、pomodoro、push、plus、settings、language、widgets、errors、dates、nav、ui、system）。`zh-Hant` 是原文（文字和搬家前完全一樣），`en` 每個檔案宣告成 `Messages["<功能>"]`。
+- 語言怎麼決定（`src/i18n/index.ts`）：設定（跟隨系統／繁體中文／English，存在**獨立的 MMKV `paipai-prefs`**，登出 clearAll 不會清掉；舊版存在主 MMKV 的 `oar:lang` 會自動搬過來）→ 手機的語言清單（`expo-localization` 的 `getLocales()`，照偏好順序找第一個支援的：zh-TW／zh-HK／zh-Hant → 繁體中文；其他中文（zh-CN…）有 zh-Hans 之前也先用繁體中文；en → English）→ 都沒有就 English。跟隨系統時，App 回到前景會重新讀一次手機語言（Android 設了 `allowDynamicLocaleChangesAndroid`，改系統語言不會重建 Activity）。
+- **切換立刻生效、不用重開**：元件用 `const { tr } = useT()`（`tr` 的身分跟著語言變，useMemo／useCallback 的 deps 放 `tr` 或 `locale`；FlashList 的 `extraData` 也帶上）；元件外（Toast 文字、通知、小工具、工具函式）直接 `import { tr }`，拿到的是「現在」的語言。模組最上層的「有文字的常數」（選項清單、標籤對照表）包成 `localized(() => …)`：用法跟原本的陣列／物件一樣，語言變了會重算。語言變了也會：重設 Android 通知頻道名稱（推播＋番茄鐘）、強制重畫桌面小工具、更新 core 的語言（`setCoreLocale`）。
+- 單複數：語言檔裡用 `p("繁中原文")`／`p("other", { one: "…" })`；選哪個看 `count` 參數（沒有 count 就看第一個數字參數）。Hermes 沒有 `Intl.PluralRules` 時退回「1＝one，其他 other」。
+- 日期時間：`@paipai/core/dates` 的 `formatRelative`／`formatClock`／`formatDateLong` 多了選填的 `locale`（預設＝`setCoreLocale` 設的；網頁不設＝繁體中文，輸出和以前一模一樣）。Hermes 有 `Intl.DateTimeFormat` 但沒有 `Intl.RelativeTimeFormat`，所以相對時間用語言表；`src/i18n/format.ts` 的 `formatTimeOfDay`／`formatFullDate` 在非中文時用 `Intl.DateTimeFormat`，失敗就退回 core 的格式；繁體中文一律用 core 的寫法（「下午 3:05」「2027/1/31」）。
+
+### core（`packages/core`）
+- 新的 `src/i18n/`：`zh-Hant.ts`（原文）、`en.ts`（型別＝`CoreMessages`）、`index.ts`（`setCoreLocale`、`coreLocale`、`CORE_MESSAGES`）。
+- 有 locale 參數（選填、預設現在的 core 語言）的：`formatNumber`、`formatMinutes`、`formatAmount`、`unitLabel`（新）、`formatDateLong`／`formatDateShort`／`formatClock`／`formatRelative`、`scheduleLabel`、`planName`（新）、`plusPerks`（新，`PLUS_PERKS` 留著是原文）、`framesFor`（新）／`getFrame`、`defaultNudge`／`nudgePresets`（新）、`ROOM_LIMIT_MESSAGE`、`pickEncouragement`／`localizeEncouragement`（新）。
+- **每日一句**（`encourage.ts`）：`ENCOURAGEMENT_TEXT.en` 每一句都有英文白話句（另外寫的，不是直譯）＋ **World English Bible（WEB，公版）** 的經文，出處和中文同一節；長的經文取準確的片段。
+- 系統存進資料庫的單位（「分鐘」「次」「項」「個里程碑」「個」…）**照舊存中文**（同一個房間可能有不同語言的人）；顯示時用 `unitLabel(unit, n)` 翻譯，使用者自己打的單位（「章」）照原樣。
+- core 的動作（actions）失敗時回傳的錯誤訊息**維持中文**（`ROOM_LIMIT_MESSAGE(max, "zh-Hant")`），App 顯示前再翻譯（見下），這樣比對錯誤的邏輯（`isRoomLimitError`、「找不到」）不受語言影響。
+
+### 伺服器／core 的錯誤訊息
+- `src/i18n/errors.ts` 的 `localizeError(msg)`：用語言檔的 `errors` 命名空間當對照表（zh-Hant 的值＝core 的 `fail(…)`、live-engine、supabase-backend、資料庫 `raise exception` 的原文，`{v0}`／`{v}` 是萬用字元），抓到的值帶進翻譯（敲一下間隔「10 分鐘」也會換成「10 min」）。不認得的訊息照原樣。
+- **Toast 自動經過 `localizeError`**（`src/ui/Toast.tsx`），所以 `toast(r.error)` 不用改；直接顯示在畫面上的錯誤（刪帳號、加入房間、公開房間申請）各自呼叫一次。
+
+### 設定 › 語言
+- `app/settings/language.tsx`：「跟隨系統」（用現在的語言寫，副標「現在顯示：English」）＋登記表裡的每個語言（用它自己的語言寫：「繁體中文／台灣」「English」）。新增語言會自動多一個選項。我 › 語言 的值也跟著顯示。
+
+### 檢查
+```bash
+cd mobile
+npm run check:i18n   # = node scripts/check-i18n.js
+```
+- 用 TypeScript AST 掃 `app/`、`src/` 的字串、樣板字串、JSX 文字、regex（註解不算、`src/i18n/locales/**` 不算），有中日韓文字就列出來並失敗。真的需要中文字面值的地方（存進資料庫的單位、比對伺服器回傳的中文、解析用的 regex）在同一行或上一行寫 `i18n-exempt: 原因`（`--list` 會列出全部豁免）。
+- 同時檢查每個語言檔：key 一個不少、`{參數}` 和原文一樣（單複數每一種都要）。
+
+### 新增一個語言（例如簡體中文 zh-Hans、日文 ja）
+1. 複製 `mobile/src/i18n/locales/en/` 成 `mobile/src/i18n/locales/<語言>/`，把 `index.ts` 的 `en`／`meta`（`nativeName`：選單上用自己的語言寫的名稱，例如「简体中文」「日本語」；`region`；`intl`：給 Intl 的 BCP-47，例如 `zh-CN`、`ja-JP`）改掉，再一個檔案一個檔案翻（型別是 `Messages`，少一個 key `tsc` 就會失敗；`npm run check:i18n` 會抓 `{參數}` 對不上的）。單複數：日文、中文只需要 `p("…")`（other）。
+2. 在 `mobile/src/i18n/locales/index.ts` 的 `LOCALES` 加一行。`matchDeviceLocale` 已經處理 zh-Hans（script Hans 或地區 CN／SG → `zh-Hans`，有登記才會用）；其他語言用語言碼對到就好（`ja`）。
+3. core：在 `packages/core/src/i18n/` 加 `<語言>.ts`（型別 `CoreMessages`）並登記到 `CORE_MESSAGES`；每日一句在 `encourage.ts` 的 `ENCOURAGEMENT_TEXT` 加一份（沒加的話 core 先用英文）。
+4. `app.config.ts`：expo-localization 的 `supportedLocales`（iOS 與 Android 都加），iOS 的系統文字加 `locales/ios/<語言>.json`（App 名稱、相機／相簿權限說明）並登記到 `locales`。
+5. 跑 `npx tsc --noEmit`、`npm run check:i18n`、`npx expo export --platform android`。
+
+### 驗證（2026-12-10，本機）
+- `cd mobile && npx tsc --noEmit` 通過；`npm run check:i18n`：0 個寫死的中日韓字串（21 個豁免：存進資料庫的單位、比對伺服器中文的 regex、單位對照 key），語言檔 0 個問題；`npx expo export --platform android` 成功。
+- 小型執行測試（在 Node 裡把 RN／MMKV／expo-localization 換成假的）：手機語言對照（zh-TW／zh-HK／zh-Hans／fr+zh-TW → 繁中；ja → 英文）、單複數、`localized` 切換、core 的時間／單位英文、錯誤訊息對照（含萬用字元與時間長度）、切回繁體中文後所有輸出和原本一樣。
+- `expo prebuild --platform android`（在暫存複本）：Activity 的 `configChanges` 有 `locale`，`resourceConfigurations` 是 zh-Hant／zh-TW／zh-HK／en。
+- 網頁：根目錄 `npx tsc --noEmit`、`npx eslint src`、`npm run build` 通過；`tools/e2e.py`（next start :3100）結果和之前一樣、沒有 page error；`npx tsc -p packages/core` 與 `packages/core/tests/live-engine.test.ts` 通過。網頁唯一的改動：`BulkRecordSheet.tsx` 的 `.map(formatDateShort)` 改成 `.map((d) => formatDateShort(d))`（formatDateShort 多了第二個參數）。
+
+### 已知缺口
+- **伺服器產生的文字還是中文**：推播的標題／內容（Edge Function）、資料庫寫進通知表的文字（例如「你已經加入「…」，一起出發吧！」）、敲一下的預設內容。App 開著時從 Realtime 來的橫幅，標題用 App 自己的翻譯（`src/features/push/PushProvider.tsx` 的 TITLES），但內容（body）和系統推播照伺服器給的中文。之後可以讓 Edge Function 依 `profiles` 的語言欄位挑文字（需要新欄位＋遷移，這次沒動資料庫）。
+- 資料庫 `raise exception` 的訊息、core 的錯誤訊息是靠對照表翻譯：之後新增的訊息要記得加進 `errors` 命名空間，不然英文介面會看到中文。
+- iOS 桌面小工具（`mobile/targets/widget/*.swift`）的文字還是中文寫在 Swift 裡；Android 小工具已經翻好（headless 也會讀語言設定）。
+- 使用者自己打的內容（房名、任務名、單位「章」）不翻譯；用英文建立的房間，範本文字（任務名、說明、預設初衷）會是英文，房間裡的中文使用者也會看到英文。
+- 英文版的版面沒有在實機上看過：較長的英文在固定寬度的膠囊、轉盤、小工具上可能被截斷，需要第一支 APK 時檢查。
+- key 名稱是從英文自動產生的（例如 `settings.couldntUnlinkGiveItAnother`），之後改英文文案時 key 不用跟著改。

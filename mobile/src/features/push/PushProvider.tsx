@@ -34,6 +34,7 @@ import { InAppBanner } from "./InAppBanner";
 import { enablePush } from "./actions";
 import { PushAskSheet } from "./PushAskSheet";
 import { channelFor, emitIncoming, markIncomingSeen, pushStatus, setIncomingFallback, type IncomingPush } from "./state";
+import { localized, tr } from "@/i18n";
 
 // App 在前景時不跳系統通知（改成 App 內橫幅，見 addNotificationReceivedListener）
 if (Platform.OS === "android" || Platform.OS === "ios") {
@@ -60,26 +61,26 @@ export function openPushRoute(router: ReturnType<typeof useRouter>, route: strin
   }
 }
 
-const TOPIC_TITLES: Record<string, string> = {
-  join_request: "有人想加入 🙋",
-  join_approved: "加入申請通過 🎉",
-  join_rejected: "加入申請結果",
-  quiz: "房主出了小測驗 📝",
-  friend_posted: "朋友剛拍了 📸",
-};
-const TITLES: Record<string, string> = {
-  started: "夥伴開始了 ⛵",
-  done: "夥伴完成今天的目標 🎉",
-  chat: "聊天室新訊息 💬",
-  posted: "朋友剛拍了 📸",
-};
+const TOPIC_TITLES: Record<string, string> = localized(() => ({
+  join_request: tr("push.someoneWantsToJoin"),
+  join_approved: tr("push.youreIn"),
+  join_rejected: tr("push.joinRequestUpdate"),
+  quiz: tr("push.aNewQuizFromThe"),
+  friend_posted: tr("push.aFriendJustSnapped"),
+}));
+const TITLES: Record<string, string> = localized(() => ({
+  started: tr("push.aBuddySetOff"),
+  done: tr("push.aBuddyHitTodaysGoal"),
+  chat: tr("push.newChatMessage"),
+  posted: tr("push.aFriendJustSnapped"),
+}));
 
 /** Realtime 讀到的通知 → 橫幅內容（和 send-push 的標題規則相同） */
 function fromRow(n: AppNotification, s: PrototypeState): IncomingPush {
   const poke = n.kind === "nudge" && !!n.senderId;
   const reminder = n.kind === "nudge" && !n.senderId && !n.topic;
-  const name = n.senderId ? (getProfile(s, n.senderId)?.displayName ?? "夥伴") : "夥伴";
-  const title = n.topic ? (TOPIC_TITLES[n.topic] ?? "拍拍") : reminder ? "每日提醒 ⏰" : poke ? `${name} 敲了你一下 👋` : (TITLES[n.kind] ?? "拍拍");
+  const name = n.senderId ? (getProfile(s, n.senderId)?.displayName ?? tr("common.buddy")) : tr("common.buddy");
+  const title = n.topic ? (TOPIC_TITLES[n.topic] ?? tr("common.paipai")) : reminder ? tr("push.dailyReminder") : poke ? tr("push.knockedOnYourDoor", { name }) : (TITLES[n.kind] ?? tr("common.paipai"));
   return {
     id: n.id,
     source: "realtime",
@@ -104,7 +105,7 @@ function fromPush(n: Notifications.Notification): IncomingPush {
     topic: d.topic,
     roomId: d.roomId,
     senderId: d.senderId,
-    title: n.request.content.title ?? "拍拍",
+    title: n.request.content.title ?? tr("common.paipai"),
     body: n.request.content.body ?? "",
     route: routeFor(d),
     channel: d.channel ?? channelFor(d.kind, d.topic, d.senderId),

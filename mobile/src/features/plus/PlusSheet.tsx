@@ -7,12 +7,14 @@ import { Button } from "@/ui/Button";
 import { Mascot } from "@/ui/Mascot";
 import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
+import { useT } from "@/i18n";
 
 /**
  * 「這是 Plus 的功能」小面板（例如免費版按「使用這個相框」）：說明＋「看看 Plus」→ /plus。
  * 不鎖基本功能，只在「更多、更漂亮」的地方出現。
  */
 export function PlusSheet({ open, onClose, title, art, children }: { open: boolean; onClose: () => void; title: string; art?: ReactNode; children?: ReactNode }) {
+  const { tr } = useT();
   return (
     <Sheet open={open} onClose={onClose}>
       <View style={styles.center}>
@@ -20,7 +22,7 @@ export function PlusSheet({ open, onClose, title, art, children }: { open: boole
         <View style={styles.badge}>
           <Sparkles size={13} color={palette.ink900} strokeWidth={2.6} />
           <Text variant="micro" style={{ color: palette.ink900 }}>
-            拍拍 Plus
+            {tr("common.paipaiPlus")}
           </Text>
         </View>
         <Text variant="headline" align="center" style={{ marginTop: 6 }}>
@@ -34,7 +36,7 @@ export function PlusSheet({ open, onClose, title, art, children }: { open: boole
       </View>
       <View style={{ gap: 8, marginTop: 20 }}>
         <Button
-          title="看看 Plus"
+          title={tr("plus.seePlus")}
           variant="sun"
           icon={<Sparkles size={18} color={palette.ink900} />}
           onPress={() => {
@@ -42,7 +44,7 @@ export function PlusSheet({ open, onClose, title, art, children }: { open: boole
             router.push("/plus");
           }}
         />
-        <Button title="先不用" variant="ghost" onPress={onClose} />
+        <Button title={tr("common.notNow")} variant="ghost" onPress={onClose} />
       </View>
     </Sheet>
   );

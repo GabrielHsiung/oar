@@ -10,19 +10,21 @@ import { radii, shadow, useTheme } from "@/theme";
 import { dur } from "@/theme/motion";
 import { EncourageLine, useEncouragePrefs } from "@/ui/EncourageLine";
 import { Text } from "@/ui/Text";
+import { useT } from "@/i18n";
 
 /** 設定 › 每日一句：顯示每日一句、點開看出處（偏好存在裝置），上面是今天的預覽 */
 export default function EncourageScreen() {
+  const { tr, locale } = useT();
   const { c } = useTheme();
   const { userId } = useAuth();
   const [prefs, update] = useEncouragePrefs();
-  const sample = useMemo(() => pickEncouragement("daily", todayKey(), userId ?? "", ""), [userId]);
+  const sample = useMemo(() => pickEncouragement("daily", todayKey(), userId ?? "", ""), [userId, locale]);
 
   return (
-    <SettingsPage title="每日一句">
+    <SettingsPage title={tr("settings.dailyLine")}>
       <Animated.View layout={LinearTransition.duration(dur.base)} style={[styles.preview, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
         <Text variant="micro" style={{ color: c.primaryPressed, letterSpacing: 1 }}>
-          今天的一句
+          {tr("settings.todaysLine")}
         </Text>
         <View style={{ marginTop: 10, minHeight: 44, justifyContent: "center" }}>
           {prefs.enabled ? (
@@ -36,17 +38,17 @@ export default function EncourageScreen() {
           )}
         </View>
         <Text variant="micro" color="textFaint" style={{ marginTop: 10 }}>
-          {prefs.enabled ? (prefs.showVerse ? "點一下看出處" : "出處已隱藏") : "已關閉"}
+          {prefs.enabled ? (prefs.showVerse ? tr("settings.tapToSeeTheSource") : tr("settings.sourceHidden")) : tr("settings.off")}
         </Text>
       </Animated.View>
 
-      <Group footer="計時的時候、抵達的時候、休息的日子，會輕輕出現一句鼓勵的話，每天都不一樣。這些話的意思來自聖經，點一下可以看到原本的經文（和合本）。">
-        <SwitchRow icon={Quote} iconColor={ICON.leaf} title="顯示每日一句" subtitle="在計時、抵達、休息時出現" on={prefs.enabled} onChange={(v) => update({ enabled: v })} />
+      <Group footer={tr("settings.whileYoureTimingWhenYou")}>
+        <SwitchRow icon={Quote} iconColor={ICON.leaf} title={tr("settings.showTheDailyLine")} subtitle={tr("settings.showsUpWhileTimingArriving")} on={prefs.enabled} onChange={(v) => update({ enabled: v })} />
         <SwitchRow
           icon={BookOpen}
           iconColor={ICON.sea}
-          title="點開看出處"
-          subtitle="點一下句子，顯示經文與章節"
+          title={tr("settings.tapToSeeTheSource2")}
+          subtitle={tr("settings.tapALineToSee")}
           on={prefs.showVerse}
           disabled={!prefs.enabled}
           onChange={(v) => update({ showVerse: v })}

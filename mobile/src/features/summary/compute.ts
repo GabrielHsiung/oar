@@ -20,6 +20,7 @@ import {
   type RoomProgress,
 } from "@paipai/core/selectors";
 import type { ActivityLog, ChecklistItem, JournalEntry, PrototypeState, Room } from "@paipai/core/types";
+import { tr } from "@/i18n";
 
 export interface MemberResult {
   member: MemberWithProfile;
@@ -127,7 +128,7 @@ export function journeySummary(s: PrototypeState, roomId: string): JourneySummar
 export function dateRangeText({ room, endKey }: Pick<JourneySummary, "room" | "endKey">): string {
   const start = formatDateFull(room.startDate);
   if (endKey) return `${start} – ${formatDateFull(endKey)}`;
-  return room.status === "ended" ? `${start} 出發 · 不設期限` : `${start} – 進行中`;
+  return room.status === "ended" ? tr("summary.setOffNoEndDate", { start }) : tr("summary.ongoing", { start });
 }
 
 export function totalActiveDays(summary: JourneySummary): number {
@@ -150,9 +151,9 @@ export function totalText({ room, progress }: JourneySummary): string {
 export function cardStats(summary: JourneySummary): { value: string; label: string }[] {
   const { progress, totalDays, members, journalCount } = summary;
   return [
-    { value: `${members.length}`, label: "位夥伴" },
-    { value: `${totalDays}`, label: "天" },
-    progress.enabled ? { value: formatPercent(progress.ratio), label: "完成率" } : { value: `${totalActiveDays(summary)}`, label: "人天行動" },
-    { value: `${summary.photoCount || journalCount}`, label: summary.photoCount ? "張照片" : "篇心得" },
+    { value: `${members.length}`, label: tr("summary.buddies") },
+    { value: `${totalDays}`, label: tr("common.days") },
+    progress.enabled ? { value: formatPercent(progress.ratio), label: tr("summary.completion") } : { value: `${totalActiveDays(summary)}`, label: tr("summary.personDaysOfAction2") },
+    { value: `${summary.photoCount || journalCount}`, label: summary.photoCount ? tr("summary.photos") : tr("summary.reflections3") },
   ];
 }

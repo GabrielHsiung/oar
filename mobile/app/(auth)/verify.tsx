@@ -13,11 +13,13 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 import { useShake } from "@/ui/useShake";
+import { useT } from "@/i18n";
 
 const LEN = 6;
 
 /** 6 格驗證碼：一個隱藏的輸入框＋六個格子；貼上、系統自動填入都可以；滿 6 碼自動送出 */
 export default function Verify() {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { email = "" } = useLocalSearchParams<{ email: string }>();
@@ -63,7 +65,7 @@ export default function Verify() {
   return (
     <Screen edges={["top"]}>
       <View style={styles.topBar}>
-        <PressableScale onPress={() => router.back()} haptic="select" accessibilityLabel="返回" style={styles.back} hitSlop={8}>
+        <PressableScale onPress={() => router.back()} haptic="select" accessibilityLabel={tr("common.back")} style={styles.back} hitSlop={8}>
           <ChevronLeft size={28} color={c.text} />
         </PressableScale>
       </View>
@@ -73,18 +75,18 @@ export default function Verify() {
             <MailCheck size={34} color={palette.leaf600} />
           </View>
           <Text variant="title" align="center" style={{ marginTop: 16 }}>
-            查看信箱
+            {tr("auth.checkYourInbox")}
           </Text>
           <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 6 }} selectable>
             {email}
           </Text>
           <Text variant="caption" color="textMuted" align="center" style={{ marginTop: 18 }}>
-            輸入信中的 6 位數驗證碼
+            {tr("auth.enterThe6DigitCode")}
           </Text>
         </Animated.View>
 
         <Animated.View style={shakeStyle}>
-          <Pressable onPress={() => inputRef.current?.focus()} accessibilityLabel={`驗證碼，已輸入 ${code.length} 碼`} style={styles.boxes}>
+          <Pressable onPress={() => inputRef.current?.focus()} accessibilityLabel={tr("auth.verificationCodeDigitsEntered", { count: code.length })} style={styles.boxes}>
             {Array.from({ length: LEN }, (_, i) => (
               <CodeBox key={i} char={code[i]} active={focused && !busy && i === Math.min(code.length, LEN - 1)} invalid={!!error} />
             ))}
@@ -121,11 +123,11 @@ export default function Verify() {
           </Animated.View>
         )}
 
-        <Button title={busy ? "登入中…" : "登入"} busy={busy} disabled={code.length !== LEN} onPress={() => void submit(code)} style={{ marginTop: 28 }} />
+        <Button title={busy ? tr("auth.signingIn") : tr("auth.signIn")} busy={busy} disabled={code.length !== LEN} onPress={() => void submit(code)} style={{ marginTop: 28 }} />
         <Button
           variant="ghost"
           size="md"
-          title={remaining ? `${remaining} 秒後可以重新寄送` : "重新寄送驗證碼"}
+          title={remaining ? tr("auth.resendInS", { remaining }) : tr("auth.resendCode")}
           icon={<RotateCw size={18} color={remaining ? c.textFaint : c.primary} />}
           disabled={remaining > 0}
           onPress={resend}

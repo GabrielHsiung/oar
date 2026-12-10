@@ -25,6 +25,7 @@ import { Mascot } from "@/ui/Mascot";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
 import { GOAL_TYPE_INFO, STATUS_STICKER, countdownText, exploreStatus, goalText, periodText } from "./meta";
+import { localizeError, useT } from "@/i18n";
 
 const MAX_MESSAGE = 300;
 
@@ -42,6 +43,7 @@ export const RoomPreviewSheet = memo(function RoomPreviewSheet({
   onChanged: () => void;
   onLimit: () => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const actions = useActions();
   const toast = useToast();
@@ -73,13 +75,13 @@ export const RoomPreviewSheet = memo(function RoomPreviewSheet({
     if (!r.ok) {
       haptics.warning();
       if (isRoomLimitError(r.error)) return onLimit();
-      setError(r.error);
+      setError(localizeError(r.error));
       return;
     }
     haptics.success();
     setSent(true);
     setMessage("");
-    toast("已送出申請，房主同意後就會出現在旅程裡");
+    toast(tr("explore.requestSentItllShowUp"));
     onChanged();
   };
 
@@ -92,12 +94,12 @@ export const RoomPreviewSheet = memo(function RoomPreviewSheet({
     const r = actions.cancelJoinRequest(requestId);
     if (!r.ok) {
       haptics.warning();
-      setError(r.error);
+      setError(localizeError(r.error));
       return;
     }
     haptics.light();
     setSent(false);
-    toast("已取消申請");
+    toast(tr("explore.requestCanceled"));
     onChanged();
   };
 
@@ -108,13 +110,13 @@ export const RoomPreviewSheet = memo(function RoomPreviewSheet({
   };
 
   const footer = !room ? null : status === "member" ? (
-    <Button title="進房間" onPress={goRoom} />
+    <Button title={tr("common.goToRoom")} onPress={goRoom} />
   ) : status === "pending" ? (
-    <Button title="取消申請" variant="secondary" onPress={cancel} />
+    <Button title={tr("explore.cancelRequest")} variant="secondary" onPress={cancel} />
   ) : status === "full" ? (
-    <Button title="看看其他房間" variant="secondary" onPress={onClose} />
+    <Button title={tr("explore.seeOtherRooms")} variant="secondary" onPress={onClose} />
   ) : (
-    <Button title={status === "rejected" ? "重新申請" : "申請加入"} busy={busy} onPress={() => void submit()} />
+    <Button title={status === "rejected" ? tr("explore.requestAgain") : tr("explore.requestToJoin")} busy={busy} onPress={() => void submit()} />
   );
 
   const sticker = room && status !== "open" ? STATUS_STICKER[status] : null;
@@ -146,8 +148,7 @@ export const RoomPreviewSheet = memo(function RoomPreviewSheet({
             <View style={styles.owner}>
               <Crown size={14} color={palette.sun700} />
               <Text variant="caption" color="textMuted">
-                {room.ownerName} 開的房間
-              </Text>
+                {tr("explore.hostedBy", { ownerName: room.ownerName })}</Text>
             </View>
           )}
           {!!room.description && (
@@ -157,23 +158,23 @@ export const RoomPreviewSheet = memo(function RoomPreviewSheet({
           )}
 
           <View style={[styles.facts, { backgroundColor: c.surfaceMuted }]}>
-            <Fact icon={<Users size={17} color={c.textMuted} />} text={`${room.memberCount} / ${room.memberLimit} 人${status === "open" && room.memberLimit - room.memberCount <= 2 ? `・只剩 ${room.memberLimit - room.memberCount} 個位子` : ""}`} />
-            <Fact icon={<CalendarDays size={17} color={c.textMuted} />} text={`${periodText(room)}・${countdownText(room)}`} />
+            <Fact icon={<Users size={17} color={c.textMuted} />} text={tr("explore.people2", { memberCount: room.memberCount, memberLimit: room.memberLimit, v: status === "open" && room.memberLimit - room.memberCount <= 2 ? tr("explore.onlySpotsLeft2", { v: room.memberLimit - room.memberCount }) : "" })} />
+            <Fact icon={<CalendarDays size={17} color={c.textMuted} />} text={tr("explore.periodCountdown", { periodText: periodText(room), countdownText: countdownText(room) })} />
             <Fact icon={<Target size={17} color={c.textMuted} />} text={goalText(room)} />
           </View>
 
-          {!!room.mission && <Quote label="我們想一起完成" text={room.mission} emoji="🎯" />}
-          {!!room.motivation && room.motivation !== room.mission && <Quote label="出發的初衷" text={room.motivation} emoji="💛" />}
+          {!!room.mission && <Quote label={tr("explore.whatWeWantToDo")} text={room.mission} emoji="🎯" />}
+          {!!room.motivation && room.motivation !== room.mission && <Quote label={tr("explore.whyWereSettingOff")} text={room.motivation} emoji="💛" />}
 
           {status === "pending" ? (
             <Animated.View entering={FadeIn} style={[styles.state, { backgroundColor: palette.sun100 }]}>
               <Mascot mood="clap" size={56} />
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong" style={{ color: palette.sun700 }}>
-                  已送出，等房主核可
+                  {tr("explore.sentWaitingForTheOwner")}
                 </Text>
                 <Text variant="caption" color="textMuted">
-                  房主同意後會通知你，也會直接出現在旅程裡
+                  {tr("explore.wellLetYouKnowWhen")}
                 </Text>
               </View>
             </Animated.View>
@@ -181,16 +182,16 @@ export const RoomPreviewSheet = memo(function RoomPreviewSheet({
             <Animated.View entering={FadeIn} style={[styles.state, { backgroundColor: palette.leaf50 }]}>
               <Mascot mood="happy" size={56} />
               <Text variant="bodyStrong" style={{ color: palette.leaf600, flex: 1 }}>
-                你已經是這裡的夥伴了
+                {tr("explore.youreAlreadyPartOfThis")}
               </Text>
             </Animated.View>
           ) : status === "full" ? (
             <View style={[styles.state, { backgroundColor: c.surfaceMuted }]}>
               <Mascot mood="sleepy" size={56} />
               <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong">這個房間已經滿員了</Text>
+                <Text variant="bodyStrong">{tr("explore.thisRoomIsFull")}</Text>
                 <Text variant="caption" color="textMuted">
-                  有空位時再來看看，或找找其他房間
+                  {tr("explore.checkBackWhenASpot")}
                 </Text>
               </View>
             </View>
@@ -198,11 +199,11 @@ export const RoomPreviewSheet = memo(function RoomPreviewSheet({
             <View style={{ marginTop: 18 }}>
               {status === "rejected" && (
                 <Text variant="caption" style={[styles.rejected, { backgroundColor: palette.coral100, color: palette.coral700 }]}>
-                  上次的申請沒有通過，可以再說說你的想法、重新申請。
+                  {tr("explore.yourLastRequestWasntAccepted")}
                 </Text>
               )}
               <Text variant="caption" color="textMuted" style={{ fontWeight: "700", marginBottom: 8 }}>
-                想跟房主說的話（選填）
+                {tr("explore.aNoteForTheOwner")}
               </Text>
               <Field
                 inSheet
@@ -211,11 +212,11 @@ export const RoomPreviewSheet = memo(function RoomPreviewSheet({
                 onChangeText={setMessage}
                 maxLength={MAX_MESSAGE}
                 counter={message.length}
-                placeholder="例如：我也想養成晨讀習慣，會每天打卡！"
-                accessibilityLabel="申請訊息"
+                placeholder={tr("explore.eGIWantTo")}
+                accessibilityLabel={tr("explore.requestMessage")}
               />
               <Text variant="micro" color="textFaint" style={{ marginTop: 22, fontWeight: "500" }}>
-                房主核可後就會加入；你也可以隨時取消申請
+                {tr("explore.youllJoinOnceTheOwner")}
               </Text>
             </View>
           )}

@@ -13,7 +13,7 @@ import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring } from "react-native-reanimated";
 import { Check, Ellipsis, Lock, Pause, Play, Plus, SkipForward, X } from "lucide-react-native";
 import { todayKey } from "@paipai/core/dates";
-import { formatAmount, formatMinutes, formatNumber } from "@paipai/core/format";
+import { formatAmount, formatMinutes, formatNumber, unitLabel } from "@paipai/core/format";
 import { scheduleLabel, type TaskDayProgress } from "@paipai/core/selectors";
 import type { ChecklistItem, ID, Task, TaskRecord, TaskSession } from "@paipai/core/types";
 import { ElapsedText } from "@/features/camera/ElapsedText";
@@ -24,6 +24,7 @@ import { dur, spring } from "@/theme/motion";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { shortDate } from "./schedule";
+import { useT } from "@/i18n";
 
 export interface TaskCardHandlers {
   start: (task: Task) => void;
@@ -62,6 +63,7 @@ export interface TaskCardModel {
 }
 
 export const TaskCard = memo(function TaskCard({ m, h, accent, offsetMs, stateRef }: { m: TaskCardModel; h: TaskCardHandlers; accent: string; offsetMs: number; stateRef: { itemDone: (item: ChecklistItem) => boolean } }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const { task, progress: p } = m;
   const running = !!m.session;
@@ -72,9 +74,9 @@ export const TaskCard = memo(function TaskCard({ m, h, accent, offsetMs, stateRe
   const records = p.records.filter((r) => !m.hiddenRecords.has(r.id));
 
   const sub = [
-    task.ownerId === null ? "大家的" : task.isPrivate ? "🔒 只有我" : null,
-    task.onlyDate ? (task.onlyDate === todayKey() ? "今天就好" : `${shortDate(task.onlyDate)} 這天`) : scheduleLabel(task) !== "每天" ? scheduleLabel(task) : null,
-    task.countsTowardRoom ? "算進共同進度" : null,
+    task.ownerId === null ? tr("roomTasks.everyones") : task.isPrivate ? tr("roomTasks.justMe") : null,
+    task.onlyDate ? (task.onlyDate === todayKey() ? tr("roomTasks.justToday") : tr("roomTasks.just", { shortDate: shortDate(task.onlyDate) })) : scheduleLabel(task, "zh-Hant") !== "每天" /* i18n-exempt: compares core output */ ? scheduleLabel(task) : null,
+    task.countsTowardRoom ? tr("roomTasks.countsTowardSharedProgress") : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -97,7 +99,7 @@ export const TaskCard = memo(function TaskCard({ m, h, accent, offsetMs, stateRe
           )}
         </View>
         {kind === "time" && !m.readOnly && !m.future && !m.busyElsewhere && <PomoModeSwitch taskId={task.id} session={m.session} dark={dark} />}
-        <PressableScale haptic="select" onPress={() => h.menu(task)} hitSlop={10} accessibilityLabel={`${task.title} 更多`} style={styles.more}>
+        <PressableScale haptic="select" onPress={() => h.menu(task)} hitSlop={10} accessibilityLabel={tr("roomTasks.more", { title: task.title })} style={styles.more}>
           <Ellipsis size={20} color={muted} />
         </PressableScale>
       </View>
@@ -107,10 +109,9 @@ export const TaskCard = memo(function TaskCard({ m, h, accent, offsetMs, stateRe
       {kind === "check" && <CheckBody m={m} h={h} />}
       {kind === "checklist" && <ChecklistBody m={m} h={h} accent={accent} itemDone={stateRef.itemDone} />}
       {kind === "free" && (
-        <PressableScale disabled={m.readOnly} onPress={() => h.note(task)} haptic="light" scaleTo={0.98} style={[styles.freeBtn, { backgroundColor: c.surfaceMuted }]} accessibilityLabel="寫下今天做了什麼">
+        <PressableScale disabled={m.readOnly} onPress={() => h.note(task)} haptic="light" scaleTo={0.98} style={[styles.freeBtn, { backgroundColor: c.surfaceMuted }]} accessibilityLabel={tr("roomTasks.writeWhatYouDidToday")}>
           <Text variant="callout" color="textMuted">
-            ✍️ 寫下{m.date === todayKey() ? "今天" : "這天"}做了什麼
-          </Text>
+            {tr("roomTasks.writeWhatYouDid", { v: m.date === todayKey() ? tr("common.today") : tr("roomTasks.thatDay") })}</Text>
         </PressableScale>
       )}
 
@@ -124,7 +125,7 @@ export const TaskCard = memo(function TaskCard({ m, h, accent, offsetMs, stateRe
                 {r.recordSource === "timer" ? " ⏱️" : ""}
               </Text>
               {!m.readOnly && (
-                <PressableScale haptic="select" hitSlop={10} onPress={() => h.deleteRecord(r, task)} accessibilityLabel="刪除這筆紀錄">
+                <PressableScale haptic="select" hitSlop={10} onPress={() => h.deleteRecord(r, task)} accessibilityLabel={tr("roomTasks.deleteThisRecord")}>
                   <X size={16} color={muted} />
                 </PressableScale>
               )}
@@ -152,6 +153,7 @@ function RoundButton({ onPress, color, label, children, size = 64, disabled }: {
 }
 
 function TimeBody({ m, h, accent, offsetMs, fg, muted }: { m: TaskCardModel; h: TaskCardHandlers; accent: string; offsetMs: number; fg: string; muted: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const { task, progress: p, session } = m;
   const target = p.target;
@@ -166,15 +168,15 @@ function TimeBody({ m, h, accent, offsetMs, fg, muted }: { m: TaskCardModel; h: 
         </Text>
         {target > 0 && <Bar ratio={ratio} color={p.done ? palette.leaf500 : accent} />}
         {!m.readOnly && (
-          <PressableScale haptic="select" onPress={() => h.number(task, "minutes")} hitSlop={8} style={{ alignSelf: "flex-start", marginTop: 8 }} accessibilityLabel="補登時間">
+          <PressableScale haptic="select" onPress={() => h.number(task, "minutes")} hitSlop={8} style={{ alignSelf: "flex-start", marginTop: 8 }} accessibilityLabel={tr("roomTasks.logPastTime")}>
             <Text variant="caption" style={{ color: accent, fontWeight: "700" }}>
-              ＋ 補登時間
+              {tr("roomTasks.logPastTime2")}
             </Text>
           </PressableScale>
         )}
       </View>
       {!m.readOnly && (
-        <RoundButton onPress={() => h.start(task)} color={m.busyElsewhere ? c.textFaint : palette.sun400} label={m.busyElsewhere ? "還有其他任務在計時" : "開始"}>
+        <RoundButton onPress={() => h.start(task)} color={m.busyElsewhere ? c.textFaint : palette.sun400} label={m.busyElsewhere ? tr("roomTasks.anotherTaskIsAlreadyTiming") : tr("roomTasks.start")}>
           {m.busyElsewhere ? <Lock size={22} color="#fff" /> : <Play size={26} color={palette.ink900} fill={palette.ink900} style={{ marginLeft: 3 }} />}
         </RoundButton>
       )}
@@ -184,6 +186,7 @@ function TimeBody({ m, h, accent, offsetMs, fg, muted }: { m: TaskCardModel; h: 
 
 /** 計時中（一般或番茄）：番茄時大數字＝這一階段的倒數，下面一列看輪數、開設定、跳過休息 */
 function RunningTime({ m, h, session, offsetMs, fg, muted }: { m: TaskCardModel; h: TaskCardHandlers; session: TaskSession; offsetMs: number; fg: string; muted: string }) {
+  const { tr } = useT();
   const { task, progress: p } = m;
   const pomo = usePomodoro(session);
   const [sheet, setSheet] = useState(false);
@@ -196,27 +199,27 @@ function RunningTime({ m, h, session, offsetMs, fg, muted }: { m: TaskCardModel;
       <View style={styles.timeRow}>
         <View style={{ flex: 1 }}>
           <Text variant="micro" style={{ color: resting ? palette.leaf300 : paused ? palette.sun400 : palette.coral400 }}>
-            {pst ? (pst.phase === "work" ? `🍅 第 ${pst.round} 輪${paused ? "・暫停" : "・專注中"}` : pst.phase === "break" ? "☕ 休息中" : "休息結束了") : paused ? "⏸ 休息一下" : "● 前進中"}
+            {pst ? (pst.phase === "work" ? tr("roomTasks.round", { round: pst.round, v: paused ? tr("roomTasks.paused") : tr("roomTasks.focusing") }) : pst.phase === "break" ? tr("roomTasks.onABreak") : tr("roomTasks.breaksOver")) : paused ? tr("roomTasks.takingABreak") : tr("roomTasks.onTheMove")}
           </Text>
           {pst ? <PomoCountdown state={pst} session={session} offsetMs={pomo.offsetMs} style={big} /> : <ElapsedText session={session} offsetMs={offsetMs} style={big} />}
           <Text variant="caption" style={{ color: muted }}>
-            {pst ? "已專注 " : ""}
+            {pst ? tr("roomTasks.focused") : ""}
             {pst ? <ElapsedText session={session} offsetMs={offsetMs} style={{ color: muted, fontSize: 13, lineHeight: 18 }} /> : null}
-            {pst ? " · " : ""}今天已累積 {formatMinutes(p.value)}
+            {pst ? " · " : ""}{tr("roomTasks.todaySoFar")} {formatMinutes(p.value)}
           </Text>
         </View>
         {resting ? (
-          <PressableScale onPress={pomo.nextRound} haptic={false} style={[styles.smallRound, { backgroundColor: palette.sun400 }]} accessibilityLabel="開始下一輪">
+          <PressableScale onPress={pomo.nextRound} haptic={false} style={[styles.smallRound, { backgroundColor: palette.sun400 }]} accessibilityLabel={tr("common.startNextRound")}>
             <SkipForward size={20} color={palette.ink900} />
           </PressableScale>
         ) : (
-          <PressableScale onPress={paused ? h.resume : h.pause} haptic="light" style={[styles.smallRound, { backgroundColor: "rgba(255,255,255,0.14)" }]} accessibilityLabel={paused ? "繼續" : "暫停"}>
+          <PressableScale onPress={paused ? h.resume : h.pause} haptic="light" style={[styles.smallRound, { backgroundColor: "rgba(255,255,255,0.14)" }]} accessibilityLabel={paused ? tr("common.continue") : tr("roomTasks.pause")}>
             {paused ? <Play size={20} color="#fff" fill="#fff" /> : <Pause size={20} color="#fff" fill="#fff" />}
           </PressableScale>
         )}
-        <RoundButton onPress={() => h.finish(task)} color={palette.coral400} label="抵達">
+        <RoundButton onPress={() => h.finish(task)} color={palette.coral400} label={tr("common.arrived")}>
           <Text variant="bodyStrong" style={{ color: "#fff" }}>
-            抵達
+            {tr("common.arrived")}
           </Text>
         </RoundButton>
       </View>
@@ -242,6 +245,7 @@ function Bar({ ratio, color }: { ratio: number; color: string }) {
 }
 
 function QuantityBody({ m, h, accent }: { m: TaskCardModel; h: TaskCardHandlers; accent: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const { task, progress: p } = m;
   const cumulative = task.inputMode === "cumulative";
@@ -254,33 +258,33 @@ function QuantityBody({ m, h, accent }: { m: TaskCardModel; h: TaskCardHandlers;
         onPress={() => h.number(task, cumulative ? "cumulative" : "amount", m.cumulative)}
         scaleTo={0.97}
         style={{ flex: 1 }}
-        accessibilityLabel={`${cumulative ? "做到第" : "今天"} ${shown} ${task.unit}，點一下輸入數字`}
+        accessibilityLabel={tr("roomTasks.tapToEnterANumber", { v: cumulative ? tr("roomTasks.reached") : tr("common.today"), shown, unit: unitLabel(task.unit, shown) })}
       >
         <Text variant="micro" color="textMuted">
-          {cumulative ? "做到第" : "今天"}
+          {cumulative ? tr("roomTasks.reached") : tr("common.today")}
         </Text>
         <Text tabular style={{ fontSize: 34, lineHeight: 40, fontWeight: "800", color: c.text }}>
           {formatNumber(shown)}
-          <Text variant="callout" color="textMuted">{` ${task.unit}`}</Text>
+          <Text variant="callout" color="textMuted">{` ${unitLabel(task.unit, shown)}`}</Text>
         </Text>
         {!cumulative && p.target > 0 && (
           <>
             <Text variant="caption" color="textMuted">
-              目標 {formatAmount(p.target, task.unit)}
+              {tr("roomTasks.goal", { amount: formatAmount(p.target, task.unit) })}
             </Text>
             <Bar ratio={p.target ? p.value / p.target : 0} color={p.done ? palette.leaf500 : accent} />
           </>
         )}
         {!m.readOnly && (
           <Text variant="caption" style={{ color: accent, fontWeight: "700", marginTop: 6 }}>
-            點數字直接輸入
+            {tr("roomTasks.tapTheNumberToType")}
           </Text>
         )}
       </PressableScale>
       {!m.readOnly && (
-        <RoundButton onPress={() => h.plusOne(task)} color={accent} label={`加 1 ${task.unit}`}>
+        <RoundButton onPress={() => h.plusOne(task)} color={accent} label={tr("roomTasks.add1", { unit: unitLabel(task.unit, 1) })}>
           <Text variant="headline" style={{ color: "#fff" }}>
-            ＋1
+            {tr("roomTasks.plusOne")}
           </Text>
         </RoundButton>
       )}
@@ -289,6 +293,7 @@ function QuantityBody({ m, h, accent }: { m: TaskCardModel; h: TaskCardHandlers;
 }
 
 function CheckBody({ m, h }: { m: TaskCardModel; h: TaskCardHandlers }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const done = m.progress.done;
@@ -301,7 +306,7 @@ function CheckBody({ m, h }: { m: TaskCardModel; h: TaskCardHandlers }) {
   return (
     <View style={styles.checkRow}>
       <Text variant="callout" color="textMuted" style={{ flex: 1 }}>
-        {done ? "做到了，真棒！" : m.future ? "到那天再打勾" : "做了就打勾"}
+        {done ? tr("roomTasks.youDidItAwesome") : m.future ? tr("roomTasks.checkItOffOnThe") : tr("common.checkItOffWhenDone")}
       </Text>
       <PressableScale onPress={press} disabled={m.readOnly} haptic={false} scaleTo={1} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={m.task.title}>
         <Animated.View style={[styles.bigCheck, { backgroundColor: done ? palette.leaf500 : c.surfaceMuted, borderColor: done ? palette.leaf500 : c.line }, style]}>
@@ -313,6 +318,7 @@ function CheckBody({ m, h }: { m: TaskCardModel; h: TaskCardHandlers }) {
 }
 
 function ChecklistBody({ m, h, accent, itemDone }: { m: TaskCardModel; h: TaskCardHandlers; accent: string; itemDone: (item: ChecklistItem) => boolean }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const items = m.progress.checklist?.items ?? [];
   const locked = m.readOnly || (m.daily && m.future);
@@ -321,12 +327,11 @@ function ChecklistBody({ m, h, accent, itemDone }: { m: TaskCardModel; h: TaskCa
     <View style={{ marginTop: 10 }}>
       {m.progress.checklist && m.progress.checklist.total > 0 && (
         <Text variant="caption" color="textMuted" style={{ marginBottom: 6 }}>
-          {m.progress.checklist.completed} / {m.progress.checklist.total} 項
-        </Text>
+          {tr("roomTasks.items", { completed: m.progress.checklist.completed, total: m.progress.checklist.total })}</Text>
       )}
       {items.length === 0 && (
         <Text variant="callout" color="textMuted" style={{ paddingVertical: 6 }}>
-          {m.plan ? "這天沒有排項目" : "還沒有項目"}
+          {m.plan ? tr("roomTasks.nothingScheduledThisDay") : tr("roomTasks.noItemsYet")}
         </Text>
       )}
       {items.map((item) => {
@@ -352,12 +357,12 @@ function ChecklistBody({ m, h, accent, itemDone }: { m: TaskCardModel; h: TaskCa
               </Text>
               {(item.planDate || item.userId === null) && (
                 <Text variant="micro" color="textFaint">
-                  {[item.planDate ? `📅 ${shortDate(item.planDate)}` : null, item.userId === null && m.task.ownerId === null ? "大家的" : null].filter(Boolean).join(" · ")}
+                  {[item.planDate ? `📅 ${shortDate(item.planDate)}` : null, item.userId === null && m.task.ownerId === null ? tr("roomTasks.everyones") : null].filter(Boolean).join(" · ")}
                 </Text>
               )}
             </View>
             {m.canEditItem(item) && (
-              <PressableScale haptic="select" hitSlop={10} onPress={() => h.itemMenu(item)} accessibilityLabel={`${item.title} 更多`}>
+              <PressableScale haptic="select" hitSlop={10} onPress={() => h.itemMenu(item)} accessibilityLabel={tr("roomTasks.more", { title: item.title })}>
                 <Ellipsis size={18} color={c.textFaint} />
               </PressableScale>
             )}
@@ -365,10 +370,10 @@ function ChecklistBody({ m, h, accent, itemDone }: { m: TaskCardModel; h: TaskCa
         );
       })}
       {canAdd && (
-        <PressableScale haptic="light" onPress={() => h.addItem(m.task, m.daily)} style={styles.addItem} accessibilityLabel="新增項目">
+        <PressableScale haptic="light" onPress={() => h.addItem(m.task, m.daily)} style={styles.addItem} accessibilityLabel={tr("roomTasks.addItem")}>
           <Plus size={18} color={accent} />
           <Text variant="callout" style={{ color: accent, fontWeight: "700" }}>
-            新增項目
+            {tr("roomTasks.addItem")}
           </Text>
         </PressableScale>
       )}

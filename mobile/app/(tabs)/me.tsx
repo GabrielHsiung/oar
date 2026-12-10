@@ -28,7 +28,7 @@ import { bestStreak, getMyRooms, getProfile, myBlockedPeople, snapFeed, type Fee
 import { selectState, useData, useSync } from "@/data/store";
 import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
 import { usePlan } from "@/features/settings/hooks";
-import { LANGUAGE_LABEL, nudgeSummary, timezoneSummary, useHapticsPref, useLanguagePref } from "@/features/settings/prefs";
+import { nudgeSummary, timezoneSummary, useHapticsPref } from "@/features/settings/prefs";
 import { RatingSheet, SignOutSheet } from "@/features/settings/sheets";
 import { Group, ICON, Row, SwitchRow } from "@/features/settings/ui";
 import { OwnPostSheet } from "@/features/social/OwnPostSheet";
@@ -46,6 +46,7 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Screen } from "@/ui/Screen";
 import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
+import { LOCALES, useLanguagePref, useLocale, useT } from "@/i18n";
 
 const GRID_GAP = 6;
 const go = (href: string) => router.push(href as Href);
@@ -55,6 +56,7 @@ const go = (href: string) => router.push(href as Href);
  * 分組清單、iOS 風圓角群組，細節一律 push（右滑返回），會改到東西的動作先用面板確認。危險的動作放最下面。
  */
 export default function MeScreen() {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -64,6 +66,7 @@ export default function MeScreen() {
   const sync = useSync();
   const { isPlus, until } = usePlan();
   const [lang] = useLanguagePref();
+  const langLabel = lang === "system" ? tr("language.system") : LOCALES[lang].meta.nativeName;
   const [hapticsOn, setHapticsOn] = useHapticsPref();
   const [encourage] = useEncouragePrefs();
   const [sheet, setSheet] = useState<"signout" | "rating" | "streak" | null>(null);
@@ -87,7 +90,7 @@ export default function MeScreen() {
 
   const cell = (width - space.page * 2 - GRID_GAP * 2) / 3;
   const me = view?.me ?? null;
-  const name = me?.displayName || session?.user.email?.split("@")[0] || "我";
+  const name = me?.displayName || session?.user.email?.split("@")[0] || tr("common.me");
   const frame = getFrame(me?.frame);
   const email = session?.user.email ?? null;
   const version = Constants.expoConfig?.version ?? "0.1.0";
@@ -99,11 +102,11 @@ export default function MeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text variant="title" accessibilityRole="header" style={{ marginBottom: 14, marginLeft: 4 }}>
-          我
+          {tr("common.me")}
         </Text>
 
         {/* 個人卡 */}
-        <PressableScale onPress={() => go("/settings/profile")} scaleTo={0.98} haptic="light" accessibilityLabel={`${name}，編輯個人資料`}>
+        <PressableScale onPress={() => go("/settings/profile")} scaleTo={0.98} haptic="light" accessibilityLabel={tr("me.editProfile", { name })}>
           <Card style={styles.profile}>
             {view ? (
               <Animated.View entering={FadeIn.duration(dur.base)} style={styles.profileRow}>
@@ -120,7 +123,7 @@ export default function MeScreen() {
                     {name}
                   </Text>
                   <Text variant="caption" color={me?.bio ? "textMuted" : "textFaint"} numberOfLines={2}>
-                    {me?.bio || "寫一句話介紹自己"}
+                    {me?.bio || tr("me.writeALineAboutYourself")}
                   </Text>
                 </View>
                 <View style={[styles.edit, { backgroundColor: c.primarySoft }]}>
@@ -144,12 +147,12 @@ export default function MeScreen() {
           <Stat
             emoji="🔥"
             value={view?.best.days}
-            label="最長連續"
-            unit="天"
+            label={tr("me.bestStreak")}
+            unit={tr("common.days")}
             onPress={view?.best.roomId ? () => setSheet("streak") : undefined}
           />
-          <Stat emoji="📷" value={view?.photoCount} label="照片" unit="張" onPress={view?.photoCount ? () => go("/settings/photos") : undefined} />
-          <Stat emoji="⛵" value={view?.rooms} label="旅程" unit="個" onPress={view ? () => router.navigate("/rooms") : undefined} />
+          <Stat emoji="📷" value={view?.photoCount} label={tr("common.photos")} unit={tr("me.photosUnit")} onPress={view?.photoCount ? () => go("/settings/photos") : undefined} />
+          <Stat emoji="⛵" value={view?.rooms} label={tr("common.journeys")} unit={tr("me.journeysUnit")} onPress={view ? () => router.navigate("/rooms") : undefined} />
         </View>
 
         {/* 還沒送出（有才出現） */}
@@ -162,20 +165,19 @@ export default function MeScreen() {
               }}
               scaleTo={0.98}
               haptic={false}
-              accessibilityLabel={`${sync.pending} 筆還沒送出，點一下重試`}
+              accessibilityLabel={tr("me.notSentYetTapTo", { pending: sync.pending })}
               style={[styles.pending, { backgroundColor: c.surface }, shadow("card", c.shadow)]}
             >
               <CloudOff size={20} color={c.textMuted} />
               <View style={{ flex: 1 }}>
                 <Text variant="callout" style={{ fontWeight: "700" }}>
-                  {sync.pending} 筆還沒送出
-                </Text>
+                  {tr("me.notSentYet", { pending: sync.pending })}</Text>
                 <Text variant="caption" color="textMuted" numberOfLines={1}>
-                  {!sync.online ? "離線中，連上網路就會自動送出" : sync.syncing ? "正在送出…" : "網路不太穩，先幫你存著"}
+                  {!sync.online ? tr("me.offlineItllSendOnceYoure") : sync.syncing ? tr("me.sending") : tr("me.connectionsShakySoWereHolding")}
                 </Text>
               </View>
               <Text variant="callout" style={{ color: c.primary, fontWeight: "800" }}>
-                重試
+                {tr("me.retry")}
               </Text>
             </PressableScale>
           </Animated.View>
@@ -184,12 +186,12 @@ export default function MeScreen() {
         {/* 我的照片 */}
         <View style={styles.sectionHead}>
           <Text variant="section" color="textMuted">
-            我的照片
+            {tr("me.myPhotos")}
           </Text>
           {view && view.photoCount > 9 ? (
-            <PressableScale onPress={() => go("/settings/photos")} haptic="select" hitSlop={8} style={styles.seeAll} accessibilityLabel="看全部照片">
+            <PressableScale onPress={() => go("/settings/photos")} haptic="select" hitSlop={8} style={styles.seeAll} accessibilityLabel={tr("me.seeAllPhotos")}>
               <Text variant="caption" style={{ color: c.primaryPressed, fontWeight: "700" }}>
-                看全部
+                {tr("common.seeAll")}
               </Text>
               <ChevronRight size={16} color={c.primaryPressed} />
             </PressableScale>
@@ -199,7 +201,7 @@ export default function MeScreen() {
           <Card style={styles.noPhotos}>
             <Mascot mood="sleepy" size={64} />
             <Text variant="callout" color="textMuted" style={{ flex: 1 }}>
-              還沒有照片，按下面的快門拍第一張吧！
+              {tr("me.noPhotosYetTapThe")}
             </Text>
           </Card>
         ) : (
@@ -207,7 +209,7 @@ export default function MeScreen() {
             {(view?.photos ?? Array.from({ length: 6 }, () => null)).map((p, i) =>
               p ? (
                 <Animated.View key={p.id} entering={reduce ? undefined : FadeIn.duration(dur.base).delay(Math.min(i, 5) * 30)}>
-                  <PressableScale onPress={() => setPost(p)} scaleTo={0.95} haptic="light" accessibilityLabel={p.caption || "我的照片"} style={[styles.tile, { width: cell, height: cell }]}>
+                  <PressableScale onPress={() => setPost(p)} scaleTo={0.95} haptic="light" accessibilityLabel={p.caption || tr("me.myPhotos")} style={[styles.tile, { width: cell, height: cell }]}>
                     <PhotoImage photoRef={p.photo} recyclingKey={p.id} style={StyleSheet.absoluteFill} />
                   </PressableScale>
                 </Animated.View>
@@ -221,57 +223,57 @@ export default function MeScreen() {
         {/* Plus */}
         {isPlus ? (
           <Group>
-            <Row icon={Sparkles} iconColor={ICON.ink} title="拍拍 Plus" subtitle={until ? `會員到 ${until}・謝謝你支持拍拍 💛` : "謝謝你支持拍拍 💛"} onPress={() => go("/plus")} />
+            <Row icon={Sparkles} iconColor={ICON.ink} title={tr("common.paipaiPlus")} subtitle={until ? tr("me.memberUntilThanksForSupporting", { until }) : tr("me.thanksForSupportingPaipai")} onPress={() => go("/plus")} />
           </Group>
         ) : (
           <PlusCard />
         )}
 
-        <Group title="通知">
-          <Row icon={Bell} iconColor={ICON.coral} title="通知與敲一下" value={me ? nudgeSummary(me.nudgeGapSeconds) : undefined} onPress={() => go("/settings/notifications")} />
+        <Group title={tr("me.notifications")}>
+          <Row icon={Bell} iconColor={ICON.coral} title={tr("me.notificationsKnocks")} value={me ? nudgeSummary(me.nudgeGapSeconds) : undefined} onPress={() => go("/settings/notifications")} />
         </Group>
 
-        <Group title="外觀">
+        <Group title={tr("me.appearance")}>
           <Row
             icon={ImageIcon}
             iconColor={ICON.sun}
-            title="我的相框"
-            value={isPlus ? (frame?.name ?? "不使用") : undefined}
+            title={tr("common.myPhotoFrame")}
+            value={isPlus ? (frame?.name ?? tr("me.none")) : undefined}
             trailing={isPlus ? undefined : <PlusChip />}
             onPress={() => go("/settings/frame")}
           />
-          <Row icon={Quote} iconColor={ICON.leaf} title="每日一句" value={encourage.enabled ? "開啟" : "關閉"} onPress={() => go("/settings/encourage")} />
-          <SwitchRow icon={Vibrate} iconColor={ICON.sea} title="觸感回饋" subtitle={hapticsOn ? "按下去會輕輕震一下" : "已關閉震動"} on={hapticsOn}
+          <Row icon={Quote} iconColor={ICON.leaf} title={tr("me.dailyLine")} value={encourage.enabled ? tr("me.on") : tr("common.off")} onPress={() => go("/settings/encourage")} />
+          <SwitchRow icon={Vibrate} iconColor={ICON.sea} title={tr("me.haptics")} subtitle={hapticsOn ? tr("me.aGentleBuzzWhenYou") : tr("me.vibrationOff")} on={hapticsOn}
             onChange={(v) => {
               setHapticsOn(v);
               if (v) haptics.light();
             }}
           />
-          <Row icon={Globe} iconColor={ICON.sea} title="語言" value={LANGUAGE_LABEL[lang]} onPress={() => go("/settings/language")} />
-          <Row icon={Clock3} iconColor={ICON.sky} title="時區" value={timezoneSummary(me?.timezone)} onPress={() => go("/settings/timezone")} />
+          <Row icon={Globe} iconColor={ICON.sea} title={tr("me.language")} value={langLabel} onPress={() => go("/settings/language")} />
+          <Row icon={Clock3} iconColor={ICON.sky} title={tr("me.timeZone")} value={timezoneSummary(me?.timezone)} onPress={() => go("/settings/timezone")} />
         </Group>
 
-        <Group title="隱私與安全">
-          <Row icon={Ban} iconColor={ICON.gray} title="已封鎖的人" value={view ? (view.blocked ? `${view.blocked} 人` : "沒有") : undefined} onPress={() => go("/settings/blocked")} />
+        <Group title={tr("me.privacySafety")}>
+          <Row icon={Ban} iconColor={ICON.gray} title={tr("me.blockedPeople")} value={view ? (view.blocked ? tr("me.blockedCount", { blocked: view.blocked }) : tr("me.none2")) : undefined} onPress={() => go("/settings/blocked")} />
         </Group>
 
-        <Group title="支援">
-          <Row icon={Star} iconColor={ICON.sun} title="給拍拍評分" onPress={() => setSheet("rating")} chevron={false} />
-          <Row icon={MessageSquareHeart} iconColor={ICON.leaf} title="意見回饋／回報問題" onPress={() => go("/settings/feedback")} />
-          <Row icon={Info} iconColor={ICON.gray} title="關於拍拍" value={`版本 ${version}`} onPress={() => go("/settings/about")} />
+        <Group title={tr("me.support")}>
+          <Row icon={Star} iconColor={ICON.sun} title={tr("me.ratePaipai")} onPress={() => setSheet("rating")} chevron={false} />
+          <Row icon={MessageSquareHeart} iconColor={ICON.leaf} title={tr("me.feedbackReportAProblem")} onPress={() => go("/settings/feedback")} />
+          <Row icon={Info} iconColor={ICON.gray} title={tr("me.aboutPaipai")} value={tr("me.version", { version })} onPress={() => go("/settings/about")} />
         </Group>
 
-        <Group title="帳號">
-          <Row icon={KeyRound} iconColor={ICON.sea} title="登入方式" subtitle={email ?? undefined} onPress={() => go("/settings/account")} />
-          <Row icon={LogOut} iconColor={ICON.gray} title="登出" onPress={() => setSheet("signout")} chevron={false} />
+        <Group title={tr("me.account")}>
+          <Row icon={KeyRound} iconColor={ICON.sea} title={tr("me.signInMethod")} subtitle={email ?? undefined} onPress={() => go("/settings/account")} />
+          <Row icon={LogOut} iconColor={ICON.gray} title={tr("me.signOut")} onPress={() => setSheet("signout")} chevron={false} />
         </Group>
 
-        <Group footer="刪除後，你的資料會永久消失。">
-          <Row title="刪除帳號" tone="center-danger" onPress={() => go("/settings/delete-account")} />
+        <Group footer={tr("me.onceDeletedYourDataIs")}>
+          <Row title={tr("me.deleteAccount")} tone="center-danger" onPress={() => go("/settings/delete-account")} />
         </Group>
 
         <Text variant="micro" color="textFaint" align="center" style={{ marginTop: 26 }}>
-          拍拍 Paipai · {version}
+          {tr("me.paipai", { version })}
         </Text>
       </ScrollView>
 
@@ -284,6 +286,7 @@ export default function MeScreen() {
 }
 
 const Stat = memo(function Stat({ emoji, value, label, unit, onPress }: { emoji: string; value: number | undefined; label: string; unit: string; onPress?: () => void }) {
+  useLocale();
   const body = (
     <Card style={styles.stat} padded={false}>
       <Text style={{ fontSize: 20 }}>{emoji}</Text>
@@ -324,19 +327,20 @@ function PlusChip() {
 
 /** 未訂閱：黃色漸層卡「拍拍 Plus：更多旅程、我的相框」 */
 function PlusCard() {
+  const { tr } = useT();
   return (
-    <PressableScale onPress={() => go("/plus")} scaleTo={0.98} haptic="light" accessibilityLabel="拍拍 Plus：更多旅程、特別主題、我的相框" style={[styles.plusCard, shadow("card", palette.sun700)]}>
+    <PressableScale onPress={() => go("/plus")} scaleTo={0.98} haptic="light" accessibilityLabel={tr("me.paipaiPlusMoreJourneysSpecial")} style={[styles.plusCard, shadow("card", palette.sun700)]}>
       <LinearGradient colors={["#ffe066", palette.sun400, "#ffb800"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radii.card }]} />
       <Mascot mood="happy" size={58} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Text variant="bodyStrong" style={{ color: palette.ink900 }}>
-            拍拍 Plus
+            {tr("common.paipaiPlus")}
           </Text>
           <Sparkles size={15} color={palette.ink900} />
         </View>
         <Text variant="caption" style={{ color: "rgba(23,35,49,0.75)" }}>
-          更多旅程、特別主題、我的相框
+          {tr("me.moreJourneysSpecialThemesMy")}
         </Text>
       </View>
       <View style={styles.plusGo}>

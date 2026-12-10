@@ -14,6 +14,7 @@ import { dur } from "@/theme/motion";
 import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
+import { useT } from "@/i18n";
 
 /**
  * 設定 › 通知與敲一下：
@@ -23,6 +24,7 @@ import { useToast } from "@/ui/Toast";
  * 切換即存（樂觀），Toast 說明設定了什麼。
  */
 export default function NotificationsScreen() {
+  const { tr } = useT();
   const toast = useToast();
   const { state, me, actions } = useMe();
   const [editing, setEditing] = useState<string | null>(null);
@@ -52,10 +54,10 @@ export default function NotificationsScreen() {
   const editingRoom = rooms?.find((x) => x.room.id === editing) ?? null;
 
   return (
-    <SettingsPage title="通知與敲一下">
+    <SettingsPage title={tr("settings.notificationsKnocks")}>
       <PushSettingsGroup />
 
-      <Group title="被敲一下" inset={18} footer="朋友在限時動態或朋友列可以敲你一下 👋 對方不會知道你設定了多久。">
+      <Group title={tr("settings.knocks")} inset={18} footer={tr("settings.friendsCanKnockOnYour")}>
         {me
           ? NUDGE_GAPS.map((g) => (
               <ChoiceRow
@@ -63,7 +65,7 @@ export default function NotificationsScreen() {
                 title={g.label}
                 subtitle={g.value === gap ? g.hint : undefined}
                 selected={g.value === gap}
-                onSelect={() => save({ nudgeGapSeconds: g.value }, g.value === -1 ? "已關閉敲一下" : `已設定：${g.short}`)}
+                onSelect={() => save({ nudgeGapSeconds: g.value }, g.value === -1 ? tr("settings.knocksTurnedOff") : tr("settings.set", { short: g.short }))}
               />
             ))
           : [0, 1, 2, 3, 4].map((i) => (
@@ -77,31 +79,31 @@ export default function NotificationsScreen() {
         <SwitchRow
           icon={off ? Hand : BellRing}
           iconColor={push && !off ? ICON.leaf : ICON.gray}
-          title="被敲時推播通知我"
-          subtitle={off ? "目前不接受敲一下" : push ? (device ? "手機會跳通知" : "開啟上面的「推播到這台裝置」後，手機就會跳通知") : "只留在 App 的通知裡"}
+          title={tr("settings.sendAPushWhenSomeone")}
+          subtitle={off ? tr("settings.notAcceptingKnocksRightNow") : push ? (device ? tr("settings.yourPhoneWillGetA") : tr("settings.turnOnPushToThis")) : tr("settings.onlyInTheAppsNotifications")}
           on={push && !off}
           disabled={off || !me}
-          onChange={(v) => save({ nudgePush: v }, v ? "被敲時會推播通知你" : "被敲時不推播，只留在通知裡")}
+          onChange={(v) => save({ nudgePush: v }, v ? tr("settings.youllGetAPushWhen") : tr("settings.noPushForKnocksJust"))}
         />
       </Group>
 
       <Animated.View layout={LinearTransition.duration(dur.base)}>
         {rooms === null ? (
-          <Group title="每日提醒">
+          <Group title={tr("common.dailyReminder")}>
             <View style={{ height: 54, justifyContent: "center", paddingHorizontal: 18 }}>
               <Skeleton width="60%" height={16} />
             </View>
           </Group>
         ) : rooms.length > 0 ? (
           <Animated.View entering={FadeIn.duration(dur.fast)} exiting={FadeOut.duration(dur.fast)}>
-            <Group title="每日提醒" footer="每個旅程可以設不同的時間；那天還沒有紀錄才會提醒你。">
+            <Group title={tr("common.dailyReminder")} footer={tr("settings.eachJourneyCanHaveIts")}>
               {rooms.map(({ room, time }) => (
                 <Row
                   key={room.id}
                   icon={AlarmClock}
                   iconColor={time ? ICON.leaf : ICON.gray}
                   title={room.name}
-                  value={time ? clockLabel(time) : "關閉"}
+                  value={time ? clockLabel(time) : tr("common.off")}
                   onPress={() => setEditing(room.id)}
                 />
               ))}
@@ -109,7 +111,7 @@ export default function NotificationsScreen() {
           </Animated.View>
         ) : (
           <Text variant="caption" color="textMuted" style={{ marginTop: 22, marginHorizontal: 16 }}>
-            加入旅程後，可以在這裡設定每個旅程的每日提醒。
+            {tr("settings.onceYouJoinAJourney")}
           </Text>
         )}
       </Animated.View>

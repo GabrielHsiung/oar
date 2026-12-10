@@ -49,6 +49,7 @@ import { SafetySheet } from "@/features/social/SafetySheet";
 import { postTime } from "@/features/social/time";
 import { LiveCard } from "./LiveCard";
 import { isSeen, markSeen, storyQueue, useFriends, type Friend } from "./useFriends";
+import { useLocale, useT } from "@/i18n";
 
 const PHOTO_MS = 5000;
 const LIVE_MS = 8000;
@@ -69,6 +70,7 @@ function firstUnseen(f: Friend, isMe: boolean): number {
 }
 
 export function StoryViewer({ startUserId }: { startUserId: string }) {
+  const { tr } = useT();
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -351,7 +353,7 @@ export function StoryViewer({ startUserId }: { startUserId: string }) {
     return <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.black }]} />;
   }
 
-  const name = friend.userId === myId ? "我" : (friend.profile?.displayName ?? "朋友");
+  const name = friend.userId === myId ? tr("common.me") : (friend.profile?.displayName ?? tr("common.friend"));
   const post = slide.kind === "photo" ? slide.post : null;
   const mineHeart = post && state ? reactionsOf(state, post.kind, post.id).find((r) => r.mine)?.emoji === "❤️" : false;
   const isMe = friend.userId === myId;
@@ -368,7 +370,7 @@ export function StoryViewer({ startUserId }: { startUserId: string }) {
       return false;
     }
     haptics.light();
-    toast("回覆送出了 ✨");
+    toast(tr("stories.replySent"));
     Keyboard.dismiss();
     return true;
   };
@@ -430,7 +432,7 @@ export function StoryViewer({ startUserId }: { startUserId: string }) {
                   <ReplyInput
                     ref={inputRef}
                     key={post.id}
-                    placeholder={`回覆${name}…`}
+                    placeholder={tr("stories.replyTo", { name })}
                     onFocus={() => setTyping(true)}
                     onBlur={() => setTyping(false)}
                     onSend={sendReply}
@@ -439,11 +441,11 @@ export function StoryViewer({ startUserId }: { startUserId: string }) {
                   <View style={{ flex: 1 }} />
                 )}
                 {post && (
-                  <PressableScale haptic={false} scaleTo={0.8} onPress={heart} hitSlop={6} style={styles.iconBtn} accessibilityLabel={mineHeart ? "收回愛心" : "送一顆愛心"}>
+                  <PressableScale haptic={false} scaleTo={0.8} onPress={heart} hitSlop={6} style={styles.iconBtn} accessibilityLabel={mineHeart ? tr("stories.takeBackHeart") : tr("stories.sendAHeart")}>
                     <Heart size={26} strokeWidth={2.2} color={mineHeart ? palette.coral400 : palette.white} fill={mineHeart ? palette.coral400 : "transparent"} />
                   </PressableScale>
                 )}
-                {!typing && <PokeButton variant="glass" target={{ userId: friend.userId, roomIds: friend.roomIds, session: friend.session }} name={friend.profile?.displayName ?? "朋友"} />}
+                {!typing && <PokeButton variant="glass" target={{ userId: friend.userId, roomIds: friend.roomIds, session: friend.session }} name={friend.profile?.displayName ?? tr("common.friend")} />}
               </>
             )}
           </Animated.View>
@@ -455,7 +457,7 @@ export function StoryViewer({ startUserId }: { startUserId: string }) {
           open={sheet === "safety"}
           onClose={() => setSheet(null)}
           userId={friend.userId}
-          name={friend.profile?.displayName ?? "朋友"}
+          name={friend.profile?.displayName ?? tr("common.friend")}
           target={post ? { kind: "post", id: post.id, roomId: post.roomId } : undefined}
         />
       )}
@@ -466,6 +468,7 @@ export function StoryViewer({ startUserId }: { startUserId: string }) {
 
 /** 3D 方塊的一面：相對位置 d = k − x/W ∈ [−1, 1]，繞共用的那條邊轉 d×90° */
 const CubePage = memo(function CubePage({ k, x, W, reduce, children }: { k: number; x: SharedValue<number>; W: number; reduce: boolean; children: React.ReactNode }) {
+  useLocale();
   const style = useAnimatedStyle(() => {
     const d = k - x.value / W;
     if (reduce) return { transform: [{ translateX: d * W }], opacity: 1 - Math.min(1, Math.abs(d)) * 0.3 };
@@ -510,9 +513,10 @@ const StoryPage = memo(function StoryPage({
   onClose: () => void;
   onMore: () => void;
 }) {
+  const { tr } = useT();
   const slide = slides[at];
   const size = Math.min(W, H * 0.62);
-  const name = friend.userId === myId ? "我" : (friend.profile?.displayName ?? "朋友");
+  const name = friend.userId === myId ? tr("common.me") : (friend.profile?.displayName ?? tr("common.friend"));
   const time = slide?.kind === "photo" ? postTime(slide.post.createdAt) : slide ? postTime(slide.session.startTime) : "";
   return (
     <View style={styles.page}>
@@ -540,7 +544,7 @@ const StoryPage = memo(function StoryPage({
           </View>
         )}
         {slide?.kind === "live" && (
-          <LiveCard session={slide.session} task={friend.sessionTask} userId={friend.userId} roomIds={friend.roomIds} name={friend.profile?.displayName ?? "朋友"} active={active} size={size} />
+          <LiveCard session={slide.session} task={friend.sessionTask} userId={friend.userId} roomIds={friend.roomIds} name={friend.profile?.displayName ?? tr("common.friend")} active={active} size={size} />
         )}
       </View>
 
@@ -568,11 +572,11 @@ const StoryPage = memo(function StoryPage({
             )}
           </View>
           {slide?.kind === "photo" && (
-            <PressableScale haptic="light" hitSlop={10} onPress={onMore} style={styles.headBtn} accessibilityLabel={friend.userId === myId ? "更多" : "檢舉或封鎖"}>
+            <PressableScale haptic="light" hitSlop={10} onPress={onMore} style={styles.headBtn} accessibilityLabel={friend.userId === myId ? tr("stories.more") : tr("common.reportOrBlock")}>
               <Ellipsis size={22} color={palette.white} />
             </PressableScale>
           )}
-          <PressableScale haptic="light" hitSlop={10} onPress={onClose} style={styles.headBtn} accessibilityLabel="關閉">
+          <PressableScale haptic="light" hitSlop={10} onPress={onClose} style={styles.headBtn} accessibilityLabel={tr("common.off")}>
             <X size={24} color={palette.white} />
           </PressableScale>
         </View>
@@ -604,6 +608,7 @@ const ReplyInput = memo(function ReplyInput({
   onBlur: () => void;
   onSend: (t: string) => boolean;
 }) {
+  const { tr } = useT();
   const [text, setText] = useState("");
   const can = text.trim().length > 0;
   return (
@@ -633,7 +638,7 @@ const ReplyInput = memo(function ReplyInput({
             if (onSend(text)) setText("");
           }}
           style={styles.replySend}
-          accessibilityLabel="送出"
+          accessibilityLabel={tr("common.send")}
         >
           <ArrowUp size={18} strokeWidth={2.8} color={palette.ink900} />
         </PressableScale>
@@ -644,6 +649,7 @@ const ReplyInput = memo(function ReplyInput({
 
 /** 自己的限時動態：底部顯示誰回應了 */
 function MyStoryFooter({ post }: { post: FeedPost | null }) {
+  const { tr } = useT();
   const { state } = useSocialStore();
   if (!post || !state) return <View style={{ flex: 1, height: 44 }} />;
   const rs = reactionsOf(state, post.kind, post.id);
@@ -652,7 +658,7 @@ function MyStoryFooter({ post }: { post: FeedPost | null }) {
     <View style={styles.mine}>
       <Text style={{ fontSize: 18 }}>{rs.slice(0, 3).map((r) => r.emoji).join("") || "✨"}</Text>
       <Text variant="callout" style={{ color: palette.white, fontWeight: "600" }}>
-        {total ? `${total} 個回應` : "還沒有人回應"}
+        {total ? tr("stories.reactions", { total }) : tr("stories.noReactionsYet")}
       </Text>
     </View>
   );

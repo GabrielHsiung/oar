@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { Button } from "@/ui/Button";
 import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
+import { useT } from "@/i18n";
 
 /**
  * 抵達時不到 1 分鐘（docs/RN-UX.md §5.1）：先問。預設「繼續計時」；「取消這次出發」不留紀錄。
@@ -17,17 +18,18 @@ export const ConfirmShortSheet = memo(function ConfirmShortSheet({
   onKeep: () => void;
   onCancelTimer: () => void;
 }) {
+  const { tr } = useT();
   return (
     <Sheet open={open} onClose={onKeep}>
       <Text variant="headline" style={{ marginBottom: 6 }}>
-        才出發不到 1 分鐘，要怎麼辦？
+        {tr("camera.lessThanAMinuteSince")}
       </Text>
       <Text variant="callout" color="textMuted" style={{ marginBottom: 18 }}>
-        不到 1 分鐘的計時不會存成紀錄。
+        {tr("camera.timersUnderAMinuteArent")}
       </Text>
       <View style={{ gap: 10 }}>
-        <Button title="繼續計時" onPress={onKeep} />
-        <Button title="取消這次出發" variant="secondary" onPress={onCancelTimer} />
+        <Button title={tr("common.keepTiming")} onPress={onKeep} />
+        <Button title={tr("camera.cancelThisTrip")} variant="secondary" onPress={onCancelTimer} />
       </View>
     </Sheet>
   );

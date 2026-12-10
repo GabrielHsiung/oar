@@ -9,8 +9,9 @@ import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
 import { PokeButton } from "./PokeButton";
 import type { PokeTarget } from "./poke";
+import { localized, tr, useT } from "@/i18n";
 
-export const QUICK_POKES = ["一起出發吧！", "加油 🔥", "想你了 👋"] as const;
+export const QUICK_POKES = localized(() => [tr("social.letsSetOffTogether"), tr("social.youGotThis"), tr("social.missYou")] as const);
 
 export interface PokePerson extends PokeTarget {
   profile: Profile | undefined;
@@ -25,21 +26,22 @@ export interface PokePerson extends PokeTarget {
  * 從朋友列「今天還沒拍」的人（虛線環）直接打開；不是長按。
  */
 export const PokeSheet = memo(function PokeSheet({ person, onClose }: { person: PokePerson | null; onClose: () => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const [body, setBody] = useState<string | null>(null);
   const [last, setLast] = useState<PokePerson | null>(person);
   if (person && person !== last) setLast(person);
   const p = person ?? last;
-  const name = p?.profile?.displayName ?? "朋友";
+  const name = p?.profile?.displayName ?? tr("common.friend");
 
   const status = (() => {
     if (!p) return "";
     if (p.session) {
       const min = Math.floor(sessionElapsedSeconds(p.session) / 60);
-      return `${p.sessionTask?.title ?? "任務"} 前進中 ${min} 分`;
+      return tr("social.onTheMoveMin", { v: p.sessionTask?.title ?? tr("common.tasks"), min });
     }
-    if (p.todayCount) return `今天拍了 ${p.todayCount} 張`;
-    return "還沒拍";
+    if (p.todayCount) return tr("social.photosToday", { todayCount: p.todayCount });
+    return tr("social.noPhotosYet");
   })();
 
   return (

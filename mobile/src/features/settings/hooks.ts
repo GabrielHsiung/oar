@@ -1,3 +1,5 @@
+import { formatFullDate } from "@/i18n/format";
+import { useLocale } from "@/i18n";
 import { useMemo } from "react";
 import { planOf } from "@paipai/core/plans";
 import { getProfile } from "@paipai/core/selectors";
@@ -15,13 +17,14 @@ export function useMe() {
 /** 我的方案：isPlus、到期日（「2027/1/31」） */
 export function usePlan() {
   const { me } = useMe();
+  const locale = useLocale();
   return useMemo(() => {
     const isPlus = planOf(me) === "plus";
     let until: string | null = null;
     if (isPlus && me?.planUntil) {
       const d = new Date(me.planUntil);
-      if (!Number.isNaN(d.getTime())) until = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+      if (!Number.isNaN(d.getTime())) until = formatFullDate(d);
     }
     return { isPlus, until };
-  }, [me]);
+  }, [me, locale]);
 }

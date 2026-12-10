@@ -6,8 +6,8 @@ import Animated, { FadeInDown, Extrapolation, interpolate, useAnimatedScrollHand
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Check, Minus, Sparkles, X } from "lucide-react-native";
-import { FRAMES } from "@paipai/core/frames";
-import { PLANS, PLUS_PERKS } from "@paipai/core/plans";
+import { framesFor } from "@paipai/core/frames";
+import { PLANS, plusPerks } from "@paipai/core/plans";
 import { PURCHASES_READY, PLUS_PRICES, purchasePlus, restorePurchases, type PlusPeriod } from "@/features/plus/purchase";
 import { SHOWCASE_THEMES, ThemeArt, type ThemeId } from "@/features/plus/themes";
 import { usePlan } from "@/features/settings/hooks";
@@ -21,18 +21,19 @@ import { Mascot } from "@/ui/Mascot";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
+import { localized, tr, useT } from "@/i18n";
 
 const free = PLANS.free.limits;
 const plus = PLANS.plus.limits;
 /** 免費版 vs Plus：數字都從 PLANS 來 */
-const COMPARE: { label: string; free: string | boolean; plus: string | boolean }[] = [
-  { label: "同時進行的旅程", free: `${free.maxActiveRooms} 個`, plus: `${plus.maxActiveRooms} 個` },
-  { label: "房間人數上限", free: `${free.maxMembers} 人`, plus: `${plus.maxMembers} 人` },
-  { label: "特別房間主題", free: free.premiumThemes, plus: plus.premiumThemes },
-  { label: "我的相框", free: free.photoFrames, plus: plus.photoFrames },
-  { label: "特別表情與頭像框", free: free.premiumReactions, plus: plus.premiumReactions },
-  { label: "進階設定", free: free.advancedSettings, plus: plus.advancedSettings },
-];
+const COMPARE: { label: string; free: string | boolean; plus: string | boolean }[] = localized(() => [
+  { label: tr("plus.journeysAtOnce"), free: tr("plus.roomsCount", { maxActiveRooms: free.maxActiveRooms }), plus: tr("plus.roomsCount", { maxActiveRooms: plus.maxActiveRooms }) },
+  { label: tr("plus.roomSize"), free: tr("plus.people", { maxMembers: free.maxMembers }), plus: tr("plus.people", { maxMembers: plus.maxMembers }) },
+  { label: tr("plus.specialRoomThemes"), free: free.premiumThemes, plus: plus.premiumThemes },
+  { label: tr("common.myPhotoFrame"), free: free.photoFrames, plus: plus.photoFrames },
+  { label: tr("plus.specialReactionsAvatarRings"), free: free.premiumReactions, plus: plus.premiumReactions },
+  { label: tr("plus.advancedSettings"), free: free.advancedSettings, plus: plus.advancedSettings },
+]);
 const FRAME_BG: ThemeId[] = ["sunset", "ocean", "sakura", "aurora", "starry", "sunset"];
 const HERO_H = 300;
 
@@ -42,6 +43,7 @@ const HERO_H = 300;
  * 原則：免費版完整好用，Plus 是「更多、更漂亮」。
  */
 export default function PlusScreen() {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const toast = useToast();
@@ -67,7 +69,7 @@ export default function PlusScreen() {
     setBusy(false);
     if (r.ok) {
       haptics.success();
-      toast("歡迎加入 Plus 💛");
+      toast(tr("plus.welcomeToPlus"));
       return;
     }
     if (r.reason !== "cancelled") {
@@ -78,7 +80,7 @@ export default function PlusScreen() {
 
   const restore = async () => {
     const r = await restorePurchases();
-    toast(r.ok ? "已恢復購買 ✨" : r.message);
+    toast(r.ok ? tr("plus.purchasesRestored") : r.message);
   };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/me"));
@@ -102,17 +104,17 @@ export default function PlusScreen() {
             </View>
             <View style={styles.titleRow}>
               <Text variant="title" style={{ color: "#fff" }}>
-                拍拍 Plus
+                {tr("common.paipaiPlus")}
               </Text>
               <Sparkles size={22} color={palette.sun400} strokeWidth={2.4} />
             </View>
             <Text variant="callout" style={{ color: "rgba(255,255,255,0.85)", marginTop: 4 }}>
-              更多旅程、更大的房間、更漂亮的畫面
+              {tr("plus.moreJourneysBiggerRoomsPrettier")}
             </Text>
             <View style={[styles.status, { backgroundColor: isPlus ? palette.sun400 : "rgba(255,255,255,0.18)" }]}>
               {isPlus && <Sparkles size={14} color={palette.ink900} />}
               <Text variant="caption" style={{ color: isPlus ? palette.ink900 : "#fff", fontWeight: "800" }}>
-                {isPlus ? (until ? `Plus 到 ${until}` : "你是 Plus 會員") : "你目前是免費版"}
+                {isPlus ? (until ? tr("plus.plusUntil", { until }) : tr("plus.youreAPlusMember")) : tr("plus.youreOnFree")}
               </Text>
             </View>
           </View>
@@ -120,9 +122,9 @@ export default function PlusScreen() {
 
         <View style={{ paddingHorizontal: space.page }}>
           {/* 權益 */}
-          <SectionTitle>Plus 多了什麼</SectionTitle>
+          <SectionTitle>{tr("plus.whatYouGetWithPlus")}</SectionTitle>
           <Card padded={false} style={{ paddingVertical: 4 }}>
-            {PLUS_PERKS.map((p, i) => (
+            {plusPerks().map((p, i) => (
               <Animated.View
                 key={p.title}
                 entering={reduce ? undefined : FadeInDown.duration(dur.base).delay(Math.min(i, 5) * 30)}
@@ -146,7 +148,7 @@ export default function PlusScreen() {
 
         {/* 特別主題 */}
         <View style={{ paddingHorizontal: space.page }}>
-          <SectionTitle>特別房間主題</SectionTitle>
+          <SectionTitle>{tr("plus.specialRoomThemes")}</SectionTitle>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={128 + 12} contentContainerStyle={styles.hScroll}>
           {SHOWCASE_THEMES.map((t) => (
@@ -166,10 +168,10 @@ export default function PlusScreen() {
 
         {/* 我的相框 */}
         <View style={{ paddingHorizontal: space.page }}>
-          <SectionTitle>我的相框</SectionTitle>
+          <SectionTitle>{tr("common.myPhotoFrame")}</SectionTitle>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={128 + 12} contentContainerStyle={styles.hScroll}>
-          {FRAMES.map((f, i) => (
+          {framesFor().map((f, i) => (
             <View key={f.id} style={{ width: 128 }}>
               <View style={[styles.frameCard, shadow("card", c.shadow)]}>
                 <ThemeArt theme={FRAME_BG[i % FRAME_BG.length]} style={StyleSheet.absoluteFill} />
@@ -182,18 +184,18 @@ export default function PlusScreen() {
           ))}
         </ScrollView>
         <Text variant="caption" color="textMuted" style={{ marginTop: 8, marginHorizontal: space.page + 4 }}>
-          選一個相框，朋友看到你的每一張照片都會套上。
+          {tr("plus.pickAFrameAndFriends")}
         </Text>
 
         {/* 比較表 */}
         <View style={{ paddingHorizontal: space.page }}>
-          <SectionTitle>免費版與 Plus</SectionTitle>
+          <SectionTitle>{tr("plus.freeVsPlus")}</SectionTitle>
           <Card padded={false} style={{ overflow: "hidden" }}>
             <View style={styles.cmpRow}>
               <View style={{ flex: 1 }} />
               <View style={styles.cmpCol}>
                 <Text variant="caption" color="textMuted" style={{ fontWeight: "800" }}>
-                  免費版
+                  {tr("plus.free")}
                 </Text>
               </View>
               <View style={[styles.cmpCol, styles.cmpPlus, { borderTopLeftRadius: 14, borderTopRightRadius: 14 }]}>
@@ -218,13 +220,13 @@ export default function PlusScreen() {
             ))}
           </Card>
           <Text variant="caption" color="textMuted" style={{ marginTop: 10, marginHorizontal: 4, lineHeight: 19 }}>
-            免費版就能完整使用拍拍：建房、計時、拍照、日誌、回顧都不限。Plus 是給想要更多、更漂亮的人。
+            {tr("plus.freeGivesYouAllOf")}
           </Text>
           {isPlus && (
             <View style={styles.thanks}>
               <Sparkles size={16} color={palette.sun700} />
               <Text variant="callout" style={{ fontWeight: "700" }}>
-                謝謝你支持拍拍 💛
+                {tr("plus.thanksForSupportingPaipai")}
               </Text>
             </View>
           )}
@@ -232,14 +234,14 @@ export default function PlusScreen() {
       </Animated.ScrollView>
 
       {/* 關閉 */}
-      <PressableScale onPress={close} haptic="select" hitSlop={8} accessibilityLabel="關閉" style={[styles.close, { top: insets.top + 10 }]}>
+      <PressableScale onPress={close} haptic="select" hitSlop={8} accessibilityLabel={tr("common.off")} style={[styles.close, { top: insets.top + 10 }]}>
         <X size={20} color="#fff" strokeWidth={2.6} />
       </PressableScale>
 
       {/* 購買列 */}
       {!isPlus && (
         <View style={[styles.buyBar, { backgroundColor: c.surface, paddingBottom: insets.bottom + 10 }, shadow("float", c.shadow)]}>
-          <View style={[styles.periods, { backgroundColor: c.surfaceMuted }]} accessibilityRole="radiogroup" accessibilityLabel="方案">
+          <View style={[styles.periods, { backgroundColor: c.surfaceMuted }]} accessibilityRole="radiogroup" accessibilityLabel={tr("plus.plan")}>
             {(Object.keys(PLUS_PRICES) as PlusPeriod[]).map((p) => {
               const on = p === period;
               const info = PLUS_PRICES[p];
@@ -250,7 +252,7 @@ export default function PlusScreen() {
                   onPress={() => setPeriod(p)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
-                  accessibilityLabel={`${info.label}${info.note ? `，${info.note}` : ""}`}
+                  accessibilityLabel={`${info.label}${info.note ? tr("plus.commaNote", { note: info.note }) : ""}`}
                   style={[styles.period, on && [{ backgroundColor: c.surface }, shadow("press", c.shadow)]]}
                 >
                   <Text variant="callout" style={{ fontWeight: on ? "800" : "600", color: on ? c.text : c.textMuted }}>
@@ -269,7 +271,7 @@ export default function PlusScreen() {
             })}
           </View>
           <Button
-            title={PURCHASES_READY ? "升級 Plus" : "即將推出"}
+            title={PURCHASES_READY ? tr("plus.upgradeToPlus") : tr("plus.comingSoon")}
             variant={PURCHASES_READY ? "sun" : "secondary"}
             busy={busy}
             icon={<Sparkles size={18} color={PURCHASES_READY ? palette.ink900 : palette.sun700} />}
@@ -279,7 +281,7 @@ export default function PlusScreen() {
           <View style={styles.links}>
             <PressableScale haptic="select" onPress={() => void restore()} hitSlop={6}>
               <Text variant="caption" color="textMuted" style={{ fontWeight: "700" }}>
-                恢復購買
+                {tr("plus.restorePurchases")}
               </Text>
             </PressableScale>
             <Text variant="caption" color="textFaint">
@@ -287,7 +289,7 @@ export default function PlusScreen() {
             </Text>
             <PressableScale haptic="select" onPress={close} hitSlop={6}>
               <Text variant="caption" color="textMuted" style={{ fontWeight: "700" }}>
-                先不用
+                {tr("common.notNow")}
               </Text>
             </PressableScale>
           </View>
@@ -306,9 +308,10 @@ function SectionTitle({ children }: { children: string }) {
 }
 
 function Cell({ v, strong }: { v: string | boolean; strong?: boolean }) {
+  const { tr } = useT();
   const { c } = useTheme();
-  if (v === true) return <Check size={18} color={strong ? palette.sun400 : c.success} strokeWidth={3} accessibilityLabel="有" />;
-  if (v === false) return <Minus size={16} color={c.textFaint} accessibilityLabel="沒有" />;
+  if (v === true) return <Check size={18} color={strong ? palette.sun400 : c.success} strokeWidth={3} accessibilityLabel={tr("plus.yes")} />;
+  if (v === false) return <Minus size={16} color={c.textFaint} accessibilityLabel={tr("plus.no")} />;
   return (
     <Text variant="callout" tabular style={{ fontWeight: "800", color: strong ? "#fff" : c.text }}>
       {v}

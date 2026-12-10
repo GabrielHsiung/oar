@@ -5,6 +5,7 @@ import { createPendingPhotos } from "@paipai/core/store/pending-photos";
 import { isPendingRef } from "@paipai/core/store/outbox-core";
 import { outboxStorage } from "@/data/local";
 import { supabase } from "./supabase";
+import { tr } from "@/i18n";
 
 /**
  * 照片（和網頁版 src/lib/photos.ts 同一套參照規則）：
@@ -75,8 +76,8 @@ const subscribeLocal = (l: () => void) => {
  */
 export async function savePendingPhoto(localUri: string, roomId: string): Promise<string> {
   const userId = photoUser ?? (await supabase.auth.getSession()).data.session?.user.id ?? null;
-  if (!userId) throw new Error("請先登入。");
-  if (!roomId) throw new Error("要先選一個旅程。");
+  if (!userId) throw new Error(tr("system.pleaseSignInFirst"));
+  if (!roomId) throw new Error(tr("system.pickAJourneyFirst"));
   const id = randomUUID();
   const dest = new File(outboxDir(), `${id}.jpg`);
   const src = new File(localUri);

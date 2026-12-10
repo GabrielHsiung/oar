@@ -4,6 +4,7 @@
  * 但計算規則必須與這裡一致。
  */
 import { addDays, diffDays, eachDay, fromDateKey, journeyLength, todayKey } from "./dates";
+import { coreLocale, coreMessages, fill, plural, type CoreLocale } from "./i18n";
 import type {
   ISOTime,
   ActivityLog,
@@ -429,19 +430,19 @@ export function isScheduledOn(task: Task, date: DateKey): boolean {
 }
 
 /** 排程的人話：「每天」「平日」「週一、三、五」「一週 3 天」 */
-export function scheduleLabel(task: Task): string {
+export function scheduleLabel(task: Task, locale: CoreLocale = coreLocale()): string {
+  const t = coreMessages(locale).schedule;
   if (task.onlyDate) {
     const [, m, d] = task.onlyDate.split("-").map(Number);
     return `${m}/${d}`;
   }
-  if (task.timesPerWeek) return `一週 ${task.timesPerWeek} 天`;
+  if (task.timesPerWeek) return plural(t.timesPerWeek, task.timesPerWeek, locale);
   const d = [...task.scheduleDays].sort();
-  if (!d.length || d.length === 7) return "每天";
-  if (d.join() === "1,2,3,4,5") return "平日";
-  if (d.join() === "0,6") return "週末";
-  const names = ["日", "一", "二", "三", "四", "五", "六"];
+  if (!d.length || d.length === 7) return t.everyDay;
+  if (d.join() === "1,2,3,4,5") return t.weekdays;
+  if (d.join() === "0,6") return t.weekend;
   const order = [1, 2, 3, 4, 5, 6, 0].filter((x) => d.includes(x));
-  return `週${order.map((x) => names[x]).join("、")}`;
+  return fill(t.days, { days: order.map((x) => t.dayNames[x]).join(t.joiner) });
 }
 
 /** 那天所在的一週（週一到週日） */

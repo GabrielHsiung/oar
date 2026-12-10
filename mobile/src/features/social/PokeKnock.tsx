@@ -39,6 +39,7 @@ import { Mascot } from "@/ui/Mascot";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { knockHaptic } from "./PokeButton";
+import { useT } from "@/i18n";
 
 const SHOW_MS = 5000;
 
@@ -84,6 +85,7 @@ const KnockCard = memo(function KnockCard({
   onOpen: (p: IncomingPush) => void;
   onClose: () => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -91,7 +93,8 @@ const KnockCard = memo(function KnockCard({
     const st = selectState(s);
     return st && item.senderId ? (getProfile(st, item.senderId) ?? null) : null;
   });
-  const name = sender?.displayName ?? "朋友";
+  const name = sender?.displayName ?? tr("common.friend");
+  // i18n-exempt: the server writes the default knock body in Chinese
   const message = item.body && !/敲了你一下/.test(item.body) ? item.body : "";
 
   // 進場：從上面掉下來（spring.bouncy）；拖曳：往上跟手，超過 40pt 或甩上去就關
@@ -165,8 +168,8 @@ const KnockCard = memo(function KnockCard({
             haptic={false}
             style={styles.row}
             accessibilityRole="button"
-            accessibilityLabel={`${name} 敲了你一下${message ? `，${message}` : ""}`}
-            accessibilityHint={item.route ? "點兩下打開相機" : undefined}
+            accessibilityLabel={tr("social.knockedOnYourDoor", { name, v: message ? tr("social.commaMessage", { message }) : "" })}
+            accessibilityHint={item.route ? tr("social.doubleTapToOpenThe") : undefined}
           >
             <View style={styles.sealBox}>
               <Animated.View style={[styles.seal, sealStyle]}>
@@ -177,15 +180,14 @@ const KnockCard = memo(function KnockCard({
             </View>
             <View style={styles.text}>
               <Text variant="callout" style={{ fontWeight: "800" }} numberOfLines={1}>
-                {name} 敲了你一下 👋
-              </Text>
+                {tr("social.knockedOnYourDoor2", { name })}</Text>
               <Text variant="caption" color="textMuted" numberOfLines={2}>
-                {message || "點一下，拍一張回應吧"}
+                {message || tr("social.tapToSnapAReply")}
               </Text>
             </View>
             {sender && <Avatar profile={sender} size={36} ring={c.surface} />}
           </PressableScale>
-          <PressableScale onPress={onClose} haptic={false} scaleTo={0.9} style={styles.close} accessibilityRole="button" accessibilityLabel="關閉" hitSlop={10}>
+          <PressableScale onPress={onClose} haptic={false} scaleTo={0.9} style={styles.close} accessibilityRole="button" accessibilityLabel={tr("common.off")} hitSlop={10}>
             <X size={16} color={c.textFaint} strokeWidth={2.4} />
           </PressableScale>
         </Animated.View>
@@ -196,6 +198,7 @@ const KnockCard = memo(function KnockCard({
 
 /** 「叩」字泡泡：從海豹頭上冒出、往上飄、淡掉 */
 function KnockBubble({ k, dx, left }: { k: SharedValue<number>; dx: number; left: number }) {
+  const { tr } = useT();
   const style = useAnimatedStyle(() => ({
     opacity: k.value === 0 ? 0 : k.value < 0.2 ? k.value * 5 : 1 - (k.value - 0.2) / 0.8,
     transform: [{ translateY: -22 * k.value }, { translateX: dx * k.value }, { scale: 0.6 + 0.5 * Math.min(1, k.value * 3) }],
@@ -203,7 +206,7 @@ function KnockBubble({ k, dx, left }: { k: SharedValue<number>; dx: number; left
   return (
     <Animated.View pointerEvents="none" style={[styles.knock, { left }, style]}>
       <Text variant="micro" style={styles.knockText}>
-        叩
+        {tr("social.knock2")}
       </Text>
     </Animated.View>
   );

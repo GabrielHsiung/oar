@@ -23,6 +23,7 @@ import { ElapsedText } from "./ElapsedText";
 import { EncourageLine } from "@/ui/EncourageLine";
 import { PhotoImage } from "./PhotoImage";
 import { PomoCountdown, PomodoroSheet, PomoStrip, usePomodoro } from "@/features/pomodoro";
+import { useT } from "@/i18n";
 
 /**
  * 計時中疊在方框上（docs/RN-UX.md §5.1）：相機照常開著（要拍抵達照）。
@@ -46,6 +47,7 @@ export const RunningOverlay = memo(function RunningOverlay({
   offsetMs: number;
   onToggle: () => void;
 }) {
+  const { tr } = useT();
   const running = session.status === "running";
   const pomo = usePomodoro(session);
   const [pomoSheet, setPomoSheet] = useState(false);
@@ -77,7 +79,7 @@ export const RunningOverlay = memo(function RunningOverlay({
       <PressableScale
         onPress={resting ? pomo.nextRound : onToggle}
         haptic={resting ? false : "light"}
-        accessibilityLabel={resting ? "開始下一輪" : running ? "暫停計時" : "繼續計時"}
+        accessibilityLabel={resting ? tr("common.startNextRound") : running ? tr("camera.pauseTimer") : tr("common.keepTiming")}
         style={[styles.toggle, resting && { backgroundColor: palette.sun400 }]}
       >
         {resting ? (
@@ -88,7 +90,7 @@ export const RunningOverlay = memo(function RunningOverlay({
           <Play size={16} color={palette.white} fill={palette.white} />
         )}
         <Text variant="caption" style={{ color: resting ? palette.ink900 : palette.white, fontWeight: "700" }}>
-          {resting ? "下一輪" : running ? "暫停" : "繼續"}
+          {resting ? tr("camera.nextRound") : running ? tr("camera.pause") : tr("common.continue")}
         </Text>
       </PressableScale>
 
@@ -98,13 +100,13 @@ export const RunningOverlay = memo(function RunningOverlay({
           <Text variant="callout" numberOfLines={1} style={[styles.onPhoto, { fontWeight: "600" }]}>
             {pst
               ? pst.phase === "work"
-                ? `${title} · 🍅 第 ${pst.round} 輪${running ? "" : "（暫停）"}`
+                ? tr("camera.round", { title, round: pst.round, v: running ? "" : tr("camera.paused") })
                 : pst.phase === "break"
-                  ? `${title} · ☕ 休息一下`
-                  : `${title} · 休息結束了`
+                  ? tr("camera.takeABreak", { title })
+                  : tr("camera.breaksOver", { title })
               : running
-                ? `${title} · 前進中`
-                : `${title} · 暫停中`}
+                ? tr("camera.onTheMove", { title })
+                : tr("camera.paused2", { title })}
           </Text>
         </View>
         {pst ? (
@@ -112,7 +114,7 @@ export const RunningOverlay = memo(function RunningOverlay({
             <PomoCountdown state={pst} session={session} offsetMs={pomo.offsetMs} style={[styles.big, styles.onPhoto]} />
             <View style={styles.pomoSub} pointerEvents="none">
               <Text variant="caption" style={[styles.onPhoto, { opacity: 0.85 }]}>
-                已專注{" "}
+                {tr("camera.focused")} 
               </Text>
               <ElapsedText session={session} offsetMs={offsetMs} style={[styles.onPhoto, styles.pomoElapsed]} />
             </View>
@@ -122,9 +124,9 @@ export const RunningOverlay = memo(function RunningOverlay({
           <>
             <ElapsedText session={session} offsetMs={offsetMs} style={[styles.big, styles.onPhoto]} />
             <EncourageLine ctx="focus" salt={session.id} tone="light" style={styles.line} />
-            <PressableScale haptic="select" onPress={() => setPomoSheet(true)} style={styles.pomoChip} accessibilityLabel="番茄鐘" accessibilityHint="專注、休息交替計時">
+            <PressableScale haptic="select" onPress={() => setPomoSheet(true)} style={styles.pomoChip} accessibilityLabel={tr("camera.pomodoro")} accessibilityHint={tr("camera.alternateFocusAndBreaks")}>
               <Text variant="micro" style={{ color: palette.white }}>
-                🍅 番茄鐘
+                {tr("camera.pomodoro2")}
               </Text>
             </PressableScale>
           </>
@@ -154,6 +156,7 @@ function Blink({ on }: { on: boolean }) {
 
 /** 出發照拍立得：-4°，每 8 秒輕晃一下 */
 function StartPolaroid({ photo, id }: { photo: string; id: string }) {
+  const { tr } = useT();
   const reduce = useReducedMotion();
   const r = useSharedValue(-4);
   useEffect(() => {
@@ -172,7 +175,7 @@ function StartPolaroid({ photo, id }: { photo: string; id: string }) {
   }, [reduce, r]);
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${r.value}deg` }] }));
   return (
-    <Animated.View pointerEvents="none" style={[styles.polaroid, shadow("float", "#000"), style]} accessibilityLabel="出發照">
+    <Animated.View pointerEvents="none" style={[styles.polaroid, shadow("float", "#000"), style]} accessibilityLabel={tr("camera.departurePhoto")}>
       <PhotoImage photoRef={photo} id={`start-${id}`} style={styles.polaroidPhoto} />
     </Animated.View>
   );

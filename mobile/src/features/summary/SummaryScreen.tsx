@@ -14,7 +14,7 @@ import Animated, { Extrapolation, FadeInDown, interpolate, useAnimatedScrollHand
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Plus } from "lucide-react-native";
 import { formatDateShort, toDateKey } from "@paipai/core/dates";
-import { formatNumber, formatPercent } from "@paipai/core/format";
+import { formatNumber, formatPercent, MINUTES_UNIT, unitLabel } from "@paipai/core/format";
 import { selectState, useData } from "@/data/store";
 import { Bar, Ring } from "@/features/quiz/parts";
 import { CoverArt } from "@/features/room/CoverArt";
@@ -35,12 +35,14 @@ import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { journeySummary, pickJournal, totalActiveDays, dateRangeText, type JourneySummary } from "./compute";
 import { CardStage, ShareCard, ShareCardButton } from "./ShareCard";
+import { useLocale, useT } from "@/i18n";
 
 const BANNER = 220;
 
 export function SummaryScreen({ roomId }: { roomId: string }) {
+  const { tr, locale } = useT();
   const state = useData(selectState);
-  const summary = useMemo(() => (state ? journeySummary(state, roomId) : undefined), [state, roomId]);
+  const summary = useMemo(() => (state ? journeySummary(state, roomId) : undefined), [state, roomId, locale]);
   const y = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     y.value = e.contentOffset.y;
@@ -48,15 +50,16 @@ export function SummaryScreen({ roomId }: { roomId: string }) {
   return (
     <Screen edges={[]}>
       {!state ? <SummarySkeleton /> : !summary ? <Missing /> : <Body summary={summary} y={y} onScroll={onScroll} />}
-      <PageHeader title="旅程成果" y={y} fallback={`/room/${roomId}`} threshold={BANNER - 40} tone="onImage" />
+      <PageHeader title={tr("summary.journeyResults")} y={y} fallback={`/room/${roomId}`} threshold={BANNER - 40} tone="onImage" />
     </Screen>
   );
 }
 
 function SummarySkeleton() {
+  const { tr } = useT();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ paddingTop: insets.top }} accessibilityLabel="載入中">
+    <View style={{ paddingTop: insets.top }} accessibilityLabel={tr("common.loading")}>
       <Skeleton width="100%" height={BANNER} radius={0} />
       <View style={{ padding: space.md, gap: 12, alignItems: "center" }}>
         <Skeleton width={84} height={84} radius={42} style={{ marginTop: -50 }} />
@@ -73,18 +76,20 @@ function SummarySkeleton() {
 }
 
 function Missing() {
+  const { tr } = useT();
   return (
     <View style={styles.missing}>
       <Mascot mood="sleepy" size={112} />
       <Text variant="headline" style={{ marginTop: 14 }}>
-        找不到這段旅程
+        {tr("summary.couldntFindThisJourney")}
       </Text>
-      <Button title="回到旅程" variant="secondary" onPress={() => router.replace("/rooms" as Href)} style={{ marginTop: 20, alignSelf: "stretch" }} />
+      <Button title={tr("summary.backToJourney")} variant="secondary" onPress={() => router.replace("/rooms" as Href)} style={{ marginTop: 20, alignSelf: "stretch" }} />
     </View>
   );
 }
 
 function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValue<number>; onScroll: ReturnType<typeof useAnimatedScrollHandler> }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const state = useData(selectState)!;
@@ -105,7 +110,7 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
     ],
   }));
 
-  const unit = progress.unit === "分鐘" ? "分" : progress.unit;
+  const unit = unitLabel(progress.unit === MINUTES_UNIT ? "分" : progress.unit); // i18n-exempt: unit key
   const outcomes = toLines(room.expectedOutcome ?? "");
 
   return (
@@ -129,7 +134,7 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
           {!ended && (
             <View style={[styles.preview, { backgroundColor: palette.sun100 }]}>
               <Text variant="micro" style={{ color: palette.sun700 }}>
-                👀 預覽中・旅程還在進行
+                {tr("summary.previewTheJourneyIsStill")}
               </Text>
             </View>
           )}
@@ -137,26 +142,26 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
 
         {/* 數字 */}
         <Animated.View entering={enter(1)} style={styles.stats}>
-          <Stat emoji="👥" label="夥伴" value={members.length} />
-          <Stat emoji="📅" label={ended ? "天" : `第幾天／共 ${summary.totalDays} 天`} value={ended ? summary.totalDays : elapsedDays} />
-          {progress.enabled ? <Stat emoji="🎯" label="完成率" value={Math.round(progress.ratio * 100)} suffix="%" tint={palette.leaf600} /> : <Stat emoji="🤝" label="一起行動的人天" value={totalActiveDays(summary)} tint={palette.leaf600} />}
-          <Stat emoji="⏳" label={`累積（${unit}）`} value={progress.completed} />
-          <Stat emoji="📷" label="照片" value={summary.photoCount} />
-          <Stat emoji="📝" label="心得" value={journalCount} />
+          <Stat emoji="👥" label={tr("common.buddy")} value={members.length} />
+          <Stat emoji="📅" label={ended ? tr("common.days") : tr("summary.dayDaysTotal", { totalDays: summary.totalDays })} value={ended ? summary.totalDays : elapsedDays} />
+          {progress.enabled ? <Stat emoji="🎯" label={tr("summary.completion")} value={Math.round(progress.ratio * 100)} suffix="%" tint={palette.leaf600} /> : <Stat emoji="🤝" label={tr("summary.personDaysOfAction")} value={totalActiveDays(summary)} tint={palette.leaf600} />}
+          <Stat emoji="⏳" label={tr("summary.total", { unit })} value={progress.completed} />
+          <Stat emoji="📷" label={tr("common.photos")} value={summary.photoCount} />
+          <Stat emoji="📝" label={tr("summary.reflections")} value={journalCount} />
         </Animated.View>
         {progress.enabled && (
           <Animated.View entering={enter(2)} style={[styles.card, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
             <View style={styles.rowBetween}>
-              <Text variant="section">共同進度</Text>
+              <Text variant="section">{tr("summary.sharedProgress")}</Text>
               <Text variant="caption" style={{ color: progress.finished ? palette.leaf600 : c.textMuted, fontWeight: "800" }}>
-                {progress.ratio > 1 && room.goalType !== "checklist" ? "超額完成 ✨" : progress.finished ? "達標了 🎉" : formatPercent(progress.ratio)}
+                {progress.ratio > 1 && room.goalType !== "checklist" ? tr("summary.overTheGoal") : progress.finished ? tr("summary.goalReached") : formatPercent(progress.ratio)}
               </Text>
             </View>
             <View style={{ marginTop: 10 }}>
               <Bar ratio={Math.min(1, progress.ratio)} color={progress.finished ? palette.leaf500 : palette.sea500} height={12} />
             </View>
             <Text variant="caption" color="textMuted" style={{ marginTop: 8 }}>
-              一起累積了 {formatNumber(progress.completed)} {progress.unit}／目標 {formatNumber(progress.target)} {progress.unit}
+              {tr("summary.togetherWeLoggedGoal", { number: formatNumber(progress.completed), unit: unitLabel(progress.unit, progress.completed), number2: formatNumber(progress.target), unit2: unitLabel(progress.unit, progress.target) })}
             </Text>
           </Animated.View>
         )}
@@ -164,7 +169,7 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
         {/* 精彩瞬間 */}
         {photos.length > 0 && (
           <Animated.View entering={enter(3)}>
-            <Section title={`精彩瞬間 · ${summary.photoCount}`} />
+            <Section title={tr("summary.highlights", { photoCount: summary.photoCount })} />
             <Collage photos={photos} onOpen={(p) => setComments({ kind: p.kind, id: p.id, roomId: p.roomId, userId: p.userId, photo: p.photo, caption: p.caption })} />
           </Animated.View>
         )}
@@ -172,14 +177,14 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
         {/* 出發的時候 */}
         {(!!room.mission || !!room.motivation.trim() || outcomes.length > 0) && (
           <Animated.View entering={enter(4)}>
-            <Section title="出發的時候" />
+            <Section title={tr("summary.whenWeSetOff")} />
             <View style={[styles.card, { backgroundColor: c.surface, marginTop: 0, gap: 12 }, shadow("card", c.shadow)]}>
               {!!room.mission && <Line emoji="🎯" text={room.mission} strong />}
               {!!room.motivation.trim() && <Line emoji="🧭" text={room.motivation} />}
               {outcomes.length > 0 && (
                 <View style={{ gap: 6 }}>
                   <Text variant="caption" color="textMuted" style={{ fontWeight: "700" }}>
-                    🎁 希望留下的成果
+                    {tr("summary.whatWeHopedToLeave")}
                   </Text>
                   {outcomes.map((l, i) => (
                     <Text key={i} variant="callout">
@@ -193,20 +198,19 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
         )}
 
         {/* 夥伴 */}
-        <Section title="夥伴" />
+        <Section title={tr("common.buddy")} />
         <View style={[styles.card, { backgroundColor: c.surface, marginTop: 0, paddingVertical: 6 }, shadow("card", c.shadow)]}>
           {members.map(({ member, contributed, activeDays, photos: pc }, i) => (
-            <View key={member.userId} style={[styles.member, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]} accessible accessibilityLabel={`${member.userId === me ? "我" : member.profile.displayName}，有紀錄 ${activeDays} 天，貢獻 ${formatNumber(contributed)} ${unit}，${pc} 張照片`}>
+            <View key={member.userId} style={[styles.member, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]} accessible accessibilityLabel={tr("summary.loggedDaysContributedPhotos", { v: member.userId === me ? tr("common.me") : member.profile.displayName, activeDays, number: formatNumber(contributed), unit, pc })}>
               <Ring ratio={elapsedDays > 0 ? activeDays / elapsedDays : 0} color={palette.sea500} size={54} stroke={4}>
                 <Avatar profile={member.profile} size={42} />
               </Ring>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text variant="bodyStrong" numberOfLines={1}>
-                  {member.userId === me ? "我" : member.profile.displayName}
+                  {member.userId === me ? tr("common.me") : member.profile.displayName}
                 </Text>
                 <Text variant="caption" color="textMuted">
-                  有紀錄 {activeDays}／{elapsedDays} 天
-                </Text>
+                  {tr("summary.loggedDays", { activeDays, elapsedDays })}</Text>
               </View>
               <View style={{ alignItems: "flex-end", gap: 2 }}>
                 <Text variant="callout" tabular style={{ fontWeight: "800" }}>
@@ -224,7 +228,7 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
 
         {completedMilestones.length > 0 && (
           <>
-            <Section title={`里程碑 · ${completedMilestones.length}`} />
+            <Section title={tr("summary.milestones", { count: completedMilestones.length })} />
             <View style={[styles.card, { backgroundColor: c.surface, marginTop: 0, gap: 10 }, shadow("card", c.shadow)]}>
               {completedMilestones.map((m) => (
                 <View key={m.id} style={styles.rowGap}>
@@ -237,7 +241,7 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
                     </Text>
                     <Text variant="micro" color="textMuted" style={{ fontWeight: "500" }}>
                       {m.completedAt ? `${formatDateShort(toDateKey(new Date(m.completedAt)))} · ` : ""}
-                      {m.completedBy === me ? "我" : (profiles.get(m.completedBy ?? "")?.displayName ?? "夥伴")}
+                      {m.completedBy === me ? tr("common.me") : (profiles.get(m.completedBy ?? "")?.displayName ?? tr("common.buddy"))}
                     </Text>
                   </View>
                 </View>
@@ -248,7 +252,7 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
 
         {sharedJournal.length > 0 && (
           <>
-            <Section title={`心得 · ${journalCount}`} />
+            <Section title={tr("summary.reflections2", { journalCount })} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={JOURNAL_W + 12} decelerationRate="fast" contentContainerStyle={{ paddingHorizontal: space.md, gap: 12 }}>
               {pickJournal(sharedJournal).map((j) => {
                 const p = profiles.get(j.userId);
@@ -261,7 +265,7 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
                     <View style={[styles.rowGap, { marginTop: 10 }]}>
                       <Avatar profile={p} size={24} />
                       <Text variant="caption" numberOfLines={1} style={{ flex: 1, fontWeight: "700" }}>
-                        {j.userId === me ? "我" : (p?.displayName ?? "夥伴")}
+                        {j.userId === me ? tr("common.me") : (p?.displayName ?? tr("common.buddy"))}
                       </Text>
                       <Text variant="micro" color="textMuted" tabular>
                         {formatDateShort(j.entryDate)}
@@ -276,7 +280,7 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
 
         {highlights.length > 0 && (
           <>
-            <Section title="重要時刻" />
+            <Section title={tr("summary.keyMoments")} />
             <View style={[styles.card, { backgroundColor: c.surface, marginTop: 0 }, shadow("card", c.shadow)]}>
               {highlights.map((a, i) => {
                 const end = a.activityType === "journey_ended";
@@ -291,7 +295,7 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
                     </View>
                     <View style={{ flex: 1, paddingBottom: last ? 0 : 16 }}>
                       <Text variant="callout" style={{ fontWeight: "700" }}>
-                        {end ? "抵達終點" : `共同進度 ${String((a.metadata as { percent?: number }).percent ?? "")}%`}
+                        {end ? tr("summary.reachedTheFinishLine") : tr("summary.sharedProgress2", { v: String((a.metadata as { percent?: number }).percent ?? "") })}
                       </Text>
                       <Text variant="micro" color="textMuted" tabular style={{ fontWeight: "500" }}>
                         {formatDateShort(toDateKey(new Date(a.createdAt)))}
@@ -307,20 +311,20 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
         <View style={[styles.card, styles.closing, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
           <Mascot mood={ended ? "clap" : "wave"} size={84} />
           <Text variant="headline" align="center" style={{ marginTop: 8 }}>
-            {ended ? "我們一起完成了這段旅程。" : "我們還在一起前進。"}
+            {ended ? tr("summary.weFinishedThisJourneyTogether") : tr("summary.wereStillMovingForwardTogether")}
           </Text>
           <Text variant="caption" color="textMuted" style={{ marginTop: 4 }}>
-            謝謝每一位同行的夥伴
+            {tr("summary.thankYouToEveryBuddy")}
           </Text>
         </View>
 
-        <Section title="成果卡" />
+        <Section title={tr("summary.resultsCard")} />
         <CardStage>
           <ShareCard ref={cardRef} summary={summary} />
         </CardStage>
         <View style={{ gap: 10, paddingHorizontal: space.md, marginTop: 22 }}>
           <ShareCardButton target={cardRef} roomName={room.name} />
-          <Button title="建立下一段旅程" variant="secondary" icon={<Plus size={18} color={c.text} />} onPress={() => router.push("/room/new" as Href)} />
+          <Button title={tr("summary.startTheNextJourney")} variant="secondary" icon={<Plus size={18} color={c.text} />} onPress={() => router.push("/room/new" as Href)} />
         </View>
       </View>
       <CommentsSheet target={comments} onClose={() => setComments(null)} />
@@ -339,6 +343,7 @@ function Section({ title }: { title: string }) {
 }
 
 const Stat = memo(function Stat({ emoji, label, value, suffix = "", tint }: { emoji: string; label: string; value: number; suffix?: string; tint?: string }) {
+  useLocale();
   const { c } = useTheme();
   return (
     <View style={[styles.stat, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessible accessibilityLabel={`${label} ${formatNumber(value)}${suffix}`}>
@@ -364,6 +369,7 @@ function Line({ emoji, text, strong }: { emoji: string; text: string; strong?: b
 
 /** 照片拼貼：第一張大拍立得，其他小拍立得兩兩散落（依 id 固定微歪）；點開看留言 */
 function Collage({ photos, onOpen }: { photos: JourneySummary["photos"]; onOpen: (p: JourneySummary["photos"][number]) => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const { width } = useWindowDimensions();
   const inner = width - space.md * 2;
@@ -372,7 +378,7 @@ function Collage({ photos, onOpen }: { photos: JourneySummary["photos"]; onOpen:
   const polaroid = (p: JourneySummary["photos"][number], w: number, big?: boolean) => {
     const tilt = seeded(p.id) * (big ? 1.5 : 3);
     return (
-      <PressableScale key={p.id} tilt={tilt} scaleTo={1.03} haptic="light" onPress={() => onOpen(p)} accessibilityLabel={p.caption ? `照片：${p.caption}` : "照片"} style={{ width: w }}>
+      <PressableScale key={p.id} tilt={tilt} scaleTo={1.03} haptic="light" onPress={() => onOpen(p)} accessibilityLabel={p.caption ? tr("summary.photo", { caption: p.caption }) : tr("common.photos")} style={{ width: w }}>
         <View style={[styles.polaroid, { backgroundColor: c.paper }, shadow("float", c.shadow)]}>
           <PhotoImage photoRef={p.photo} recyclingKey={`sum-${p.id}`} style={{ width: "100%", aspectRatio: big ? 4 / 3 : 1, borderRadius: 3 }} />
           <View style={styles.polaroidCap}>

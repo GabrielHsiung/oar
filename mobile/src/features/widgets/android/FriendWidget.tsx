@@ -13,6 +13,7 @@
 import { FlexWidget, ImageWidget, OverlapWidget, TextWidget, type ImageWidgetSource } from "react-native-android-widget";
 import { friendTime, links, type WidgetData } from "../data";
 import { widgetDark, widgetLight, type WidgetColors } from "./theme";
+import { tr } from "@/i18n";
 
 export interface FriendWidgetProps {
   data: WidgetData | null;
@@ -48,7 +49,7 @@ function Empty({ c, data }: { c: WidgetColors; data: WidgetData | null }) {
     <FlexWidget
       clickAction="OPEN_URI"
       clickActionData={{ uri: signedIn ? links.feed : links.camera }}
-      accessibilityLabel="拍拍：朋友的瞬間"
+      accessibilityLabel={tr("widgets.paipaiFriendsMoments")}
       style={{
         height: "match_parent",
         width: "match_parent",
@@ -61,13 +62,13 @@ function Empty({ c, data }: { c: WidgetColors; data: WidgetData | null }) {
     >
       <TextWidget text="🦭" style={{ fontSize: 34 }} allowFontScaling={false} />
       <TextWidget
-        text={signedIn ? "還沒有朋友的瞬間" : "打開拍拍"}
+        text={signedIn ? tr("widgets.noMomentsFromFriendsYet") : tr("widgets.openPaipai")}
         style={{ fontSize: 14, fontWeight: "700", color: c.text, marginTop: 6, textAlign: "center" }}
         maxLines={1}
         truncate="END"
       />
       <TextWidget
-        text={signedIn ? "邀朋友一起拍拍 ›" : "登入後這裡會出現朋友的照片"}
+        text={signedIn ? tr("widgets.inviteFriendsToSnapTogether") : tr("widgets.signInToSeeFriends")}
         style={{ fontSize: 11, color: c.textMuted, marginTop: 2, textAlign: "center" }}
         maxLines={2}
         truncate="END"
@@ -92,7 +93,7 @@ function Polaroid({ data, image, width, height, now, c }: Required<FriendWidgetP
   const f = data!.friend!;
   const wide = width >= 250;
   const when = friendTime(f.createdAt, now);
-  const label = `${f.name} 的照片，${when}${f.room ? `，${f.room}` : ""}`;
+  const label = tr("widgets.sPhoto", { name: f.name, when, v: f.room ? tr("widgets.commaRoom", { room: f.room }) : "" });
   const uri = links.friend(f, now);
 
   if (wide) {
@@ -115,7 +116,7 @@ function Polaroid({ data, image, width, height, now, c }: Required<FriendWidgetP
           <FlexWidget style={{ flexDirection: "row", alignItems: "center", width: "match_parent", justifyContent: "space-between" }}>
             <TextWidget text={when} style={{ fontSize: 11, fontWeight: "700", color: c.textFaint }} maxLines={1} />
             <FlexWidget style={{ backgroundColor: c.accentSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
-              <TextWidget text="拍拍" style={{ fontSize: 10, fontWeight: "800", color: c.onAccent }} allowFontScaling={false} />
+              <TextWidget text={tr("common.paipai")} style={{ fontSize: 10, fontWeight: "800", color: c.onAccent }} allowFontScaling={false} />
             </FlexWidget>
           </FlexWidget>
         </FlexWidget>

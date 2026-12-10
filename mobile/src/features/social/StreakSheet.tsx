@@ -18,10 +18,11 @@ import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
 import { useSocialStore } from "./bridge";
 import { Flame } from "./Flame";
+import { localized, tr, useT } from "@/i18n";
 
 export type WeekDayKind = "done" | "rest" | "open" | "pending" | "none";
 
-const WEEKDAY = ["日", "一", "二", "三", "四", "五", "六"];
+const WEEKDAY = localized(() => [tr("common.sun"), tr("common.mon"), tr("common.tue"), tr("common.wed"), tr("common.thu"), tr("common.fri"), tr("common.sat")]);
 
 /** 那天算進連續天數嗎（和網頁 streak-celebrate dayCounts 一樣） */
 export function dayCounts(st: DayStatus): boolean {
@@ -57,19 +58,20 @@ function previousRun(s: PrototypeState, roomId: ID): number {
 }
 
 /** 里程碑「變身」（3 墨鏡、7 頭帶、30 披風、100 皇冠；其餘補上可愛的小配件） */
-export const MILESTONE_LOOK: Record<number, string> = {
-  3: "戴墨鏡",
-  7: "綁頭帶",
-  14: "圍圍巾",
-  21: "別小星星",
-  30: "披披風",
-  50: "掛金牌",
-  100: "戴皇冠",
-  200: "騎彩虹",
-  365: "坐上王座",
-};
+export const MILESTONE_LOOK: Record<number, string> = localized(() => ({
+  3: tr("social.sunglasses"),
+  7: tr("social.headband"),
+  14: tr("social.scarf"),
+  21: tr("social.littleStar"),
+  30: tr("social.cape"),
+  50: tr("social.goldMedal"),
+  100: tr("social.crown"),
+  200: tr("social.rainbowRide"),
+  365: tr("social.throne"),
+}));
 
 export const StreakSheet = memo(function StreakSheet({ roomId, open, onClose }: { roomId: ID | null; open: boolean; onClose: () => void }) {
+  const { tr, locale } = useT();
   const { c } = useTheme();
   const { state } = useSocialStore();
   const info = useMemo(() => {
@@ -82,12 +84,12 @@ export const StreakSheet = memo(function StreakSheet({ roomId, open, onClose }: 
     const next = STREAK_MILESTONES.find((m) => m > days) ?? null;
     const before = days === 0 ? previousRun(state, room.id) : 0;
     return { room, days, week, lit, next, before };
-  }, [state, roomId]);
+  }, [state, roomId, locale]);
 
   return (
     <Sheet open={open} onClose={onClose}>
       <Text variant="headline" style={{ marginTop: 4, marginBottom: 14 }}>
-        連續天數
+        {tr("social.streak")}
       </Text>
       {info && (
         <View>
@@ -97,23 +99,22 @@ export const StreakSheet = memo(function StreakSheet({ roomId, open, onClose }: 
             </View>
             <View style={{ flex: 1 }}>
               <Text variant="title" tabular style={{ fontSize: 26, lineHeight: 32 }}>
-                連續 {info.days} 天
-              </Text>
+                {tr("social.dayStreak", { days: info.days })}</Text>
               <Text variant="caption" color="textMuted" numberOfLines={2}>
                 {info.room.name} ·{" "}
                 {info.lit
-                  ? "今天的火已經點亮了 🔥"
+                  ? tr("social.todaysFlameIsLit")
                   : info.days > 0
-                    ? "今天完成一個任務，火就會亮"
+                    ? tr("social.finishATaskTodayTo")
                     : info.before > 1
-                      ? `上次連續 ${info.before} 天，很棒！今天重新點火吧 🔥`
-                      : "今天完成一個任務，點燃第一天"}
+                      ? tr("social.lastStreakWasDaysAmazing", { before: info.before })
+                      : tr("social.finishATaskTodayTo2")}
               </Text>
             </View>
           </View>
 
           <Text variant="caption" style={styles.label}>
-            最近 7 天
+            {tr("social.last7Days")}
           </Text>
           <View style={styles.week}>
             {info.week.map(({ date, kind }) => (
@@ -125,18 +126,18 @@ export const StreakSheet = memo(function StreakSheet({ roomId, open, onClose }: 
             <View style={[styles.next, { backgroundColor: c.primarySoft }]}>
               <Text style={{ fontSize: 18 }}>🦭</Text>
               <Text variant="callout" style={{ flex: 1, color: palette.sea700, fontWeight: "600" }}>
-                再 {info.next - info.days} 天解鎖拍拍{MILESTONE_LOOK[info.next] ?? "新造型"}
+                {tr("social.moreDaysToUnlockPaipais", { v: info.next - info.days, v2: MILESTONE_LOOK[info.next] ?? tr("social.newLook") })}
               </Text>
             </View>
           )}
 
           <View style={styles.rules}>
-            <Rule icon={<Check size={16} strokeWidth={2.4} color={palette.ink700} />} text="每天完成至少一個該做的任務，就 +1" />
-            <Rule icon={<Moon size={16} strokeWidth={2.4} color={palette.ink700} />} text="休息日、沒排任務的日子不會斷" />
-            <Rule icon={<CircleDashed size={16} strokeWidth={2.4} color={palette.ink700} />} text="今天還沒做不會斷，睡前完成就好" />
+            <Rule icon={<Check size={16} strokeWidth={2.4} color={palette.ink700} />} text={tr("social.finishAtLeastOneScheduled")} />
+            <Rule icon={<Moon size={16} strokeWidth={2.4} color={palette.ink700} />} text={tr("social.restDaysAndDaysWith")} />
+            <Rule icon={<CircleDashed size={16} strokeWidth={2.4} color={palette.ink700} />} text={tr("social.notDoneYetTodayIt")} />
           </View>
           <Text variant="caption" color="textMuted" style={{ marginTop: 10 }}>
-            每個房間各自計算；每個人只看自己的連續天數，不排名。
+            {tr("social.eachRoomCountsSeparatelyEveryone")}
           </Text>
           <EncourageLine ctx="daily" style={{ marginTop: 22, alignSelf: "center" }} />
         </View>
@@ -146,6 +147,7 @@ export const StreakSheet = memo(function StreakSheet({ roomId, open, onClose }: 
 });
 
 const WeekDot = memo(function WeekDot({ date, kind }: { date: DateKey; kind: WeekDayKind }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const today = date === todayKey();
   const style =
@@ -158,15 +160,15 @@ const WeekDot = memo(function WeekDot({ date, kind }: { date: DateKey; kind: Wee
           : kind === "open"
             ? { borderWidth: 1.5, borderColor: palette.ink300, backgroundColor: c.surface }
             : { backgroundColor: "transparent" };
-  const label = { done: "完成", rest: "休息／沒排任務", open: "沒有紀錄", pending: "今天還沒做", none: "旅程外" }[kind];
+  const label = { done: tr("social.done"), rest: tr("social.restNothingScheduled"), open: tr("social.nothingLogged"), pending: tr("social.notDoneYetToday"), none: tr("social.outsideTheJourney") }[kind];
   return (
-    <View style={styles.dayCol} accessible accessibilityLabel={`${date}：${label}`}>
+    <View style={styles.dayCol} accessible accessibilityLabel={tr("social.dateLabel", { date, label })}>
       <View style={[styles.dot, style]}>
         {kind === "done" && <Flame lit size={22} />}
         {kind === "rest" && <Moon size={15} color={palette.sea600} />}
       </View>
       <Text variant="micro" style={{ fontWeight: today ? "800" : "500", color: today ? c.text : c.textMuted }}>
-        {today ? "今天" : WEEKDAY[fromDateKey(date).getDay()]}
+        {today ? tr("common.today") : WEEKDAY[fromDateKey(date).getDay()]}
       </Text>
     </View>
   );

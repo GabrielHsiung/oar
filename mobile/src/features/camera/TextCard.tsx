@@ -9,6 +9,7 @@ import { Mascot } from "@/ui/Mascot";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { useShake } from "@/ui/useShake";
+import { useT } from "@/i18n";
 
 export const CAPTION_MAX = 40;
 const SHOT_SIZE = 1080;
@@ -44,6 +45,7 @@ export const TextCard = memo(function TextCard({
   cameraDenied: boolean;
   onSubmit: () => void;
 }) {
+  const { tr } = useT();
   const shotRef = useRef<ComponentRef<typeof View>>(null);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const { style: shakeStyle, shake } = useShake();
@@ -94,7 +96,7 @@ export const TextCard = memo(function TextCard({
               onSubmitEditing={onSubmit}
               autoFocus={!cameraDenied}
               textAlign="center"
-              accessibilityLabel="寫一句話"
+              accessibilityLabel={tr("camera.writeSomething")}
               style={styles.input}
               maxFontSizeMultiplier={1.3}
             />
@@ -104,9 +106,9 @@ export const TextCard = memo(function TextCard({
           {Array.from(value).length}/{CAPTION_MAX}
         </Text>
         {cameraDenied && (
-          <PressableScale onPress={() => void Linking.openSettings()} haptic="light" accessibilityLabel="相機還沒打開，去設定打開" style={styles.denied}>
+          <PressableScale onPress={() => void Linking.openSettings()} haptic="light" accessibilityLabel={tr("camera.camerasNotOnYetTurn")} style={styles.denied}>
             <Text variant="caption" style={{ color: palette.ink700, fontWeight: "700" }}>
-              相機還沒打開 · 去設定打開
+              {tr("camera.camerasOffTurnOnIn")}
             </Text>
           </PressableScale>
         )}

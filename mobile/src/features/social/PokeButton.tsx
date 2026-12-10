@@ -9,6 +9,7 @@ import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
 import { useSocialStore } from "./bridge";
 import { pokeAvailability, pokeRoomFor, useCountdown, waitLabel, type PokeTarget } from "./poke";
+import { useT } from "@/i18n";
 
 /** 「叩叩」：Light ×2，間隔 90ms（RN-UX §3.2） */
 export function knockHaptic() {
@@ -38,6 +39,7 @@ export const PokeButton = memo(function PokeButton({
   onSent?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const toast = useToast();
   const reduce = useReducedMotion();
@@ -53,7 +55,7 @@ export const PokeButton = memo(function PokeButton({
   const send = useCallback(() => {
     if (!state) return;
     const roomId = pokeRoomFor(state, target);
-    if (!roomId) return toast("你們目前沒有共同的房間");
+    if (!roomId) return toast(tr("social.youDontShareAnyRooms"));
     const r = actions.nudge(roomId, target.userId, body);
     if (!r.ok) {
       haptics.warning();
@@ -64,18 +66,18 @@ export const PokeButton = memo(function PokeButton({
       rot.value = withSequence(withTiming(-12, { duration: 90 }), withTiming(0, { duration: 90 }), withTiming(-12, { duration: 90 }), withTiming(0, { duration: 90 }));
     }
     knockHaptic();
-    toast(body ? `幫 ${name} 加油了 👋` : `敲了 ${name} 一下 👋`);
+    toast(body ? tr("social.cheeredOn", { name }) : tr("social.knockedOnSDoor", { name }));
     onSent?.();
-  }, [state, target, actions, body, reduce, rot, toast, name, onSent]);
+  }, [state, target, actions, body, reduce, rot, toast, name, onSent, tr]);
 
   const label =
     avail.kind === "refuse" || avail.kind === "blocked"
-      ? `${name}目前不接受敲一下`
+      ? tr("social.isntAcceptingKnocksRightNow", { name })
       : avail.kind === "noRoom"
-        ? "你們目前沒有共同的房間"
+        ? tr("social.youDontShareAnyRooms")
         : waiting
           ? waitLabel(left)
-          : "敲一下";
+          : tr("social.knock");
 
   const glass = variant === "glass";
   return (
@@ -83,7 +85,7 @@ export const PokeButton = memo(function PokeButton({
       haptic={false}
       disabled={disabled}
       onPress={send}
-      accessibilityLabel={disabled ? label : `敲 ${name} 一下`}
+      accessibilityLabel={disabled ? label : tr("social.knockOnSDoor", { name })}
       style={[
         glass ? styles.glass : styles.solid,
         !glass && { backgroundColor: disabled ? c.surfaceMuted : palette.sun400 },

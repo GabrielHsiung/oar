@@ -11,6 +11,7 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
 import { PhotoImage } from "./PhotoImage";
+import { tr, useT } from "@/i18n";
 
 interface Row {
   room: Room;
@@ -28,11 +29,11 @@ function rowsFor(s: PrototypeState, rooms: Room[]): Row[] {
     const live = getRoomSessions(s, room.id).length > 0;
     let line: string;
     if (others.length) {
-      const who = getProfile(s, others[0].userId)?.displayName ?? "夥伴";
-      line = others.length > 1 ? `${who} 和其他 ${others.length - 1} 人計時中` : `${who} 計時中`;
+      const who = getProfile(s, others[0].userId)?.displayName ?? tr("common.buddy");
+      line = others.length > 1 ? tr("camera.andOthersAreTiming", { who, v: others.length - 1 }) : tr("camera.isTiming", { who });
     } else {
       const fresh = feed.filter((p) => p.date === today && p.userId !== s.currentUserId).length;
-      line = fresh ? `今天 ${fresh} 張新照片` : `${getRoomMembers(s, room.id).length} 人`;
+      line = fresh ? tr("camera.newPhotosToday", { fresh }) : tr("camera.people", { count: getRoomMembers(s, room.id).length });
     }
     return { room, cover, line, live };
   });
@@ -57,12 +58,13 @@ export const RoomPickerSheet = memo(function RoomPickerSheet({
   currentId: string | null;
   onPick: (roomId: string) => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const rows = useMemo(() => (state && open ? rowsFor(state, rooms) : []), [state, rooms, open]);
   return (
     <Sheet open={open} onClose={onClose}>
       <Text variant="headline" style={{ marginBottom: 10 }}>
-        要拍給哪個旅程？
+        {tr("camera.whichJourneyIsThisFor")}
       </Text>
       <View>
         {rows.map(({ room, cover, line, live }) => {
@@ -75,7 +77,7 @@ export const RoomPickerSheet = memo(function RoomPickerSheet({
               scaleTo={0.98}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={`${room.name}，${line}`}
+              accessibilityLabel={tr("camera.nameLine", { name: room.name, line })}
               style={styles.row}
             >
               <View style={styles.coverWrap}>
@@ -102,7 +104,7 @@ export const RoomPickerSheet = memo(function RoomPickerSheet({
         <ActionRow
           icon={<Plus size={20} color={palette.sea600} strokeWidth={2.6} />}
           tone={palette.sea50}
-          title="建立新旅程"
+          title={tr("camera.startANewJourney")}
           onPress={() => {
             onClose();
             router.push("/room/new" as Href);
@@ -111,7 +113,7 @@ export const RoomPickerSheet = memo(function RoomPickerSheet({
         <ActionRow
           icon={<Ticket size={20} color={palette.sun700} strokeWidth={2.4} />}
           tone={palette.sun100}
-          title="輸入邀請碼"
+          title={tr("common.enterInviteCode")}
           onPress={() => {
             onClose();
             router.push("/join" as Href);

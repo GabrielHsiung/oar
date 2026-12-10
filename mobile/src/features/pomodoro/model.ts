@@ -13,6 +13,7 @@
  * - 休息中自己按了繼續：直接開始下一輪。
  */
 import type { TaskSession } from "@paipai/core/types";
+import { tr } from "@/i18n";
 
 /** 轉盤範圍（分鐘）：和網頁一樣 */
 export const WORK_RANGE = { min: 5, max: 90 } as const;
@@ -213,7 +214,7 @@ export function resetAll(st: PomoState, session: SessionClock, nowMs: number): P
 
 /** 一行狀態文字（卡片、計時膠囊、無障礙） */
 export function pomoLabel(st: PomoState, times: { workLeft: number; breakLeft: number }): string {
-  if (st.phase === "work") return `番茄鐘 第 ${st.round} 輪・剩 ${formatCountdown(times.workLeft)}`;
-  if (st.phase === "break") return `休息中・${formatCountdown(times.breakLeft)}`;
-  return "休息結束，繼續下一輪？";
+  if (st.phase === "work") return tr("pomodoro.pomodoroRoundLeft", { round: st.round, countdown: formatCountdown(times.workLeft) });
+  if (st.phase === "break") return tr("pomodoro.onABreak", { countdown: formatCountdown(times.breakLeft) });
+  return tr("pomodoro.breaksOverReadyForThe");
 }

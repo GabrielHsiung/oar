@@ -14,8 +14,10 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { DAY_NAMES, shortDate } from "./tasks/schedule";
 import { fromDateKey } from "@paipai/core/dates";
+import { useLocale, useT } from "@/i18n";
 
 export const SectionLabel = memo(function SectionLabel({ children, style, right }: { children: ReactNode; style?: StyleProp<ViewStyle>; right?: ReactNode }) {
+  useLocale();
   return (
     <View style={[styles.sectionRow, style]}>
       <Text variant="caption" color="textMuted" style={{ fontWeight: "700" }}>
@@ -41,6 +43,7 @@ export const Chip = memo(function Chip({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  useLocale();
   const { c } = useTheme();
   const a = accent ?? c.primary;
   return (
@@ -79,6 +82,7 @@ export const OptionCard = memo(function OptionCard({
   locked?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const a = accent ?? c.primary;
   return (
@@ -88,7 +92,7 @@ export const OptionCard = memo(function OptionCard({
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected: on }}
-      accessibilityLabel={`${title}${hint ? `，${hint}` : ""}${locked ? "，Plus" : ""}`}
+      accessibilityLabel={`${title}${hint ? tr("room.commaHint", { hint }) : ""}${locked ? tr("room.plus") : ""}`}
       style={[
         styles.option,
         { backgroundColor: on ? a : c.surface, borderColor: on ? a : c.line },
@@ -127,6 +131,7 @@ export const Stepper = memo(function Stepper({
   step?: number;
   suffix?: string;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   return (
     <View style={styles.stepper}>
@@ -134,7 +139,7 @@ export const Stepper = memo(function Stepper({
         haptic="select"
         disabled={value <= min}
         onPress={() => onChange(Math.max(min, value - step))}
-        accessibilityLabel="少一點"
+        accessibilityLabel={tr("room.less")}
         style={[styles.stepBtn, { backgroundColor: c.surfaceMuted }]}
       >
         <Minus size={18} color={c.text} />
@@ -147,7 +152,7 @@ export const Stepper = memo(function Stepper({
         haptic="select"
         disabled={value >= max}
         onPress={() => onChange(Math.min(max, value + step))}
-        accessibilityLabel="多一點"
+        accessibilityLabel={tr("room.more")}
         style={[styles.stepBtn, { backgroundColor: c.surfaceMuted }]}
       >
         <Plus size={18} color={c.text} />
@@ -160,6 +165,7 @@ type FieldProps = TextInputProps & { inSheet?: boolean; invalid?: boolean; count
 
 /** 輸入框：聚焦藍框；inSheet 時用 BottomSheetTextInput（鍵盤跟著 Sheet 走） */
 export const Field = forwardRef<TextInputInstance, FieldProps>(function Field({ inSheet, invalid, counter, big, style, onFocus, onBlur, value, maxLength, multiline, ...rest }, ref) {
+  useLocale();
   const { c } = useTheme();
   const [focused, setFocused] = useState(false);
   const Input = (inSheet ? BottomSheetTextInput : TextInput) as unknown as typeof TextInput;
@@ -213,6 +219,7 @@ export const DatePickRow = memo(function DatePickRow({
   to?: DateKey;
   accent?: string;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const today = todayKey();
   const days = useMemo(() => {
@@ -241,11 +248,11 @@ export const DatePickRow = memo(function DatePickRow({
             onPress={() => onChange(d)}
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={`${shortDate(d)} 星期${DAY_NAMES[wd]}`}
+            accessibilityLabel={tr("room.dateWeekday", { shortDate: shortDate(d), v: DAY_NAMES[wd] })}
             style={[styles.dateChip, { backgroundColor: on ? a : c.surfaceMuted }]}
           >
             <Text variant="micro" style={{ color: on ? "#fff" : c.textMuted }}>
-              {d === today ? "今天" : `週${DAY_NAMES[wd]}`}
+              {d === today ? tr("common.today") : tr("room.weekdayShort", { v: DAY_NAMES[wd] })}
             </Text>
             <Text variant="bodyStrong" tabular style={{ color: on ? "#fff" : c.text, fontSize: 15 }}>
               {shortDate(d)}

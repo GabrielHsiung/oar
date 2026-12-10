@@ -983,7 +983,7 @@ export function buildBaseActions(
       const s = get();
       if (!input.name.trim()) return fail("請輸入房間名稱。");
       const plan = canJoinAnotherRoom(s);
-      if (!plan.ok) return fail(ROOM_LIMIT_MESSAGE(plan.max));
+      if (!plan.ok) return fail(ROOM_LIMIT_MESSAGE(plan.max, "zh-Hant"));
       if (input.theme && !myLimits(s).premiumThemes) return fail("特別房間主題是拍拍 Plus 的功能。");
       if (input.tasks.some((t) => !t.title.trim() || t.title.trim().length > LIMITS.taskTitle)) return fail(`任務名稱要 1–${LIMITS.taskTitle} 個字。`);
       if (!input.mission.trim() || !input.motivation.trim()) return fail("請寫下共同目標與出發初衷。");
@@ -1062,7 +1062,7 @@ export function buildBaseActions(
       const count = s.members.filter((m) => m.roomId === room.id).length;
       if (count >= room.memberLimit) return fail("這個房間已經滿員了。");
       const plan = canJoinAnotherRoom(s);
-      if (!plan.ok) return fail(ROOM_LIMIT_MESSAGE(plan.max));
+      if (!plan.ok) return fail(ROOM_LIMIT_MESSAGE(plan.max, "zh-Hant"));
       const time = nowIso();
       commit({
         ...s,
@@ -1511,7 +1511,7 @@ export function buildBaseActions(
       if (s.members.some((m) => m.roomId === roomId && m.userId === me())) return fail("你已經在這個房間裡了。");
       if (s.members.filter((m) => m.roomId === roomId).length >= room.memberLimit) return fail("這個房間已經滿員了。");
       const plan = canJoinAnotherRoom(s);
-      if (!plan.ok) return fail(ROOM_LIMIT_MESSAGE(plan.max));
+      if (!plan.ok) return fail(ROOM_LIMIT_MESSAGE(plan.max, "zh-Hant"));
       const time = nowIso();
       const existing = s.joinRequests.find((j) => j.roomId === roomId && j.userId === me());
       const req = { id: existing?.id ?? uid("jr"), roomId, userId: me(), message: message.trim().slice(0, 300), status: "pending" as const, createdAt: time, decidedAt: null };

@@ -11,7 +11,7 @@ import { StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
 import { addDays, diffDays, fromDateKey, todayKey } from "@paipai/core/dates";
-import { formatMinutes, formatNumber } from "@paipai/core/format";
+import { formatMinutes, formatNumber, unitLabel } from "@paipai/core/format";
 import { dayStatus, hiddenUsers, roomStreak, snapFeed, visibleJournal, weekOf, weekReview, type FeedPost } from "@paipai/core/selectors";
 import type { DateKey, JournalEntry, PrototypeState, Room } from "@paipai/core/types";
 import { selectState, useData } from "@/data/store";
@@ -28,10 +28,11 @@ import { CountUp } from "../motion";
 import { SegmentedTabs } from "../SegmentedTabs";
 import { DAY_NAMES } from "../tasks/schedule";
 import { JournalSheet } from "./JournalSheet";
+import { localized, tr, useT } from "@/i18n";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-export const PROMPTS = ["今天最有感的一件事？", "今天卡住的地方是什麼？", "想謝謝誰？", "明天想先做哪一步？"];
+export const PROMPTS = localized(() => [tr("roomProgress.whatStoodOutToYou"), tr("roomProgress.whereDidYouGetStuck"), tr("roomProgress.whoDoYouWantTo"), tr("roomProgress.whatsTheFirstStepYou")]);
 
 export function promptFor(date: DateKey): string {
   const n = Math.abs(diffDays("2026-01-01", date));
@@ -93,6 +94,7 @@ function longestStreak(s: PrototypeState, room: Room, me: string, today: DateKey
 }
 
 export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: Room; accent: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const { width } = useWindowDimensions();
   const state = useData(selectState)!;
@@ -133,9 +135,9 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
   return (
     <View style={{ paddingTop: 12 }}>
       {room.status !== "active" && (
-        <PressableScale haptic="light" onPress={() => router.push({ pathname: "/room/[roomId]/summary", params: { roomId: room.id } } as Href)} style={[styles.card, { backgroundColor: palette.leaf50 }]} accessibilityLabel="看旅程成果">
+        <PressableScale haptic="light" onPress={() => router.push({ pathname: "/room/[roomId]/summary", params: { roomId: room.id } } as Href)} style={[styles.card, { backgroundColor: palette.leaf50 }]} accessibilityLabel={tr("roomProgress.seeWhatTheJourneyAchieved")}>
           <Text variant="bodyStrong" style={{ color: palette.leaf600 }}>
-            旅程完成 🎉 看成果 ›
+            {tr("roomProgress.journeyCompleteSeeTheResults")}
           </Text>
         </PressableScale>
       )}
@@ -148,31 +150,30 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
               {st.total ? `${st.doneCount}/${st.total}` : st.anyActivity ? "✓" : "—"}
             </Text>
             <Text variant="micro" color="textMuted">
-              {last === today ? "今天" : "最後一天"}
+              {last === today ? tr("common.today") : tr("roomProgress.lastDay")}
             </Text>
           </View>
         </View>
         <View style={{ flex: 1, gap: 10 }}>
           <View>
             <Text variant="micro" color="textMuted">
-              🔥 連續
+              {tr("roomProgress.streak")}
             </Text>
-            <CountUp value={streak} suffix=" 天" style={{ fontSize: 26, lineHeight: 32 }} />
+            <CountUp value={streak} suffix={tr("roomProgress.days")} style={{ fontSize: 26, lineHeight: 32 }} />
           </View>
           <Text variant="caption" color="textMuted">
-            最長 {longest} 天 · 一共 {activeDays} 天有紀錄
-          </Text>
+            {tr("roomProgress.longestDaysDaysLoggedIn", { longest, activeDays })}</Text>
         </View>
       </View>
 
       <View style={card}>
-        <Text variant="section">這週</Text>
+        <Text variant="section">{tr("roomProgress.thisWeek")}</Text>
         <View style={styles.weekRow}>
           {week.map((d) => {
             const s = d > today || d < room.startDate ? null : dayStatus(state, room.id, me, d);
             const kind = !s ? "none" : s.allDone ? "done" : s.doneCount > 0 || s.anyActivity ? "some" : s.resting ? "rest" : "open";
             return (
-              <View key={d} style={styles.weekDay} accessibilityLabel={`星期${DAY_NAMES[fromDateKey(d).getDay()]}${kind === "done" ? "，完成" : kind === "some" ? "，有做" : kind === "rest" ? "，休息" : ""}`}>
+              <View key={d} style={styles.weekDay} accessibilityLabel={tr("roomProgress.weekdayStatus", { v: DAY_NAMES[fromDateKey(d).getDay()], v2: kind === "done" ? tr("roomProgress.done") : kind === "some" ? tr("roomProgress.didSome") : kind === "rest" ? tr("roomProgress.resting") : "" })}>
                 <Text variant="micro" color={d === today ? "text" : "textMuted"}>
                   {DAY_NAMES[fromDateKey(d).getDay()]}
                 </Text>
@@ -192,14 +193,14 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
           })}
         </View>
         <View style={styles.stats}>
-          <Stat label="累積時間" value={minutes >= 60 ? Math.round((minutes / 60) * 10) / 10 : minutes} decimals={minutes >= 60 ? 1 : 0} suffix={minutes >= 60 ? " 小時" : " 分"} />
-          <Stat label="這週做到" value={review?.myDoneDays ?? 0} suffix=" 天" />
-          <Stat label="紀錄" value={myRecords.length} suffix=" 筆" />
+          <Stat label={tr("roomProgress.totalTime")} value={minutes >= 60 ? Math.round((minutes / 60) * 10) / 10 : minutes} decimals={minutes >= 60 ? 1 : 0} suffix={minutes >= 60 ? tr("roomProgress.hr") : tr("roomProgress.min")} />
+          <Stat label={tr("roomProgress.doneThisWeek")} value={review?.myDoneDays ?? 0} suffix={tr("roomProgress.days")} />
+          <Stat label={tr("roomProgress.records")} value={myRecords.length} suffix={tr("roomProgress.recordsUnit")} />
         </View>
       </View>
 
       <View style={card}>
-        <Text variant="section">最近 14 天</Text>
+        <Text variant="section">{tr("roomProgress.last14Days")}</Text>
         <View style={styles.bars}>
           {bars.map((b, i) => (
             <View key={b.date} style={styles.barCol}>
@@ -216,10 +217,10 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
 
       {review && review.team.length > 1 && (
         <View style={card}>
-          <Text variant="section">第 {review.weekNo} 週 · 大家</Text>
+          <Text variant="section">{tr("roomProgress.weekEveryone", { weekNo: review.weekNo })}</Text>
           {review.sharedGain > 0 && (
             <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
-              這週一起前進了 {formatNumber(review.sharedGain)} {room.goalUnit === "分鐘" ? "分鐘" : room.goalUnit}
+              {tr("roomProgress.togetherWeMovedThisWeek", { number: formatNumber(review.sharedGain), v: unitLabel(room.goalUnit, review.sharedGain) })}
             </Text>
           )}
           <View style={{ marginTop: 10, gap: 10 }}>
@@ -227,10 +228,10 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
               <View key={t.member.userId} style={styles.teamRow}>
                 <Avatar profile={t.member.profile} size={32} />
                 <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
-                  {t.member.userId === me ? "我" : t.member.profile.displayName}
+                  {t.member.userId === me ? tr("common.me") : t.member.profile.displayName}
                 </Text>
                 <Text variant="caption" color="textMuted">
-                  {t.doneDays > 0 ? `做到 ${t.doneDays} 天` : t.activeDays > 0 ? `有紀錄 ${t.activeDays} 天` : "這週還在暖身"}
+                  {t.doneDays > 0 ? tr("roomProgress.doneOnDays", { doneDays: t.doneDays }) : t.activeDays > 0 ? tr("roomProgress.loggedOnDays", { activeDays: t.activeDays }) : tr("roomProgress.stillWarmingUpThisWeek")}
                   {t.minutes > 0 ? ` · ${formatMinutes(t.minutes)}` : ""}
                 </Text>
               </View>
@@ -240,15 +241,15 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
       )}
 
       {room.status === "active" && (
-        <PressableScale haptic="light" scaleTo={0.98} onPress={() => setJournalOpen({ entry: null })} style={[styles.card, { backgroundColor: palette.sun100 }]} accessibilityLabel={`寫日誌：${promptFor(today)}`}>
+        <PressableScale haptic="light" scaleTo={0.98} onPress={() => setJournalOpen({ entry: null })} style={[styles.card, { backgroundColor: palette.sun100 }]} accessibilityLabel={tr("roomProgress.writeAJournalEntry", { promptFor: promptFor(today) })}>
           <Text variant="micro" style={{ color: palette.sun700 }}>
-            今天的小問題
+            {tr("roomProgress.todaysLittleQuestion")}
           </Text>
           <Text variant="headline" style={{ marginTop: 4 }}>
             {promptFor(today)}
           </Text>
           <Text variant="caption" color="textMuted" style={{ marginTop: 6 }}>
-            點一下寫幾句 ✍️
+            {tr("roomProgress.tapToWriteAFew")}
           </Text>
         </PressableScale>
       )}
@@ -256,8 +257,8 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
       <View style={{ paddingHorizontal: 16, marginTop: 18 }}>
         <SegmentedTabs
           tabs={[
-            { key: "room", label: "房間共享" },
-            { key: "mine", label: "我的私人" },
+            { key: "room", label: tr("roomProgress.sharedInRoom") },
+            { key: "mine", label: tr("roomProgress.justMine") },
           ]}
           value={seg}
           onChange={setSeg}
@@ -267,7 +268,7 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
       <View style={{ paddingHorizontal: 16, gap: 10, marginTop: 12 }}>
         {shownJournal.length === 0 && (
           <Text variant="callout" color="textMuted" align="center" style={{ paddingVertical: 16 }}>
-            {seg === "room" ? "還沒有人分享心得" : "這裡的心得只有你看得到"}
+            {seg === "room" ? tr("roomProgress.noOneHasSharedA") : tr("roomProgress.onlyYouCanSeeThe")}
           </Text>
         )}
         {shownJournal.slice(0, 20).map((j) => {
@@ -280,12 +281,12 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
               disabled={j.userId !== me}
               onPress={() => setJournalOpen({ entry: j })}
               style={[styles.entry, { backgroundColor: c.surface }, shadow("press", c.shadow)]}
-              accessibilityLabel={`${p?.displayName ?? "成員"} 的心得：${j.content}`}
+              accessibilityLabel={tr("roomProgress.sReflection", { v: p?.displayName ?? tr("common.members"), content: j.content })}
             >
               <View style={styles.entryHead}>
                 <Avatar profile={p} size={24} />
                 <Text variant="caption" style={{ fontWeight: "700", flex: 1 }}>
-                  {j.userId === me ? "我" : (p?.displayName ?? "成員")}
+                  {j.userId === me ? tr("common.me") : (p?.displayName ?? tr("common.members"))}
                 </Text>
                 <Text variant="micro" color="textFaint">
                   {postTime(j.createdAt)}
@@ -302,7 +303,7 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
       {photos.length > 0 && (
         <>
           <Text variant="section" style={{ paddingHorizontal: 20, marginTop: 22, marginBottom: 10 }}>
-            照片牆
+            {tr("roomProgress.photoWall")}
           </Text>
           <View style={styles.grid}>
             {photos.map((p: FeedPost) => (
@@ -311,7 +312,7 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
                 haptic="light"
                 scaleTo={0.97}
                 onPress={() => setComments({ kind: p.kind, id: p.id, roomId: p.roomId, userId: p.userId, photo: p.photo, caption: p.caption })}
-                accessibilityLabel={`照片${p.caption ? `：${p.caption}` : ""}`}
+                accessibilityLabel={tr("roomProgress.photo", { v: p.caption ? tr("roomProgress.captionSuffix", { caption: p.caption }) : "" })}
               >
                 <PhotoImage photoRef={p.photo} recyclingKey={p.id} tone={profiles.get(p.userId)?.avatarTone} style={{ width: cell, height: cell, borderRadius: 10 }} />
               </PressableScale>

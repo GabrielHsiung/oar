@@ -1,35 +1,39 @@
 import { ChoiceRow, Group, SettingsPage } from "@/features/settings/ui";
-import { useLanguagePref } from "@/features/settings/prefs";
+import { APP_LOCALES, getLocale, LOCALES, trIn, useLanguagePref, useT, type LanguagePref } from "@/i18n";
+import { haptics } from "@/lib/haptics";
 import { useToast } from "@/ui/Toast";
 
 /**
- * 設定 › 語言。拍拍目前只有繁體中文；不放還沒翻譯好的語言。
- * 「跟隨系統」先記在這台裝置，等其他語言推出就會跟著手機的語言切換。
+ * 設定 › 語言：跟隨系統／繁體中文／English（選項清單來自 src/i18n/locales 的登記表，新增語言會自動多一個選項）。
+ * 每個語言都用它自己的文字寫（「繁體中文」「English」），「跟隨系統」用現在的語言。
+ * 存在這台裝置（MMKV `paipai-prefs`，登出也不會清掉）；切換立刻生效，不用重開。
  */
 export default function LanguageScreen() {
-  const [lang, setLang] = useLanguagePref();
+  const { tr, locale } = useT();
+  const [pref, setPref] = useLanguagePref();
   const toast = useToast();
+
+  const choose = (next: LanguagePref) => {
+    if (next === pref) return;
+    haptics.select();
+    setPref(next);
+    // 用切換後的語言說「已設定」
+    const now = getLocale();
+    toast(trIn(now, "language.set", { name: next === "system" ? trIn(now, "language.system") : LOCALES[now].meta.nativeName }));
+  };
+
   return (
-    <SettingsPage title="語言">
-      <Group inset={18} footer="拍拍目前只有繁體中文。選「跟隨系統」的話，等其他語言推出，就會自動跟著手機的語言切換。">
+    <SettingsPage title={tr("language.title")}>
+      <Group inset={18} footer={`${tr("language.footer")}\n\n${tr("language.serverNote")}`}>
         <ChoiceRow
-          title="繁體中文"
-          subtitle="台灣"
-          selected={lang === "zh-TW"}
-          onSelect={() => {
-            setLang("zh-TW");
-            toast("已設定：繁體中文");
-          }}
+          title={tr("language.system")}
+          subtitle={tr("language.systemNow", { name: LOCALES[locale].meta.nativeName })}
+          selected={pref === "system"}
+          onSelect={() => choose("system")}
         />
-        <ChoiceRow
-          title="跟隨系統"
-          subtitle="現在一樣顯示繁體中文"
-          selected={lang === "system"}
-          onSelect={() => {
-            setLang("system");
-            toast("已設定：跟隨系統");
-          }}
-        />
+        {APP_LOCALES.map((l) => (
+          <ChoiceRow key={l} title={LOCALES[l].meta.nativeName} subtitle={LOCALES[l].meta.region || undefined} selected={pref === l} onSelect={() => choose(l)} />
+        ))}
       </Group>
     </SettingsPage>
   );

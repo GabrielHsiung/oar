@@ -7,6 +7,7 @@
  * - TaskMenuSheet：「⋯」編輯／只有這天／複製到某天／刪除
  * - ItemMenuSheet：清單項目改名／改日期／刪除
  */
+import { MINUTES_UNIT, unitLabel } from "@paipai/core/format";
 import { memo, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
@@ -28,6 +29,7 @@ import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
 import { Chip, DatePickRow, Field, SectionLabel } from "../form";
 import { dayWord, shortDate } from "./schedule";
+import { useT } from "@/i18n";
 
 /* ───────── 抵達 ───────── */
 
@@ -44,6 +46,7 @@ export const FinishSheet = memo(function FinishSheet({
   onClose: () => void;
   accent?: string;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const actions = useActions();
   const toast = useToast();
@@ -79,7 +82,7 @@ export const FinishSheet = memo(function FinishSheet({
       return;
     }
     haptics.success();
-    toast(r.minutes ? `抵達！${r.minutes} 分鐘，辛苦了 ✨` : "抵達！");
+    toast(r.minutes ? tr("roomTasks.arrivedMinNiceWork", { minutes: r.minutes }) : tr("roomTasks.arrived"));
     onClose();
   };
 
@@ -87,15 +90,15 @@ export const FinishSheet = memo(function FinishSheet({
     return (
       <Sheet open={open} onClose={onClose}>
         <Text variant="headline" style={{ marginBottom: 6 }}>
-          才出發不到 1 分鐘，要怎麼辦？
+          {tr("roomTasks.lessThanAMinuteSince")}
         </Text>
         <Text variant="callout" color="textMuted" style={{ marginBottom: 18 }}>
-          不到 1 分鐘的計時不會存成紀錄。
+          {tr("roomTasks.timersUnderAMinuteArent")}
         </Text>
         <View style={{ gap: 10 }}>
-          <Button title="繼續計時" onPress={onClose} />
+          <Button title={tr("common.keepTiming")} onPress={onClose} />
           <Button
-            title="取消這次出發"
+            title={tr("roomTasks.cancelThisTrip")}
             variant="secondary"
             onPress={() => {
               actions.cancelTimer();
@@ -109,44 +112,44 @@ export const FinishSheet = memo(function FinishSheet({
 
   return (
     <Sheet open={open} onClose={onClose}>
-      <Text variant="headline">抵達「{task?.title ?? "任務"}」</Text>
+      <Text variant="headline">{tr("roomTasks.arrivedAt", { v: task?.title ?? tr("common.tasks") })}</Text>
       <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
-        會算進今天
+        {tr("roomTasks.countsTowardToday")}
       </Text>
       <View style={[styles.row, { marginTop: 14 }]}>
-        <Chip label="分享給大家" on={!priv} accent={accent} onPress={() => setPriv(false)} />
-        <Chip label="只有我看得到" on={priv} accent={accent} onPress={() => setPriv(true)} />
+        <Chip label={tr("roomTasks.shareWithEveryone")} on={!priv} accent={accent} onPress={() => setPriv(false)} />
+        <Chip label={tr("roomTasks.onlyICanSeeIt")} on={priv} accent={accent} onPress={() => setPriv(true)} />
       </View>
       <View style={{ marginTop: 12 }}>
         <Field
           inSheet
           value={note}
           onChangeText={setNote}
-          placeholder={priv ? "寫給自己的心得…" : "抵達了，說一句…"}
+          placeholder={priv ? tr("roomTasks.aNoteToYourself") : tr("roomTasks.youMadeItSaySomething")}
           maxLength={max}
           counter={note.length}
           multiline
-          accessibilityLabel="備註"
+          accessibilityLabel={tr("roomTasks.note")}
         />
       </View>
       <View style={[styles.row, { marginTop: 22 }]}>
         {photo ? (
           <View>
             <Image source={{ uri: photo }} style={styles.thumb} contentFit="cover" />
-            <PressableScale onPress={() => setPhoto(null)} haptic="select" style={[styles.thumbX, { backgroundColor: palette.ink900 }]} accessibilityLabel="拿掉照片">
+            <PressableScale onPress={() => setPhoto(null)} haptic="select" style={[styles.thumbX, { backgroundColor: palette.ink900 }]} accessibilityLabel={tr("roomTasks.removePhoto")}>
               <X size={14} color="#fff" />
             </PressableScale>
           </View>
         ) : (
-          <PressableScale onPress={pick} haptic="light" style={[styles.addPhoto, { backgroundColor: c.surfaceMuted }]} accessibilityLabel="加一張照片">
+          <PressableScale onPress={pick} haptic="light" style={[styles.addPhoto, { backgroundColor: c.surfaceMuted }]} accessibilityLabel={tr("roomTasks.addAPhoto")}>
             <Camera size={20} color={c.textMuted} />
             <Text variant="caption" color="textMuted">
-              加照片
+              {tr("roomTasks.addPhoto")}
             </Text>
           </PressableScale>
         )}
         <View style={{ flex: 1 }}>
-          <Button title="抵達 ✨" variant="primary" onPress={finish} />
+          <Button title={tr("roomTasks.arrive")} variant="primary" onPress={finish} />
         </View>
       </View>
     </Sheet>
@@ -165,6 +168,7 @@ export interface NumberTarget {
 }
 
 export const NumberSheet = memo(function NumberSheet({ target, onClose, room }: { target: NumberTarget | null; onClose: () => void; room: Room }) {
+  const { tr } = useT();
   const actions = useActions();
   const toast = useToast();
   const [v, setV] = useState("");
@@ -179,7 +183,7 @@ export const NumberSheet = memo(function NumberSheet({ target, onClose, room }: 
     }
   }, [target]);
   if (!t) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
-  const unit = t.mode === "minutes" ? "分鐘" : t.task.unit;
+  const unit = unitLabel(t.mode === "minutes" ? MINUTES_UNIT : t.task.unit);
   const n = Number(v);
   const ok = v.trim() !== "" && Number.isFinite(n) && n > 0 && n <= LIMITS.recordValue;
 
@@ -201,22 +205,22 @@ export const NumberSheet = memo(function NumberSheet({ target, onClose, room }: 
     const skipped = (r as { skipped?: string[] }).skipped;
     if (skipped && skipped.length) {
       haptics.warning();
-      toast(`要比之前的 ${t.current ?? 0} 還多喔`);
+      toast(tr("roomTasks.itNeedsToBeMore", { v: t.current ?? 0 }));
       return;
     }
     haptics.success();
-    toast(t.mode === "cumulative" ? `記好了：做到第 ${n} ${unit}` : `記好了：${n} ${unit} ✨`);
+    toast(t.mode === "cumulative" ? tr("roomTasks.loggedReached", { n, unit }) : tr("roomTasks.logged", { n, unit }));
     onClose();
   };
 
   return (
     <Sheet open={!!target} onClose={onClose}>
       <Text variant="headline">
-        {t.mode === "cumulative" ? `做到第幾${unit}？` : t.mode === "minutes" ? "補登時間" : `這次${t.task.title}多少？`}
+        {t.mode === "cumulative" ? tr("roomTasks.howFarDidYouGet", { unit }) : t.mode === "minutes" ? tr("roomTasks.logPastTime") : tr("roomTasks.howMuchThisTime", { title: t.task.title })}
       </Text>
       <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
         {dayWord(t.date)}
-        {t.mode === "cumulative" && t.current ? ` · 之前到第 ${t.current} ${unit}` : ""}
+        {t.mode === "cumulative" && t.current ? tr("roomTasks.lastTimeYouReached", { current: t.current, unit }) : ""}
       </Text>
       <View style={[styles.row, { marginTop: 16 }]}>
         <View style={{ flex: 1 }}>
@@ -230,7 +234,7 @@ export const NumberSheet = memo(function NumberSheet({ target, onClose, room }: 
             placeholder="0"
             style={{ textAlign: "center", fontSize: 28 }}
             onSubmitEditing={save}
-            accessibilityLabel={`數字（${unit}）`}
+            accessibilityLabel={tr("roomTasks.number", { unit })}
           />
         </View>
         <Text variant="headline" color="textMuted">
@@ -238,9 +242,9 @@ export const NumberSheet = memo(function NumberSheet({ target, onClose, room }: 
         </Text>
       </View>
       <View style={{ marginTop: 12 }}>
-        <Field inSheet value={note} onChangeText={setNote} placeholder="說一句（選填）" maxLength={LIMITS.recordNote} accessibilityLabel="備註" />
+        <Field inSheet value={note} onChangeText={setNote} placeholder={tr("roomTasks.saySomethingOptional")} maxLength={LIMITS.recordNote} accessibilityLabel={tr("roomTasks.note")} />
       </View>
-      <Button title="記下來" onPress={save} disabled={!ok} style={{ marginTop: 16 }} />
+      <Button title={tr("roomTasks.logIt")} onPress={save} disabled={!ok} style={{ marginTop: 16 }} />
     </Sheet>
   );
 });
@@ -248,6 +252,7 @@ export const NumberSheet = memo(function NumberSheet({ target, onClose, room }: 
 /* ───────── 自由紀錄 ───────── */
 
 export const NoteSheet = memo(function NoteSheet({ target, onClose, room }: { target: { task: Task; date: DateKey } | null; onClose: () => void; room: Room }) {
+  const { tr } = useT();
   const actions = useActions();
   const toast = useToast();
   const [note, setNote] = useState("");
@@ -269,19 +274,19 @@ export const NoteSheet = memo(function NoteSheet({ target, onClose, room }: { ta
       return;
     }
     haptics.success();
-    toast("記下來了 ✍️");
+    toast(tr("roomTasks.logged2"));
     onClose();
   };
   return (
     <Sheet open={!!target} onClose={onClose}>
-      <Text variant="headline">{t?.task.title ?? "自由紀錄"}</Text>
+      <Text variant="headline">{t?.task.title ?? tr("roomTasks.freeFormLog")}</Text>
       <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
         {t ? dayWord(t.date) : ""}
       </Text>
       <View style={{ marginTop: 14 }}>
-        <Field inSheet value={note} onChangeText={setNote} placeholder="寫下今天做了什麼" maxLength={LIMITS.recordNote} counter={note.length} multiline autoFocus accessibilityLabel="今天做了什麼" />
+        <Field inSheet value={note} onChangeText={setNote} placeholder={tr("roomTasks.writeWhatYouDidToday")} maxLength={LIMITS.recordNote} counter={note.length} multiline autoFocus accessibilityLabel={tr("roomTasks.whatDidYouDoToday")} />
       </View>
-      <Button title="記下來" onPress={save} disabled={!note.trim()} style={{ marginTop: 22 }} />
+      <Button title={tr("roomTasks.logIt")} onPress={save} disabled={!note.trim()} style={{ marginTop: 22 }} />
     </Sheet>
   );
 });
@@ -299,6 +304,7 @@ export interface AddItemTarget {
 }
 
 export const AddItemSheet = memo(function AddItemSheet({ target, onClose, room, accent }: { target: AddItemTarget | null; onClose: () => void; room: Room; accent?: string }) {
+  const { tr } = useT();
   const actions = useActions();
   const toast = useToast();
   const [title, setTitle] = useState("");
@@ -331,14 +337,14 @@ export const AddItemSheet = memo(function AddItemSheet({ target, onClose, room, 
       return;
     }
     haptics.light();
-    toast(t.daily ? (when === "day" ? `加到 ${dayWord(date)}了` : "加好了，每天都有") : "加好了");
+    toast(t.daily ? (when === "day" ? tr("roomTasks.addedTo", { dayWord: dayWord(date) }) : tr("roomTasks.addedItllShowUpEvery")) : tr("roomTasks.added"));
     setTitle("");
     if (!keepOpen) onClose();
   };
 
   return (
     <Sheet open={!!target} onClose={onClose}>
-      <Text variant="headline">新增項目</Text>
+      <Text variant="headline">{tr("roomTasks.addItem")}</Text>
       <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
         {t?.task.title}
       </Text>
@@ -347,21 +353,21 @@ export const AddItemSheet = memo(function AddItemSheet({ target, onClose, room, 
           inSheet
           value={title}
           onChangeText={setTitle}
-          placeholder="例如：馬太福音 5 章"
+          placeholder={tr("roomTasks.eGMatthewChapter5")}
           maxLength={LIMITS.itemTitle}
           autoFocus
           onSubmitEditing={() => save(true)}
           submitBehavior="submit"
           returnKeyType="next"
-          accessibilityLabel="項目名稱"
+          accessibilityLabel={tr("roomTasks.itemName")}
         />
       </View>
       {t?.daily && (
         <>
-          <SectionLabel>哪一天</SectionLabel>
+          <SectionLabel>{tr("roomTasks.whichDay")}</SectionLabel>
           <View style={styles.row}>
-            <Chip label="只有這天" on={when === "day"} accent={accent} onPress={() => setWhen("day")} />
-            <Chip label="每天都有" on={when === "every"} accent={accent} onPress={() => setWhen("every")} />
+            <Chip label={tr("roomTasks.justThisDay")} on={when === "day"} accent={accent} onPress={() => setWhen("day")} />
+            <Chip label={tr("roomTasks.everyDay3")} on={when === "every"} accent={accent} onPress={() => setWhen("every")} />
           </View>
           {when === "day" && (
             <View style={{ marginTop: 10 }}>
@@ -370,16 +376,16 @@ export const AddItemSheet = memo(function AddItemSheet({ target, onClose, room, 
           )}
           {t.canShare && (
             <>
-              <SectionLabel>給誰</SectionLabel>
+              <SectionLabel>{tr("roomTasks.forWhom")}</SectionLabel>
               <View style={styles.row}>
-                <Chip label="給大家" on={forAll} accent={accent} onPress={() => setForAll(true)} />
-                <Chip label="只有我" on={!forAll} accent={accent} onPress={() => setForAll(false)} />
+                <Chip label={tr("roomTasks.forEveryone")} on={forAll} accent={accent} onPress={() => setForAll(true)} />
+                <Chip label={tr("roomTasks.justMe2")} on={!forAll} accent={accent} onPress={() => setForAll(false)} />
               </View>
             </>
           )}
         </>
       )}
-      <Button title="加進去" onPress={() => save(false)} disabled={!title.trim()} style={{ marginTop: 18 }} />
+      <Button title={tr("roomTasks.addIt")} onPress={() => save(false)} disabled={!title.trim()} style={{ marginTop: 18 }} />
     </Sheet>
   );
 });
@@ -413,6 +419,7 @@ export const TaskMenuSheet = memo(function TaskMenuSheet({
   onCopy: (task: Task) => void;
   onDelete: (task: Task) => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const [last, setLast] = useState(target);
   if (target && target !== last) setLast(target);
@@ -425,12 +432,12 @@ export const TaskMenuSheet = memo(function TaskMenuSheet({
             {t.task.title}
           </Text>
           <View style={{ gap: 8, marginTop: 14 }}>
-            {t.canEdit && <MenuRow icon={<Pencil size={20} color={c.text} />} label="編輯" onPress={() => (onClose(), onEdit(t.task))} />}
+            {t.canEdit && <MenuRow icon={<Pencil size={20} color={c.text} />} label={tr("roomTasks.edit")} onPress={() => (onClose(), onEdit(t.task))} />}
             {t.canEdit && !t.task.onlyDate && (
-              <MenuRow icon={<Pin size={20} color={c.text} />} label={`只有${dayWord(t.date)}`} onPress={() => (onClose(), onOnlyDay(t.task, t.date))} />
+              <MenuRow icon={<Pin size={20} color={c.text} />} label={tr("roomTasks.onlyOn", { dayWord: dayWord(t.date) })} onPress={() => (onClose(), onOnlyDay(t.task, t.date))} />
             )}
-            <MenuRow icon={<Copy size={20} color={c.text} />} label="複製到某天" onPress={() => (onClose(), onCopy(t.task))} />
-            {t.canEdit && <MenuRow icon={<Trash2 size={20} color={c.danger} />} label="刪除任務" danger onPress={() => (onClose(), onDelete(t.task))} />}
+            <MenuRow icon={<Copy size={20} color={c.text} />} label={tr("roomTasks.copyToADay")} onPress={() => (onClose(), onCopy(t.task))} />
+            {t.canEdit && <MenuRow icon={<Trash2 size={20} color={c.danger} />} label={tr("roomTasks.deleteTask")} danger onPress={() => (onClose(), onDelete(t.task))} />}
           </View>
         </>
       )}
@@ -439,6 +446,7 @@ export const TaskMenuSheet = memo(function TaskMenuSheet({
 });
 
 export const CopyDaySheet = memo(function CopyDaySheet({ task, onClose, room, accent }: { task: Task | null; onClose: () => void; room: Room; accent?: string }) {
+  const { tr } = useT();
   const actions = useActions();
   const toast = useToast();
   const [date, setDate] = useState<DateKey>(todayKey());
@@ -472,24 +480,25 @@ export const CopyDaySheet = memo(function CopyDaySheet({ task, onClose, room, ac
       return;
     }
     haptics.success();
-    toast(`${shortDate(date)} 多了「${t.title}」`);
+    toast(tr("roomTasks.addedTo2", { shortDate: shortDate(date), title: t.title }));
     onClose();
   };
   return (
     <Sheet open={!!task} onClose={onClose}>
-      <Text variant="headline">複製到哪一天？</Text>
+      <Text variant="headline">{tr("roomTasks.copyToWhichDay")}</Text>
       <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
-        會變成你的「這天就好」任務
+        {tr("roomTasks.itllBecomeYourJustThat")}
       </Text>
       <View style={{ marginTop: 14 }}>
         <DatePickRow value={date} onChange={setDate} from={room.startDate} to={room.endDate ?? undefined} accent={accent} />
       </View>
-      <Button title={`複製到 ${dayWord(date)}`} onPress={copy} style={{ marginTop: 18 }} />
+      <Button title={tr("roomTasks.copyTo", { dayWord: dayWord(date) })} onPress={copy} style={{ marginTop: 18 }} />
     </Sheet>
   );
 });
 
 export const ItemMenuSheet = memo(function ItemMenuSheet({ item, onClose, room, accent }: { item: ChecklistItem | null; onClose: () => void; room: Room; accent?: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const actions = useActions();
   const toast = useToast();
@@ -508,7 +517,7 @@ export const ItemMenuSheet = memo(function ItemMenuSheet({ item, onClose, room, 
   const run = (r: { ok: boolean; error?: string }, msg: string) => {
     if (!r.ok) {
       haptics.warning();
-      toast(r.error ?? "沒有改成功");
+      toast(r.error ?? tr("roomTasks.couldntChangeIt"));
       return;
     }
     haptics.light();
@@ -524,34 +533,34 @@ export const ItemMenuSheet = memo(function ItemMenuSheet({ item, onClose, room, 
           </Text>
           {it.planDate && (
             <Text variant="caption" color="textMuted">
-              排在 {dayWord(it.planDate)}
+              {tr("roomTasks.scheduledFor", { dayWord: dayWord(it.planDate) })}
             </Text>
           )}
           <View style={{ gap: 8, marginTop: 14 }}>
-            <MenuRow icon={<Pencil size={20} color={c.text} />} label="改名字" onPress={() => setMode("rename")} />
-            {(it.isDaily || it.planDate) && <MenuRow icon={<CalendarDays size={20} color={c.text} />} label="改日期" onPress={() => setMode("date")} />}
-            <MenuRow icon={<Trash2 size={20} color={c.danger} />} label="刪除這項" danger onPress={() => run(actions.deleteChecklistItem(it.id), "刪掉了")} />
+            <MenuRow icon={<Pencil size={20} color={c.text} />} label={tr("roomTasks.rename")} onPress={() => setMode("rename")} />
+            {(it.isDaily || it.planDate) && <MenuRow icon={<CalendarDays size={20} color={c.text} />} label={tr("roomTasks.changeDate")} onPress={() => setMode("date")} />}
+            <MenuRow icon={<Trash2 size={20} color={c.danger} />} label={tr("roomTasks.deleteThisItem")} danger onPress={() => run(actions.deleteChecklistItem(it.id), tr("common.deleted"))} />
           </View>
         </>
       )}
       {it && mode === "rename" && (
         <>
-          <Text variant="headline">改名字</Text>
+          <Text variant="headline">{tr("roomTasks.rename")}</Text>
           <View style={{ marginTop: 12 }}>
-            <Field inSheet value={title} onChangeText={setTitle} maxLength={LIMITS.itemTitle} autoFocus accessibilityLabel="項目名稱" />
+            <Field inSheet value={title} onChangeText={setTitle} maxLength={LIMITS.itemTitle} autoFocus accessibilityLabel={tr("roomTasks.itemName")} />
           </View>
-          <Button title="儲存" onPress={() => run(actions.renameChecklistItem(it.id, title.trim()), "改好了")} disabled={!title.trim()} style={{ marginTop: 16 }} />
+          <Button title={tr("common.save")} onPress={() => run(actions.renameChecklistItem(it.id, title.trim()), tr("roomTasks.updated2"))} disabled={!title.trim()} style={{ marginTop: 16 }} />
         </>
       )}
       {it && mode === "date" && (
         <>
-          <Text variant="headline">排到哪一天？</Text>
+          <Text variant="headline">{tr("roomTasks.moveToWhichDay")}</Text>
           <View style={{ marginTop: 12 }}>
             <DatePickRow value={date} onChange={setDate} from={room.startDate} to={room.endDate ?? undefined} accent={accent} />
           </View>
           <View style={{ gap: 10, marginTop: 16 }}>
-            <Button title={`移到 ${dayWord(date)}`} onPress={() => run(actions.setChecklistItemDate(it.id, date), `移到 ${shortDate(date)} 了`)} />
-            <Button title="改成每天都有" variant="secondary" onPress={() => run(actions.setChecklistItemDate(it.id, null), "改成每天都有")} />
+            <Button title={tr("roomTasks.moveTo", { dayWord: dayWord(date) })} onPress={() => run(actions.setChecklistItemDate(it.id, date), tr("roomTasks.movedTo", { shortDate: shortDate(date) }))} />
+            <Button title={tr("roomTasks.makeItEveryDay")} variant="secondary" onPress={() => run(actions.setChecklistItemDate(it.id, null), tr("roomTasks.makeItEveryDay"))} />
           </View>
         </>
       )}

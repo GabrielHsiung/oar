@@ -9,6 +9,8 @@
  * - 設定可以關掉（encourageEnabled），也可以只看白話不看出處（showVerse）。
  */
 
+import { coreLocale, type CoreLocale } from "./i18n";
+
 export type EncourageContext = "start" | "focus" | "finish" | "rest" | "together" | "daily";
 
 export type Encouragement = {
@@ -73,6 +75,66 @@ export const ENCOURAGEMENTS: Encouragement[] = [
   { id: "php4-6", ctx: ["daily", "rest"], text: "把煩惱說出來，心會平安下來。", ref: "腓立比書 4:6", verse: "應當一無掛慮，只要凡事藉着禱告、祈求，和感謝，將你們所要的告訴神。" },
 ];
 
+/**
+ * 英文版（App 用）：白話句是另外寫的（不是直譯），經文是 World English Bible（WEB，公版），出處同一節。
+ * 新語言照這個格式加一份（ENCOURAGEMENT_TEXT），沒有的語言用英文。
+ */
+export type EncouragementText = { text: string; ref: string; verse: string };
+
+export const ENCOURAGEMENT_TEXT: Partial<Record<CoreLocale, Record<string, EncouragementText>>> = {
+  en: {
+    "zec4-10": { text: "Starting is already a step.", ref: "Zechariah 4:10", verse: "Indeed, who despises the day of small things?" },
+    "mt6-34": { text: "No need to do it all at once. Just make today a good one.", ref: "Matthew 6:34", verse: "Therefore don't be anxious for tomorrow, for tomorrow will be anxious for itself. Each day's own evil is sufficient." },
+    "ecc9-10": { text: "Give this one thing your all. That's plenty.", ref: "Ecclesiastes 9:10", verse: "Whatever your hand finds to do, do it with your might;" },
+    "pr16-3": { text: "Set the worry down, then begin.", ref: "Proverbs 16:3", verse: "Commit your deeds to Yahweh, and your plans shall succeed." },
+    "jos1-9": { text: "Don't be afraid. Just keep walking.", ref: "Joshua 1:9", verse: "Be strong and courageous. Don't be afraid, neither be dismayed:" },
+    "job8-7": { text: "Small beginnings can go a long way.", ref: "Job 8:7", verse: "Though your beginning was small, yet your latter end would greatly increase." },
+
+    "isa30-15": { text: "Get quiet. The strength is in there.", ref: "Isaiah 30:15", verse: "Your strength will be in quietness and in confidence." },
+    "col3-23": { text: "Do it with heart, not for an audience.", ref: "Colossians 3:23", verse: "And whatever you do, work heartily, as for the Lord, and not for men," },
+    "isa40-31": { text: "Tired is okay. Your strength will come back.", ref: "Isaiah 40:31", verse: "But those who wait for Yahweh will renew their strength. They will mount up with wings like eagles. They will run, and not be weary. They will walk, and not faint." },
+    "gal6-9": { text: "The seeds are growing, even if you can't see them yet.", ref: "Galatians 6:9", verse: "Let us not be weary in doing good, for we will reap in due season, if we don't give up." },
+    "pr13-11": { text: "Little by little is still forward.", ref: "Proverbs 13:11", verse: "he who gathers by hand makes it grow." },
+    "2co12-9": { text: "When you feel like not enough, grace is enough.", ref: "2 Corinthians 12:9", verse: "My grace is sufficient for you, for my power is made perfect in weakness." },
+    "php4-13": { text: "You're stronger than you think.", ref: "Philippians 4:13", verse: "I can do all things through Christ, who strengthens me." },
+
+    "2ti4-7": { text: "You ran today's stretch. All of it.", ref: "2 Timothy 4:7", verse: "I have fought the good fight. I have finished the course. I have kept the faith." },
+    "lk16-10": { text: "Small things done well deserve to be seen too.", ref: "Luke 16:10", verse: "He who is faithful in a very little is faithful also in much." },
+    "mk6-31": { text: "All done. Go have a proper rest.", ref: "Mark 6:31", verse: "You come apart into a deserted place, and rest awhile." },
+    "1sa7-12": { text: "Look back: this is how the path got made, one step at a time.", ref: "1 Samuel 7:12", verse: "Yahweh helped us until now." },
+    "ecc3-11": { text: "Everything turns beautiful at the right time.", ref: "Ecclesiastes 3:11", verse: "He has made everything beautiful in its time." },
+    "1co15-58": { text: "Nothing you put in is wasted.", ref: "1 Corinthians 15:58", verse: "your labor is not in vain in the Lord." },
+
+    "isa40-29": { text: "Pausing isn't quitting. It's getting your strength back.", ref: "Isaiah 40:29", verse: "He gives power to the weak. He increases the strength of him who has no might." },
+    "lam3-22": { text: "Missed today? That's okay. Tomorrow is brand new.", ref: "Lamentations 3:22-23", verse: "his compassion doesn't fail. They are new every morning;" },
+    "gal6-4": { text: "No need to compare. Walk your own path.", ref: "Galatians 6:4", verse: "But let each man test his own work, and then he will take pride in himself and not in his neighbor." },
+    "ps127-2": { text: "Rest is part of living well, too.", ref: "Psalm 127:2", verse: "for he gives sleep to his loved ones." },
+    "mt11-28": { text: "Put the heavy stuff down a little. You'll go further.", ref: "Matthew 11:28", verse: "Come to me, all you who labor and are heavily burdened, and I will give you rest." },
+    "pr24-16": { text: "Fell down? Just get back up.", ref: "Proverbs 24:16", verse: "for a righteous man falls seven times, and rises up again;" },
+    "ps55-22": { text: "Even a messy day gets caught gently.", ref: "Psalm 55:22", verse: "Cast your burden on Yahweh, and he will sustain you." },
+
+    "ecc4-9": { text: "Walk together and you're never alone.", ref: "Ecclesiastes 4:9-10", verse: "Two are better than one… For if they fall, the one will lift up his fellow;" },
+    "heb10-24": { text: "Cheering each other on is the best gift.", ref: "Hebrews 10:24", verse: "Let us consider how to provoke one another to love and good works," },
+    "rom12-15": { text: "Be happy for your friends' wins.", ref: "Romans 12:15", verse: "Rejoice with those who rejoice. Weep with those who weep." },
+    "pr27-17": { text: "Good friends make each other better.", ref: "Proverbs 27:17", verse: "Iron sharpens iron; so a man sharpens his friend's countenance." },
+    "pr16-24": { text: "One kind word can light up someone's whole day.", ref: "Proverbs 16:24", verse: "Pleasant words are a honeycomb, sweet to the soul, and health to the bones." },
+
+    "ps118-24": { text: "Today is a gift, made for you.", ref: "Psalm 118:24", verse: "This is the day that Yahweh has made. We will rejoice and be glad in it!" },
+    "1th5-18": { text: "A thankful heart makes the day brighter.", ref: "1 Thessalonians 5:18", verse: "In everything give thanks," },
+    "isa43-4": { text: "You're more treasured than you know.", ref: "Isaiah 43:4", verse: "Since you have been precious and honored in my sight, and I have loved you;" },
+    "pr17-22": { text: "A little joy is the best medicine.", ref: "Proverbs 17:22", verse: "A cheerful heart makes good medicine," },
+    "rom12-12": { text: "Hold on to hope, and take today slowly.", ref: "Romans 12:12", verse: "rejoicing in hope; enduring in troubles; continuing steadfastly in prayer;" },
+    "php4-6": { text: "Say what's weighing on you. Peace will follow.", ref: "Philippians 4:6", verse: "In nothing be anxious, but in everything, by prayer and petition with thanksgiving, let your requests be made known to God." },
+  },
+};
+
+/** 某一句在指定語言的文字（繁體中文＝原文；沒有翻譯的語言用英文） */
+export function localizeEncouragement(e: Encouragement, locale: CoreLocale = coreLocale()): Encouragement {
+  if (locale === "zh-Hant") return e;
+  const tr = ENCOURAGEMENT_TEXT[locale]?.[e.id] ?? ENCOURAGEMENT_TEXT.en?.[e.id];
+  return tr ? { ...e, ...tr } : e;
+}
+
 /** 字串雜湊（FNV-1a），讓同一天同一個人挑到同一句 */
 function hash(s: string): number {
   let h = 0x811c9dc5;
@@ -87,10 +149,10 @@ function hash(s: string): number {
  * 挑一句：同一天（dateKey，YYYY-MM-DD）、同一個情境、同一個人固定同一句。
  * salt 可以讓同一天的不同場合（例如兩次計時）換一句：傳 session id 之類的。
  */
-export function pickEncouragement(ctx: EncourageContext, dateKey: string, userId = "", salt = ""): Encouragement {
+export function pickEncouragement(ctx: EncourageContext, dateKey: string, userId = "", salt = "", locale: CoreLocale = coreLocale()): Encouragement {
   const pool = ENCOURAGEMENTS.filter((e) => e.ctx.includes(ctx));
   const list = pool.length ? pool : ENCOURAGEMENTS;
-  return list[hash(`${ctx}|${dateKey}|${userId}|${salt}`) % list.length];
+  return localizeEncouragement(list[hash(`${ctx}|${dateKey}|${userId}|${salt}`) % list.length], locale);
 }
 
 /** 設定：每日一句（預設開）、點開看出處（預設開） */

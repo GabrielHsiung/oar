@@ -6,6 +6,7 @@ import { ChoiceRow, Group, SettingsPage } from "@/features/settings/ui";
 import { haptics } from "@/lib/haptics";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
+import { useT } from "@/i18n";
 
 /** 每 30 秒換一次的「現在」（時鐘顯示用） */
 function useNow(ms: number) {
@@ -22,6 +23,7 @@ function useNow(ms: number) {
  * 影響：「今天」從哪一刻開始算、每日提醒的時區。存在 profile.timezone（null＝自動）。
  */
 export default function TimezoneScreen() {
+  const { tr } = useT();
   const toast = useToast();
   const now = useNow(30_000);
   const { me, actions } = useMe();
@@ -36,7 +38,7 @@ export default function TimezoneScreen() {
       haptics.warning();
       return toast(r.error);
     }
-    toast(tz ? `時區改成${zoneCity(tz)}` : "時區改回自動");
+    toast(tz ? tr("settings.timeZoneSetTo", { zoneCity: zoneCity(tz) }) : tr("settings.timeZoneBackToAutomatic"));
   };
 
   const Clock = ({ tz }: { tz: string }) => (
@@ -46,11 +48,11 @@ export default function TimezoneScreen() {
   );
 
   return (
-    <SettingsPage title="時區">
-      <Group inset={18} footer="「今天」從幾點開始算、每日提醒什麼時候響，都會照這個時區。">
-        <ChoiceRow title="自動" subtitle={`跟著這台裝置：${zoneCity(device)}`} selected={!current} onSelect={() => choose(null)} trailing={<Clock tz={device} />} />
+    <SettingsPage title={tr("settings.timeZone")}>
+      <Group inset={18} footer={tr("settings.whenTodayStartsAndWhen")}>
+        <ChoiceRow title={tr("settings.automatic")} subtitle={tr("settings.followThisDevice", { zoneCity: zoneCity(device) })} selected={!current} onSelect={() => choose(null)} trailing={<Clock tz={device} />} />
       </Group>
-      <Group title="常用時區" inset={18}>
+      <Group title={tr("settings.commonTimeZones")} inset={18}>
         {[...(extra ? [{ tz: extra, city: zoneCity(extra), region: extra }] : []), ...TIMEZONES].map((z) => (
           <ChoiceRow key={z.tz} title={z.city} subtitle={z.region} selected={current === z.tz} onSelect={() => choose(z.tz)} trailing={<Clock tz={z.tz} />} />
         ))}

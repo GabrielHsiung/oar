@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import type { ID, PrototypeState } from "@paipai/core/types";
+import { tr } from "@/i18n";
 
 export interface PokeTarget {
   userId: ID;
@@ -52,9 +53,9 @@ export function pokeAvailability(s: PrototypeState, f: PokeTarget, now = Date.no
 /** 「5 分鐘後可以再敲」「30 秒後可以再敲」 */
 export function waitLabel(ms: number): string {
   const s = Math.max(1, Math.ceil(ms / 1000));
-  if (s >= 3600) return `${Math.ceil(s / 3600)} 小時後可以再敲`;
-  if (s >= 60) return `${Math.ceil(s / 60)} 分鐘後可以再敲`;
-  return `${s} 秒後可以再敲`;
+  if (s >= 3600) return tr("social.youCanKnockAgainIn", { ceil: Math.ceil(s / 3600) });
+  if (s >= 60) return tr("social.youCanKnockAgainIn2", { ceil: Math.ceil(s / 60) });
+  return tr("social.youCanKnockAgainIn3", { s });
 }
 
 /** 倒數用：每秒更新（只在有倒數時才開計時器） */

@@ -24,6 +24,7 @@ import { Text } from "@/ui/Text";
 import { PhotoImage } from "./PhotoImage";
 import { feel } from "./feel";
 import { TOP } from "./layout";
+import { useT } from "@/i18n";
 
 const short = (s: string, n: number) => (Array.from(s).length > n ? Array.from(s).slice(0, n).join("") + "…" : s);
 
@@ -52,6 +53,7 @@ export const TopBar = memo(function TopBar({
   onRoom: () => void;
   onStreak: () => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const net = useNetInfo();
   const offline = net.isConnected === false;
@@ -64,7 +66,7 @@ export const TopBar = memo(function TopBar({
           <PressableScale
             onPress={onRoom}
             haptic="select"
-            accessibilityLabel={roomName ? `目前的旅程：${roomName}${locked ? "，計時中不能換" : "，換一個"}` : "選擇旅程"}
+            accessibilityLabel={roomName ? tr("camera.currentJourney", { roomName, v: locked ? tr("camera.cantSwitchWhileTiming") : tr("camera.tapToSwitch") }) : tr("camera.chooseAJourney")}
             style={[styles.capsule, { backgroundColor: c.surface }, shadow("press", c.shadow)]}
           >
             <View style={styles.cover}>
@@ -75,7 +77,7 @@ export const TopBar = memo(function TopBar({
               )}
             </View>
             <Animated.Text key={roomName ?? "none"} entering={FadeIn.duration(dur.fast)} numberOfLines={1} style={[styles.name, { color: c.text }]}>
-              {roomName ? short(roomName, 10) : "還沒有旅程"}
+              {roomName ? short(roomName, 10) : tr("camera.noJourneysYet")}
             </Animated.Text>
             {locked ? <Lock size={15} color={palette.coral400} strokeWidth={2.6} /> : !single ? <ChevronDown size={18} color={c.textMuted} /> : null}
           </PressableScale>
@@ -86,7 +88,7 @@ export const TopBar = memo(function TopBar({
         {offline && (
           <Animated.View entering={FadeIn.duration(dur.fast)} exiting={FadeOut.duration(dur.fast)} style={[styles.offline, { backgroundColor: c.surface }]}>
             <Text variant="micro" color="textMuted" numberOfLines={1}>
-              離線中，照片會先存著
+              {tr("camera.offlinePhotosWillBeSaved")}
             </Text>
           </Animated.View>
         )}
@@ -99,6 +101,7 @@ export const TopBar = memo(function TopBar({
 
 /** 🔥 天數：今天第一次完成時數字往上翻（舊的上滑出、新的下滑入），火苗放大 1.4 再回來＋Success */
 const StreakChip = memo(function StreakChip({ days, roomId, onPress }: { days: number; roomId: string | null; onPress: () => void }) {
+  const { tr } = useT();
   const reduce = useReducedMotion();
   const prev = useRef<{ roomId: string | null; days: number } | null>(null);
   const flame = useSharedValue(1);
@@ -114,7 +117,7 @@ const StreakChip = memo(function StreakChip({ days, roomId, onPress }: { days: n
   }, [days, roomId, reduce, flame]);
 
   return (
-    <PressableScale onPress={onPress} haptic="light" accessibilityLabel={days > 0 ? `連續 ${days} 天` : "今天完成一個任務，火就會亮"} style={[styles.streak, { backgroundColor: days > 0 ? palette.sun100 : palette.sand100 }]}>
+    <PressableScale onPress={onPress} haptic="light" accessibilityLabel={days > 0 ? tr("camera.dayStreak", { days }) : tr("camera.finishATaskTodayTo")} style={[styles.streak, { backgroundColor: days > 0 ? palette.sun100 : palette.sand100 }]}>
       <Animated.Text style={[styles.flame, flameStyle, days === 0 && { opacity: 0.45 }]}>🔥</Animated.Text>
       <View style={styles.digits}>
         <Animated.Text

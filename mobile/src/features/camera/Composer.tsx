@@ -10,6 +10,7 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { CAPTION_MAX } from "./TextCard";
 import { feel } from "./feel";
+import { useT } from "@/i18n";
 
 /**
  * 預覽時的一句話膠囊＋（鍵盤開著時）送出鍵（docs/RN-UX.md §5.1 步驟 3）。
@@ -39,6 +40,7 @@ export const CaptionBar = memo(function CaptionBar({
   showInput: boolean;
   onSend: () => void;
 }) {
+  const { tr } = useT();
   const kb = useReanimatedKeyboardAnimation();
   const open = useKeyboardState((s) => s.isVisible);
   const lift = useAnimatedStyle(() => {
@@ -63,7 +65,7 @@ export const CaptionBar = memo(function CaptionBar({
             submitBehavior="submit"
             onSubmitEditing={onSend}
             maxLength={CAPTION_MAX * 2}
-            accessibilityLabel="說一句話"
+            accessibilityLabel={tr("camera.saySomething")}
             style={styles.input}
             maxFontSizeMultiplier={1.3}
           />
@@ -72,7 +74,7 @@ export const CaptionBar = memo(function CaptionBar({
         <View style={{ flex: 1 }} />
       )}
       <Animated.View style={sendStyle} pointerEvents={open ? "auto" : "none"}>
-        <PressableScale onPress={onSend} haptic={false} scaleTo={0.9} accessibilityLabel="送出" style={[styles.send, { backgroundColor: sendColor }]}>
+        <PressableScale onPress={onSend} haptic={false} scaleTo={0.9} accessibilityLabel={tr("common.send")} style={[styles.send, { backgroundColor: sendColor }]}>
           <Send size={20} color={sendInk} strokeWidth={2.5} />
         </PressableScale>
       </Animated.View>
@@ -85,6 +87,7 @@ export const CaptionBar = memo(function CaptionBar({
  * 左右 −／＋ 可長按連續加。
  */
 export const AmountPill = memo(function AmountPill({ value, unit, onChange }: { value: number; unit: string; onChange: (n: number) => void }) {
+  const { tr } = useT();
   const [text, setText] = useState(String(value));
   const [editing, setEditing] = useState(false);
   const repeat = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -119,11 +122,11 @@ export const AmountPill = memo(function AmountPill({ value, unit, onChange }: { 
 
   return (
     <Animated.View entering={FadeIn.duration(dur.fast)} exiting={FadeOut.duration(dur.instant)} style={styles.amount}>
-      <PressableScale onPress={() => step(-1)} onLongPress={() => startRepeat(-1)} onPressOut={stopRepeat} delayLongPress={350} haptic={false} hitSlop={6} accessibilityLabel="少一點" style={styles.amountBtn}>
+      <PressableScale onPress={() => step(-1)} onLongPress={() => startRepeat(-1)} onPressOut={stopRepeat} delayLongPress={350} haptic={false} hitSlop={6} accessibilityLabel={tr("camera.less")} style={styles.amountBtn}>
         <Minus size={16} color={palette.white} strokeWidth={2.8} />
       </PressableScale>
       <View style={styles.amountMid}>
-        <Text style={styles.plus}>＋</Text>
+        <Text style={styles.plus}>{tr("camera.plusSign")}</Text>
         <TextInput
           value={text}
           onFocus={() => setEditing(true)}
@@ -141,7 +144,7 @@ export const AmountPill = memo(function AmountPill({ value, unit, onChange }: { 
           }}
           keyboardType="number-pad"
           selectTextOnFocus
-          accessibilityLabel={`這次做了多少（${unit}）`}
+          accessibilityLabel={tr("camera.howMuchThisTime", { unit })}
           style={styles.amountInput}
           maxFontSizeMultiplier={1.2}
         />
@@ -149,7 +152,7 @@ export const AmountPill = memo(function AmountPill({ value, unit, onChange }: { 
           {unit}
         </Text>
       </View>
-      <PressableScale onPress={() => step(1)} onLongPress={() => startRepeat(1)} onPressOut={stopRepeat} delayLongPress={350} haptic={false} hitSlop={6} accessibilityLabel="多一點" style={styles.amountBtn}>
+      <PressableScale onPress={() => step(1)} onLongPress={() => startRepeat(1)} onPressOut={stopRepeat} delayLongPress={350} haptic={false} hitSlop={6} accessibilityLabel={tr("camera.more")} style={styles.amountBtn}>
         <Plus size={16} color={palette.white} strokeWidth={2.8} />
       </PressableScale>
     </Animated.View>
@@ -169,13 +172,14 @@ export const ChecklistPicker = memo(function ChecklistPicker({
   pick: string | null;
   onPick: (id: string | null) => void;
 }) {
+  const { tr } = useT();
   return (
     <Animated.View entering={FadeIn.duration(dur.fast)} exiting={FadeOut.duration(dur.instant)} style={styles.listWrap}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
         {items.map((it) => (
           <Chip key={it.id} label={it.title} on={pick === it.id} onPress={() => onPick(it.id)} />
         ))}
-        <Chip label="只分享" on={pick === null} onPress={() => onPick(null)} />
+        <Chip label={tr("camera.justShare")} on={pick === null} onPress={() => onPick(null)} />
       </ScrollView>
     </Animated.View>
   );

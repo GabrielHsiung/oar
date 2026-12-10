@@ -6,6 +6,7 @@ import { Avatar } from "@/ui/Avatar";
 import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
 import type { ReactionSummary } from "./ReactionBar";
+import { useT } from "@/i18n";
 
 /** 誰回應了（點「❤️🔥 小明、小華 和其他 3 人」打開） */
 export const ReactorsSheet = memo(function ReactorsSheet({
@@ -19,6 +20,7 @@ export const ReactorsSheet = memo(function ReactorsSheet({
   myId: string;
   onClose: () => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const [last, setLast] = useState<ReactionSummary[] | null>(reactions);
   if (reactions && reactions !== last) setLast(reactions);
@@ -27,7 +29,7 @@ export const ReactorsSheet = memo(function ReactorsSheet({
   return (
     <Sheet open={!!reactions} onClose={onClose}>
       <Text variant="headline" style={{ marginTop: 4, marginBottom: 10 }}>
-        大家的回應
+        {tr("social.everyonesReactions")}
       </Text>
       <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
         {rows.map((r) => {
@@ -36,7 +38,7 @@ export const ReactorsSheet = memo(function ReactorsSheet({
             <View key={`${r.emoji}:${r.userId}`} style={[styles.row, { borderBottomColor: c.line }]}>
               <Avatar profile={p} size={36} />
               <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>
-                {r.userId === myId ? "我" : (p?.displayName ?? "成員")}
+                {r.userId === myId ? tr("common.me") : (p?.displayName ?? tr("common.members"))}
               </Text>
               <RNText style={styles.emoji}>{r.emoji}</RNText>
             </View>

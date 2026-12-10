@@ -37,8 +37,9 @@ import { GOAL_MODE_INFO } from "../labels";
 import { Confetti } from "../motion";
 import { isRoomLimitError, RoomLimitSheet } from "../PlusSheets";
 import { clearDraft, emptyDraft, hasInput, loadDraft, MAIN_KINDS, NAME_MAX, needsDaily, needsGoalTarget, saveDraft, stepProblem, TEMPLATES, toCreateInput, unitOf, type RoomDraft } from "./draft";
+import { localized, tr, useT } from "@/i18n";
 
-const STEP_TITLES = ["叫什麼？", "一起做什麼？", "目標與期間", "完成！"];
+const STEP_TITLES = localized(() => [tr("roomCreate.whatsItCalled"), tr("roomCreate.whatAreYouDoingTogether"), tr("roomCreate.goalTimeframe"), tr("roomCreate.done")]);
 const MODES: GoalMode[] = ["total", "per_member", "individual", "none"];
 
 function Dot({ on, done, accent }: { on: boolean; done: boolean; accent: string }) {
@@ -53,6 +54,7 @@ function Dot({ on, done, accent }: { on: boolean; done: boolean; accent: string 
 }
 
 export function CreateRoomWizard() {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const actions = useActions();
@@ -101,7 +103,7 @@ export function CreateRoomWizard() {
       setBusy(false);
       haptics.warning();
       if (!r.ok && isRoomLimitError(r.error)) setLimit(true);
-      else toast(r.ok ? "沒有建立成功，再試一次" : r.error);
+      else toast(r.ok ? tr("roomCreate.couldntCreateItTryAgain") : r.error);
       return;
     }
     const id = r.roomId;
@@ -136,16 +138,16 @@ export function CreateRoomWizard() {
   return (
     <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 4 }]}>
       <View style={styles.top}>
-        <PressableScale haptic="light" onPress={back} accessibilityLabel={step === 0 || step === 3 ? "關閉" : "上一步"} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+        <PressableScale haptic="light" onPress={back} accessibilityLabel={step === 0 || step === 3 ? tr("common.off") : tr("roomCreate.back")} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
           {step === 0 || step === 3 ? <X size={22} color={c.text} /> : <ChevronLeft size={24} color={c.text} />}
         </PressableScale>
-        <View style={styles.dots} accessibilityLabel={`第 ${step + 1} 步，共 4 步`}>
+        <View style={styles.dots} accessibilityLabel={tr("roomCreate.stepOf4", { v: step + 1 })}>
           {[0, 1, 2, 3].map((i) => (
             <Dot key={i} on={i === step} done={i < step} accent={accent} />
           ))}
         </View>
         {step > 0 && step < 3 ? (
-          <PressableScale haptic="light" onPress={tryClose} accessibilityLabel="關閉" style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+          <PressableScale haptic="light" onPress={tryClose} accessibilityLabel={tr("common.off")} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
             <X size={22} color={c.text} />
           </PressableScale>
         ) : (
@@ -166,7 +168,7 @@ export function CreateRoomWizard() {
             </Animated.View>
           </KeyboardAwareScrollView>
           <KeyboardStickyView offset={{ opened: insets.bottom }} style={[styles.footer, { paddingBottom: insets.bottom + 12, backgroundColor: c.bg }]}>
-            <Button title={step === 2 ? "建立旅程 ✨" : "下一步"} onPress={next} busy={busy} />
+            <Button title={step === 2 ? tr("roomCreate.createJourney") : tr("roomCreate.next")} onPress={next} busy={busy} />
           </KeyboardStickyView>
         </>
       ) : (
@@ -175,10 +177,10 @@ export function CreateRoomWizard() {
 
       <ConfirmSheet
         open={quit}
-        title="要放棄這個旅程嗎？"
-        body="草稿會留著，下次打開會接著寫。"
-        confirm="先離開"
-        cancel="繼續寫"
+        title={tr("roomCreate.leaveThisJourney")}
+        body={tr("roomCreate.yourDraftWillBeSaved")}
+        confirm={tr("roomCreate.leaveForNow")}
+        cancel={tr("roomCreate.keepGoing")}
         onClose={() => setQuit(false)}
         onConfirm={() => {
           setQuit(false);
@@ -193,6 +195,7 @@ export function CreateRoomWizard() {
 type StepProps = { d: RoomDraft; set: (p: Partial<RoomDraft>) => void; accent: string };
 
 function StepName({ d, set, accent }: StepProps) {
+  const { tr } = useT();
   const { c } = useTheme();
   const pick = async () => {
     const uri = await pickCoverPhoto();
@@ -204,12 +207,12 @@ function StepName({ d, set, accent }: StepProps) {
   return (
     <View>
       <Text variant="callout" color="textMuted" style={{ marginTop: 4 }}>
-        取一個大家一看就懂的名字
+        {tr("roomCreate.pickANameEveryoneWill")}
       </Text>
       <View style={{ marginTop: 16 }}>
-        <Field value={d.name} onChangeText={(name) => set({ name })} placeholder="例如：讀經小組" maxLength={NAME_MAX} counter={d.name.length} big autoFocus returnKeyType="done" accessibilityLabel="旅程名稱" />
+        <Field value={d.name} onChangeText={(name) => set({ name })} placeholder={tr("roomCreate.eGBibleStudyGroup")} maxLength={NAME_MAX} counter={d.name.length} big autoFocus returnKeyType="done" accessibilityLabel={tr("roomCreate.journeyName")} />
       </View>
-      <SectionLabel style={{ marginTop: 28 }}>封面</SectionLabel>
+      <SectionLabel style={{ marginTop: 28 }}>{tr("roomCreate.cover")}</SectionLabel>
       <View style={styles.covers}>
         {COVER_KEYS.map((k: CoverKey) => {
           const on = !d.coverUri && d.cover === k;
@@ -225,13 +228,13 @@ function StepName({ d, set, accent }: StepProps) {
           );
         })}
       </View>
-      <PressableScale haptic="light" onPress={pick} scaleTo={0.98} style={[styles.photoPick, { backgroundColor: c.surface, borderColor: d.coverUri ? accent : c.line }]} accessibilityLabel="從相簿選封面">
+      <PressableScale haptic="light" onPress={pick} scaleTo={0.98} style={[styles.photoPick, { backgroundColor: c.surface, borderColor: d.coverUri ? accent : c.line }]} accessibilityLabel={tr("roomCreate.chooseACoverFromYour")}>
         {d.coverUri ? <Image source={{ uri: d.coverUri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
         {!d.coverUri && (
           <>
             <ImagePlus size={22} color={c.textMuted} />
             <Text variant="callout" color="textMuted">
-              或從相簿選一張
+              {tr("roomCreate.orPickOneFromYour")}
             </Text>
           </>
         )}
@@ -241,11 +244,12 @@ function StepName({ d, set, accent }: StepProps) {
 }
 
 function StepWhat({ d, set, accent }: StepProps) {
+  const { tr } = useT();
   const { c } = useTheme();
   return (
     <View>
       <Text variant="callout" color="textMuted" style={{ marginTop: 4 }}>
-        選一個範本，之後都可以改
+        {tr("roomCreate.pickATemplateYouCan")}
       </Text>
       <View style={styles.templates}>
         {TEMPLATES.map((t) => (
@@ -263,9 +267,9 @@ function StepWhat({ d, set, accent }: StepProps) {
       </View>
       {d.template && (
         <Animated.View entering={FadeIn.duration(200)}>
-          <SectionLabel style={{ marginTop: 26 }}>主要任務</SectionLabel>
-          <Field value={d.mainTitle} onChangeText={(mainTitle) => set({ mainTitle })} placeholder="例如：每日讀經" maxLength={60} accessibilityLabel="主要任務名稱" />
-          <SectionLabel>怎麼算</SectionLabel>
+          <SectionLabel style={{ marginTop: 26 }}>{tr("roomCreate.mainTask")}</SectionLabel>
+          <Field value={d.mainTitle} onChangeText={(mainTitle) => set({ mainTitle })} placeholder={tr("roomCreate.eGDailyBibleReading")} maxLength={60} accessibilityLabel={tr("roomCreate.mainTaskName")} />
+          <SectionLabel>{tr("roomCreate.howItsCounted")}</SectionLabel>
           <View style={styles.templates}>
             {MAIN_KINDS.map((k) => (
               <OptionCard
@@ -288,35 +292,35 @@ function StepWhat({ d, set, accent }: StepProps) {
           </View>
           {d.mainKind === "quantity" && (
             <>
-              <SectionLabel>單位</SectionLabel>
+              <SectionLabel>{tr("roomCreate.unit")}</SectionLabel>
               <View style={styles.chips}>
-                {["章", "頁", "題", "公里", "杯"].map((u) => (
+                {[tr("roomCreate.chapters"), tr("roomCreate.pages"), tr("roomCreate.questions"), tr("roomCreate.km"), tr("roomCreate.cups")].map((u) => (
                   <Chip key={u} label={u} on={d.unit === u} accent={accent} onPress={() => set({ unit: u })} />
                 ))}
               </View>
               <View style={{ marginTop: 10 }}>
-                <Field value={d.unit} onChangeText={(unit) => set({ unit })} placeholder="或自己寫" maxLength={10} accessibilityLabel="單位" />
+                <Field value={d.unit} onChangeText={(unit) => set({ unit })} placeholder={tr("roomCreate.orTypeYourOwn")} maxLength={10} accessibilityLabel={tr("roomCreate.unit")} />
               </View>
             </>
           )}
           {d.mainKind === "checklist" && (
             <>
-              <SectionLabel>里程碑（一行一個）</SectionLabel>
+              <SectionLabel>{tr("roomCreate.milestonesOnePerLine")}</SectionLabel>
               <View style={{ gap: 8 }}>
                 {d.milestones.map((m, i) => (
                   <Field
                     key={i}
                     value={m}
                     onChangeText={(v) => set({ milestones: d.milestones.map((x, j) => (j === i ? v : x)) })}
-                    placeholder={["決定方向", "完成一半", "大功告成"][i] ?? "下一個里程碑"}
+                    placeholder={[tr("roomCreate.chooseADirection"), tr("roomCreate.halfwayThere"), tr("roomCreate.allDone")][i] ?? tr("roomCreate.nextMilestone")}
                     maxLength={100}
-                    accessibilityLabel={`里程碑 ${i + 1}`}
+                    accessibilityLabel={tr("roomCreate.milestone", { v: i + 1 })}
                   />
                 ))}
                 {d.milestones.length < 12 && (
-                  <PressableScale haptic="light" onPress={() => set({ milestones: [...d.milestones, ""] })} style={[styles.addRow, { borderColor: c.line }]} accessibilityLabel="再加一個里程碑">
+                  <PressableScale haptic="light" onPress={() => set({ milestones: [...d.milestones, ""] })} style={[styles.addRow, { borderColor: c.line }]} accessibilityLabel={tr("roomCreate.addAnotherMilestone")}>
                     <Text variant="callout" style={{ color: accent, fontWeight: "700" }}>
-                      ＋ 再加一個
+                      {tr("roomCreate.addAnother")}
                     </Text>
                   </PressableScale>
                 )}
@@ -330,12 +334,13 @@ function StepWhat({ d, set, accent }: StepProps) {
 }
 
 function StepGoal({ d, set, accent }: StepProps) {
+  const { tr } = useT();
   const unit = unitOf(d);
   const modes = d.mainKind === "checklist" ? (["total", "none"] as GoalMode[]) : MODES;
   const today = todayKey();
   return (
     <View>
-      <SectionLabel style={{ marginTop: 16 }}>大家怎麼一起</SectionLabel>
+      <SectionLabel style={{ marginTop: 16 }}>{tr("roomCreate.howYoullDoItTogether")}</SectionLabel>
       <View style={{ gap: 8 }}>
         {modes.map((m) => (
           <OptionCard key={m} title={GOAL_MODE_INFO[m].label} hint={GOAL_MODE_INFO[m].hint} emoji={GOAL_MODE_INFO[m].emoji} on={d.goalMode === m} accent={accent} onPress={() => set({ goalMode: m })} />
@@ -344,13 +349,13 @@ function StepGoal({ d, set, accent }: StepProps) {
 
       {needsGoalTarget(d) && (
         <Animated.View entering={FadeIn.duration(200)}>
-          <SectionLabel>{d.goalMode === "per_member" ? "每人的目標" : "共同目標"}</SectionLabel>
+          <SectionLabel>{d.goalMode === "per_member" ? tr("roomCreate.goalPerPerson") : tr("roomCreate.sharedGoal")}</SectionLabel>
           <View style={styles.inline}>
             <View style={{ width: 120 }}>
-              <Field value={d.goalTarget} onChangeText={(v) => set({ goalTarget: v.replace(/[^0-9.]/g, "") })} keyboardType="decimal-pad" placeholder="0" style={{ textAlign: "center", fontWeight: "800", fontSize: 20 }} accessibilityLabel="目標" />
+              <Field value={d.goalTarget} onChangeText={(v) => set({ goalTarget: v.replace(/[^0-9.]/g, "") })} keyboardType="decimal-pad" placeholder="0" style={{ textAlign: "center", fontWeight: "800", fontSize: 20 }} accessibilityLabel={tr("roomCreate.goal")} />
             </View>
             <Text variant="bodyStrong" color="textMuted">
-              {d.mainKind === "time" ? "小時" : unit}
+              {d.mainKind === "time" ? tr("common.hr") : unit}
             </Text>
           </View>
         </Animated.View>
@@ -358,10 +363,10 @@ function StepGoal({ d, set, accent }: StepProps) {
 
       {needsDaily(d) && (
         <>
-          <SectionLabel>每天的目標</SectionLabel>
+          <SectionLabel>{tr("roomCreate.dailyGoal")}</SectionLabel>
           <View style={styles.inline}>
             <View style={{ width: 120 }}>
-              <Field value={d.daily} onChangeText={(v) => set({ daily: v.replace(/[^0-9.]/g, "") })} keyboardType="decimal-pad" placeholder="0" style={{ textAlign: "center", fontWeight: "800", fontSize: 20 }} accessibilityLabel="每天的目標" />
+              <Field value={d.daily} onChangeText={(v) => set({ daily: v.replace(/[^0-9.]/g, "") })} keyboardType="decimal-pad" placeholder="0" style={{ textAlign: "center", fontWeight: "800", fontSize: 20 }} accessibilityLabel={tr("roomCreate.dailyGoal")} />
             </View>
             <Text variant="bodyStrong" color="textMuted">
               {unit}
@@ -377,18 +382,18 @@ function StepGoal({ d, set, accent }: StepProps) {
         </>
       )}
 
-      <SectionLabel>期間</SectionLabel>
+      <SectionLabel>{tr("roomCreate.timeframe")}</SectionLabel>
       <View style={styles.chips}>
         {([7, 21, 30] as const).map((n) => (
-          <Chip key={n} label={`${n} 天`} on={d.period === n} accent={accent} onPress={() => set({ period: n })} />
+          <Chip key={n} label={tr("roomCreate.days", { n })} on={d.period === n} accent={accent} onPress={() => set({ period: n })} />
         ))}
-        <Chip label="自訂" on={d.period === "custom"} accent={accent} onPress={() => set({ period: "custom", endDate: d.endDate < today ? addDays(today, 29) : d.endDate })} />
-        <Chip label="不設期限" on={d.period === "open"} accent={accent} onPress={() => set({ period: "open" })} />
+        <Chip label={tr("common.custom")} on={d.period === "custom"} accent={accent} onPress={() => set({ period: "custom", endDate: d.endDate < today ? addDays(today, 29) : d.endDate })} />
+        <Chip label={tr("roomCreate.noEndDate")} on={d.period === "open"} accent={accent} onPress={() => set({ period: "open" })} />
       </View>
       {d.period === "custom" && (
         <Animated.View entering={FadeIn.duration(200)} style={{ marginTop: 10 }}>
           <Text variant="caption" color="textMuted" style={{ marginBottom: 6 }}>
-            哪一天抵達終點？
+            {tr("roomCreate.whenDoYouReachThe")}
           </Text>
           <DatePickRow value={d.endDate} onChange={(endDate) => set({ endDate })} from={today} to={addDays(today, 364)} accent={accent} />
         </Animated.View>
@@ -398,6 +403,7 @@ function StepGoal({ d, set, accent }: StepProps) {
 }
 
 function StepDone({ roomName, code, cover, photo, onShare, onEnter }: { roomName: string; code: string; cover: CoverKey; photo: string | null; onShare: () => void; onEnter: () => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -423,12 +429,12 @@ function StepDone({ roomName, code, cover, photo, onShare, onEnter }: { roomName
         </Text>
       </Animated.View>
       <Text variant="title" align="center" style={{ marginTop: 26 }}>
-        旅程建好了 🎉
+        {tr("roomCreate.yourJourneyIsReady")}
       </Text>
       <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 4 }}>
-        把邀請碼給朋友，一起出發吧
+        {tr("roomCreate.giveFriendsTheInviteCode")}
       </Text>
-      <View style={styles.codeRow} accessibilityLabel={`邀請碼 ${code.split("").join(" ")}`}>
+      <View style={styles.codeRow} accessibilityLabel={tr("roomCreate.inviteCode", { join: code.split("").join(" ") })}>
         {codeChars.map((ch, i) => (
           <View key={i} style={[styles.codeBox, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
             <Text tabular style={{ fontSize: 26, fontWeight: "800", color: palette.sea600 }}>
@@ -439,8 +445,8 @@ function StepDone({ roomName, code, cover, photo, onShare, onEnter }: { roomName
       </View>
       <View style={{ flex: 1 }} />
       <View style={{ gap: 10, alignSelf: "stretch" }}>
-        <Button title="分享邀請連結" onPress={onShare} />
-        <Button title="進房間" variant="secondary" onPress={onEnter} />
+        <Button title={tr("roomCreate.shareInviteLink")} onPress={onShare} />
+        <Button title={tr("common.goToRoom")} variant="secondary" onPress={onEnter} />
       </View>
       <Confetti key={confettiKey} />
     </View>

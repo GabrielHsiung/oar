@@ -14,15 +14,17 @@ import { Mascot } from "@/ui/Mascot";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
+import { localized, tr, useT } from "@/i18n";
 
 type Kind = "feedback" | "bug";
-const KINDS: { id: Kind; label: string; Icon: LucideIcon }[] = [
-  { id: "feedback", label: "想法或建議", Icon: Lightbulb },
-  { id: "bug", label: "回報問題", Icon: Bug },
-];
+const KINDS: { id: Kind; label: string; Icon: LucideIcon }[] = localized(() => [
+  { id: "feedback", label: tr("settings.ideasOrSuggestions"), Icon: Lightbulb },
+  { id: "bug", label: tr("settings.reportAProblem"), Icon: Bug },
+]);
 
 /** 設定 › 意見回饋／回報問題：文字＋選填截圖（上傳到 feedback/{uid}/），連同 App 版本與平台送出 */
 export default function FeedbackScreen() {
+  const { tr } = useT();
   const { c } = useTheme();
   const toast = useToast();
   const { me, actions } = useMe();
@@ -47,7 +49,7 @@ export default function FeedbackScreen() {
       haptics.light();
     } catch (e) {
       haptics.warning();
-      toast(e instanceof Error ? e.message : "截圖上傳失敗，請再試一次。");
+      toast(e instanceof Error ? e.message : tr("settings.theScreenshotDidntUploadPlease"));
     } finally {
       setUploading(false);
     }
@@ -68,24 +70,24 @@ export default function FeedbackScreen() {
 
   if (done) {
     return (
-      <SettingsPage title="謝謝你" largeTitle={false}>
+      <SettingsPage title={tr("settings.thankYou")} largeTitle={false}>
         <Animated.View entering={ZoomIn.springify().damping(14)} style={styles.thanks}>
           <Mascot mood="clap" size={120} />
           <Text variant="headline" align="center" style={{ marginTop: 14 }}>
-            收到了，謝謝你
+            {tr("settings.gotItThankYou")}
           </Text>
           <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 8, maxWidth: 300 }}>
-            {kind === "bug" ? "我們會盡快找出問題。修好之後，下一版就會更順。" : "每一個想法我們都會讀，拍拍會越來越好用。"}
+            {kind === "bug" ? tr("settings.wellTrackDownTheProblem") : tr("settings.weReadEveryIdeaAnd")}
           </Text>
-          <Button title="好" onPress={goBack} style={{ alignSelf: "stretch", marginTop: 28 }} />
+          <Button title={tr("common.ok")} onPress={goBack} style={{ alignSelf: "stretch", marginTop: 28 }} />
         </Animated.View>
       </SettingsPage>
     );
   }
 
   return (
-    <SettingsPage title="意見回饋">
-      <View style={styles.kinds} accessibilityRole="radiogroup" accessibilityLabel="想告訴我們什麼">
+    <SettingsPage title={tr("settings.feedback")}>
+      <View style={styles.kinds} accessibilityRole="radiogroup" accessibilityLabel={tr("settings.whatWouldYouLikeTo")}>
         {KINDS.map(({ id, label, Icon }) => {
           const on = kind === id;
           return (
@@ -110,8 +112,8 @@ export default function FeedbackScreen() {
         value={message}
         onChangeText={(t) => setMessage(t.slice(0, 2000))}
         multiline
-        accessibilityLabel="內容"
-        placeholder={kind === "bug" ? "發生了什麼事？在哪一頁、按了什麼之後…" : "想要什麼功能、哪裡用起來卡卡的，都可以說"}
+        accessibilityLabel={tr("settings.message")}
+        placeholder={kind === "bug" ? tr("settings.whatHappenedWhichScreenWere") : tr("settings.featuresYouWantThingsThat")}
         placeholderTextColor={c.textFaint}
         selectionColor={c.primary}
         cursorColor={c.primary}
@@ -134,14 +136,14 @@ export default function FeedbackScreen() {
                 void removeStoredPhoto(photo);
                 setPhoto(null);
               }}
-              accessibilityLabel="移除截圖"
+              accessibilityLabel={tr("settings.removeScreenshot")}
               style={styles.shotX}
             >
               <X size={14} color="#fff" strokeWidth={3} />
             </PressableScale>
           </Animated.View>
         ) : (
-          <PressableScale onPress={() => void attach()} disabled={uploading} accessibilityLabel="附上截圖" style={[styles.attach, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
+          <PressableScale onPress={() => void attach()} disabled={uploading} accessibilityLabel={tr("settings.attachAScreenshot")} style={[styles.attach, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
             {uploading ? (
               <Animated.View entering={FadeIn.duration(120)}>
                 <ActivityIndicator size="small" color={c.primary} />
@@ -150,16 +152,16 @@ export default function FeedbackScreen() {
               <ImagePlus size={18} color={c.text} strokeWidth={2.2} />
             )}
             <Text variant="callout" style={{ fontWeight: "700" }}>
-              {uploading ? "上傳中…" : "附上截圖（選填）"}
+              {uploading ? tr("settings.uploading") : tr("settings.attachAScreenshotOptional")}
             </Text>
           </PressableScale>
         )}
       </View>
 
       <Text variant="caption" color="textMuted" style={{ marginTop: 14, marginHorizontal: 6 }}>
-        會一起送出 App 版本與平台（iOS／Android），方便我們找問題。
+        {tr("settings.wellIncludeTheAppVersion")}
       </Text>
-      <Button title="送出" busy={busy} disabled={!message.trim() || uploading} onPress={() => void send()} style={{ marginTop: 20 }} />
+      <Button title={tr("common.send")} busy={busy} disabled={!message.trim() || uploading} onPress={() => void send()} style={{ marginTop: 20 }} />
     </SettingsPage>
   );
 }

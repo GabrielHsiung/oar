@@ -13,8 +13,8 @@ import { useSocialStore } from "@/features/social/bridge";
 import { PhotoImage } from "@/features/social/PhotoImage";
 import { knockHaptic } from "@/features/social/PokeButton";
 import { pokeAvailability, pokeRoomFor, useCountdown, waitLabel } from "@/features/social/poke";
+import { tr, useT } from "@/i18n";
 
-const CHEER = "加油 🔥";
 
 /**
  * 限時動態的 LIVE 卡（RN-UX §5.7）：出發照拍立得（微晃）＋「閱讀 · 前進中」＋大計時數字（自己跳秒）
@@ -38,6 +38,7 @@ export const LiveCard = memo(function LiveCard({
   active: boolean;
   size: number;
 }) {
+  const { tr } = useT();
   const reduce = useReducedMotion();
   const wob = useSharedValue(0);
   useEffect(() => {
@@ -67,7 +68,7 @@ export const LiveCard = memo(function LiveCard({
       <View style={styles.liveRow}>
         <View style={styles.liveDot} />
         <Text variant="callout" style={{ color: palette.white, fontWeight: "700" }}>
-          {task?.title ?? "任務"} · {paused ? "休息一下" : "前進中"}
+          {task?.title ?? tr("common.tasks")} · {paused ? tr("stories.takingABreak") : tr("common.onTheMove")}
         </Text>
       </View>
       <Elapsed session={session} ticking={active && !paused} />
@@ -91,6 +92,7 @@ function Elapsed({ session, ticking }: { session: TaskSession; ticking: boolean 
 }
 
 function CheerButton({ userId, roomIds, session, name }: { userId: string; roomIds: string[]; session: TaskSession; name: string }) {
+  const { tr } = useT();
   const { state, actions } = useSocialStore();
   const toast = useToast();
   const [sent, setSent] = useState(0);
@@ -105,13 +107,13 @@ function CheerButton({ userId, roomIds, session, name }: { userId: string; roomI
     if (!state) return;
     const roomId = pokeRoomFor(state, target);
     if (!roomId) return;
-    const r = actions.nudge(roomId, userId, CHEER);
+    const r = actions.nudge(roomId, userId, tr("stories.youGotThis"));
     if (!r.ok) {
       haptics.warning();
       return toast(r.error);
     }
     knockHaptic();
-    toast(`幫 ${name} 加油了 🔥`);
+    toast(tr("stories.cheeredOn", { name }));
     setSent((n) => n + 1);
   };
 
@@ -122,10 +124,10 @@ function CheerButton({ userId, roomIds, session, name }: { userId: string; roomI
       disabled={disabled}
       onPress={cheer}
       style={[styles.cheer, { backgroundColor: disabled ? "rgba(255,255,255,0.18)" : palette.sun400 }]}
-      accessibilityLabel={`幫 ${name} 加油`}
+      accessibilityLabel={tr("stories.cheerOn", { name })}
     >
       <Text variant="bodyStrong" tabular={waiting} style={{ color: disabled ? palette.white : palette.ink900, fontSize: 17 }}>
-        {refuse ? `${name}目前不接受加油` : waiting ? waitLabel(left) : sent ? "再加油一次" : "幫他加油 🔥"}
+        {refuse ? tr("stories.isntAcceptingCheersRightNow", { name }) : waiting ? waitLabel(left) : sent ? tr("stories.cheerAgain") : tr("stories.cheerThemOn")}
       </Text>
     </PressableScale>
   );

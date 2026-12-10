@@ -11,6 +11,7 @@ import { palette, radii, shadow, useTheme } from "@/theme";
 import { Avatar } from "@/ui/Avatar";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
+import { useT } from "@/i18n";
 
 export const TAB_BAR_HEIGHT = 64;
 
@@ -19,6 +20,7 @@ export const TAB_BAR_HEIGHT = 64;
  * 點了立刻切換（分頁沒有轉場動畫）；重複點快門＝回到相機最上層。
  */
 export const TabBar = memo(function TabBar({ state, navigateToTab }: BottomTabBarProps) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const me = useData((s) => (s.state ? getProfile(s.state, s.state.currentUserId) : null));
@@ -37,7 +39,7 @@ export const TabBar = memo(function TabBar({ state, navigateToTab }: BottomTabBa
       ) : null}
       <View style={[StyleSheet.absoluteFill, styles.round, { backgroundColor: Platform.OS === "ios" ? c.navBg : c.surface }]} />
       <View style={styles.row} accessibilityRole="tablist">
-        <TabItem label="旅程" active={current === "rooms"} onPress={() => go("rooms")}>
+        <TabItem label={tr("common.journeys")} active={current === "rooms"} onPress={() => go("rooms")}>
           <Sailboat size={25} strokeWidth={2.2} color={current === "rooms" ? c.primaryPressed : c.textMuted} />
         </TabItem>
 
@@ -48,7 +50,7 @@ export const TabBar = memo(function TabBar({ state, navigateToTab }: BottomTabBa
             haptic="medium"
             accessibilityRole="tab"
             accessibilityState={{ selected: current === "index" }}
-            accessibilityLabel="快門：拍一張"
+            accessibilityLabel={tr("nav.shutterTakeAPhoto")}
             style={[styles.shutter, { borderColor: c.bg }, shadow("float", palette.sea500)]}
           >
             <LinearGradient
@@ -62,7 +64,7 @@ export const TabBar = memo(function TabBar({ state, navigateToTab }: BottomTabBa
           </PressableScale>
         </View>
 
-        <TabItem label="我" active={current === "me"} onPress={() => go("me")}>
+        <TabItem label={tr("common.me")} active={current === "me"} onPress={() => go("me")}>
           <Avatar profile={me} size={28} ring={current === "me" ? c.primary : "transparent"} />
         </TabItem>
       </View>

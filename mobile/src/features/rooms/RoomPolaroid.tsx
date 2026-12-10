@@ -11,6 +11,7 @@ import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { Avatar } from "@/ui/Avatar";
 import type { RoomCard } from "./roomCards";
+import { useT } from "@/i18n";
 
 /** 依 id 算出固定的小數（-1..1）：同一張卡每次 render 角度都一樣 */
 export function seeded(id: string, salt = 0): number {
@@ -98,11 +99,12 @@ function Hearts({ statuses }: { statuses: MemberDayStatus[] }) {
  * 按下時轉正並放大一點（UI 執行緒彈簧）。
  */
 export const RoomPolaroid = memo(function RoomPolaroid({ card, onPress }: { card: RoomCard; onPress?: (id: string) => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const tilt = seeded(card.room.id) * 2.5;
   const tape = tapes[Math.abs(Math.round(seeded(card.room.id, 7) * 10)) % tapes.length];
   const ended = card.room.status !== "active";
-  const label = `${card.room.name}${card.streak ? `，連續 ${card.streak} 天` : ""}${card.runners.length ? `，${card.runners.length} 人正在前進` : ""}`;
+  const label = `${card.room.name}${card.streak ? tr("rooms.dayStreak", { streak: card.streak }) : ""}${card.runners.length ? tr("rooms.onTheMove", { count: card.runners.length }) : ""}`;
 
   return (
     <PressableScale
@@ -119,7 +121,7 @@ export const RoomPolaroid = memo(function RoomPolaroid({ card, onPress }: { card
           {card.fresh && (
             <View style={[styles.newSticker, { backgroundColor: palette.sun400 }]}>
               <Text variant="micro" style={{ color: palette.ink900 }}>
-                新
+                {tr("rooms.new")}
               </Text>
             </View>
           )}
@@ -133,7 +135,7 @@ export const RoomPolaroid = memo(function RoomPolaroid({ card, onPress }: { card
           {ended && (
             <View style={[styles.endedBadge, { backgroundColor: c.surface }]}>
               <Text variant="micro" color="success">
-                已抵達
+                {tr("rooms.arrived")}
               </Text>
             </View>
           )}
@@ -149,8 +151,7 @@ export const RoomPolaroid = memo(function RoomPolaroid({ card, onPress }: { card
               </Text>
             ) : (
               <Text variant="caption" color="textMuted">
-                {card.memberCount} 人
-              </Text>
+                {tr("rooms.memberCount", { memberCount: card.memberCount })}</Text>
             )}
             <Hearts statuses={card.team} />
           </View>

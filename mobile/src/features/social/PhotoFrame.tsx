@@ -11,11 +11,13 @@ import { StyleSheet } from "react-native";
 import Animated, { Easing, useAnimatedProps, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from "react-native-reanimated";
 import Svg, { Circle, Defs, G, LinearGradient, Path, Pattern, RadialGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
 import type { FrameId } from "@paipai/core/frames";
+import { useLocale, useT } from "@/i18n";
 
 const CREAM = "#fbf8f1";
 const PAPER_LINE = "rgba(23,35,49,0.08)";
 
 export const PhotoFrame = memo(function PhotoFrame({ frame, date }: { frame: FrameId | null | undefined; date?: string }) {
+  useLocale();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   if (!frame) return null;
   return (
@@ -192,6 +194,7 @@ function Sticker({ uid }: { uid: string }) {
 /* 復古郵票：齒孔邊、紅色細框、小郵戳 */
 const DOTS = Array.from({ length: 17 }, (_, i) => (i * 100) / 16);
 function Stamp({ date }: { date?: string }) {
+  const { tr } = useT();
   return (
     <>
       <Path d={ring(7, 7, 7, 7)} fill="#f7f0e1" fillRule="evenodd" />
@@ -215,7 +218,7 @@ function Stamp({ date }: { date?: string }) {
           PAIPAI
         </SvgText>
         <SvgText x="80" y="22.6" textAnchor="middle" fontSize="2.4" fill="#394657" stroke="none">
-          {date ?? "拍拍郵便"}
+          {date ?? tr("social.paipaiPost")}
         </SvgText>
       </G>
     </>

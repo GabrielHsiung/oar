@@ -3,6 +3,7 @@ import type { StyleProp, TextStyle } from "react-native";
 import { sessionElapsedSeconds } from "@paipai/core/selectors";
 import type { TaskSession } from "@paipai/core/types";
 import { Text } from "@/ui/Text";
+import { useT } from "@/i18n";
 
 /** mm:ss，超過一小時 h:mm:ss */
 export function formatElapsed(sec: number) {
@@ -30,6 +31,7 @@ export const ElapsedText = memo(function ElapsedText({
   offsetMs: number;
   style?: StyleProp<TextStyle>;
 }) {
+  const { tr } = useT();
   const [, setTick] = useState(0);
   const running = session.status === "running";
 
@@ -50,7 +52,7 @@ export const ElapsedText = memo(function ElapsedText({
 
   const sec = sessionElapsedSeconds(session, correctedNow(offsetMs));
   return (
-    <Text tabular accessibilityRole="timer" accessibilityLabel={`已經過 ${formatElapsed(sec)}`} style={style}>
+    <Text tabular accessibilityRole="timer" accessibilityLabel={tr("camera.soFar", { elapsed: formatElapsed(sec) })} style={style}>
       {formatElapsed(sec)}
     </Text>
   );

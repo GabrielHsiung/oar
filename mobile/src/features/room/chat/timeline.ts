@@ -7,6 +7,7 @@
 import { addDays, toDateKey, todayKey, fromDateKey } from "@paipai/core/dates";
 import { snapFeed, type FeedPost } from "@paipai/core/selectors";
 import type { ChatMessage, ID, PostKind, Profile, PrototypeState } from "@paipai/core/types";
+import { localized, tr } from "@/i18n";
 
 const REACT_GROUP_MS = 10 * 60_000;
 const GROUP_GAP_MS = 3 * 60_000;
@@ -67,16 +68,16 @@ export type TimelineRow =
   | { kind: "message"; key: string; message: ChatMessage; first: boolean; last: boolean }
   | { kind: "interaction"; key: string; item: Interaction };
 
-const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+const WEEK = localized(() => [tr("common.sun"), tr("common.mon"), tr("common.tue"), tr("common.wed"), tr("common.thu"), tr("common.fri"), tr("common.sat")]);
 
 /** 「今天」「昨天」「12/8 週一」（跨年加年份） */
 export function chatDayLabel(dayKey: string, now: Date = new Date()): string {
   const today = todayKey(now);
-  if (dayKey === today) return "今天";
-  if (dayKey === addDays(today, -1)) return "昨天";
+  if (dayKey === today) return tr("common.today");
+  if (dayKey === addDays(today, -1)) return tr("roomChat.yesterday");
   const d = fromDateKey(dayKey);
   const [y, m, day] = dayKey.split("-").map(Number);
-  return `${y === now.getFullYear() ? "" : `${y}/`}${m}/${day} 週${WEEK[d.getDay()]}`;
+  return tr("roomChat.dayLabel", { year: y === now.getFullYear() ? "" : tr("roomChat.yearPart", { year: y }), m, day, w: WEEK[d.getDay()] });
 }
 
 /** 由舊到新；日期分隔本身也是一列（FlashList 好回收） */

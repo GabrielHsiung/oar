@@ -7,15 +7,16 @@ import { Avatar } from "@/ui/Avatar";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { STATUS_WORD } from "../labels";
+import { tr, useT } from "@/i18n";
 
 /** 「4 人裡 2 人完成了 ✨」；全完成「今天大家都做到了 🎉」（不寫還有幾人沒做） */
 export function teamLine(team: TeamMemberToday[]): string {
   const done = team.filter((t) => t.status === "done").length;
   const going = team.filter((t) => t.status === "active").length;
-  if (team.length > 1 && done === team.length) return "今天大家都做到了 🎉";
-  if (done === 0 && going > 0) return `${going} 人正在前進中 ⏱️`;
-  if (done === 0) return "今天第一個出發的會是誰？";
-  return `${team.length} 人裡 ${done} 人完成了 ✨`;
+  if (team.length > 1 && done === team.length) return tr("roomHome.everyoneMadeItToday");
+  if (done === 0 && going > 0) return tr("roomHome.onTheMove", { going });
+  if (done === 0) return tr("roomHome.whollBeFirstToSet");
+  return tr("roomHome.ofDone", { count: team.length, done });
 }
 
 function ringColor(s: TeamMemberToday["status"]) {
@@ -60,6 +61,7 @@ export const TeamRow = memo(function TeamRow({
   onPerson: (t: TeamMemberToday) => void;
   onMe: () => void;
 }) {
+  const { tr } = useT();
   return (
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
@@ -67,13 +69,13 @@ export const TeamRow = memo(function TeamRow({
           const isMe = t.member.userId === me;
           const color = ringColor(t.status);
           const dashed = t.status === "not_started";
-          const name = isMe ? "我" : t.member.profile.displayName;
+          const name = isMe ? tr("common.me") : t.member.profile.displayName;
           return (
             <PressableScale
               key={t.member.userId}
               haptic="light"
               onPress={() => (isMe ? onMe() : onPerson(t))}
-              accessibilityLabel={`${name}，${STATUS_WORD[t.status]}${t.streak ? `，連續 ${t.streak} 天` : ""}`}
+              accessibilityLabel={tr("roomHome.memberA11y", { name, v: STATUS_WORD[t.status], v2: t.streak ? tr("roomHome.dayStreak", { streak: t.streak }) : "" })}
               style={styles.person}
             >
               <View style={[styles.ring, { borderColor: color, borderStyle: dashed ? "dashed" : "solid" }]}>

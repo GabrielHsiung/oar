@@ -12,6 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Ellipse, Circle, G, Path, Text as SvgText } from "react-native-svg";
 import { palette } from "@/theme";
+import { useT } from "@/i18n";
 
 /**
  * 拍拍的主角：會拍手的小海豹（網頁版 src/components/brand/Mascot.tsx 的 react-native-svg 版）。
@@ -35,6 +36,7 @@ const C = {
 };
 
 export const Mascot = memo(function Mascot({ mood = "happy", size = 96, style }: { mood?: MascotMood; size?: number; style?: StyleProp<ViewStyle> }) {
+  const { tr } = useT();
   const reduce = useReducedMotion();
   const animate = !reduce && (mood === "clap" || mood === "wave");
   const t = useSharedValue(0);
@@ -80,7 +82,7 @@ export const Mascot = memo(function Mascot({ mood = "happy", size = 96, style }:
   const layer = { width: size, height: size };
 
   return (
-    <Animated.View style={[{ width: size, height: size }, bobStyle, style]} accessible accessibilityRole="image" accessibilityLabel="拍拍">
+    <Animated.View style={[{ width: size, height: size }, bobStyle, style]} accessible accessibilityRole="image" accessibilityLabel={tr("common.paipai")}>
       <Svg viewBox="0 0 200 200" width={size} height={size} style={StyleSheet.absoluteFill}>
         <Ellipse cx="100" cy="184" rx="58" ry="8" fill={C.shadow} opacity={0.12} />
         <Path d="M146 166 C164 160 178 164 184 174 C172 174 162 176 154 180 Z" fill={C.fin} />
@@ -187,10 +189,11 @@ function Eyes({ mood }: { mood: MascotMood }) {
 
 /** 品牌字：小海豹＋「拍拍」 */
 export function Logo({ size = 32 }: { size?: number }) {
+  const { tr } = useT();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
       <Mascot size={size} />
-      <Animated.Text style={{ fontSize: size * 0.62, fontWeight: "900", color: palette.sea600, letterSpacing: -0.5 }}>拍拍</Animated.Text>
+      <Animated.Text style={{ fontSize: size * 0.62, fontWeight: "900", color: palette.sea600, letterSpacing: -0.5 }}>{tr("common.paipai")}</Animated.Text>
     </View>
   );
 }

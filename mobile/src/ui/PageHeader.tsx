@@ -7,6 +7,7 @@ import { ChevronLeft } from "lucide-react-native";
 import { radii, shadow, useTheme } from "@/theme";
 import { PressableScale } from "./PressableScale";
 import { Text } from "./Text";
+import { useT } from "@/i18n";
 
 export const PAGE_HEADER_H = 56;
 
@@ -32,6 +33,7 @@ export const PageHeader = memo(function PageHeader({
   /** onImage：頂部是封面照片時，返回鈕用半透明白底 */
   tone?: "default" | "onImage";
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const bar = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [threshold - 24, threshold], [0, 1], Extrapolation.CLAMP) }));
@@ -45,7 +47,7 @@ export const PageHeader = memo(function PageHeader({
           onPress={back}
           haptic="select"
           hitSlop={8}
-          accessibilityLabel="返回"
+          accessibilityLabel={tr("common.back")}
           style={[styles.back, { backgroundColor: tone === "onImage" ? "rgba(255,255,255,0.9)" : c.surface }, shadow("press", c.shadow)]}
         >
           <ChevronLeft size={24} color={c.text} strokeWidth={2.4} />

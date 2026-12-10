@@ -13,6 +13,7 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { GOAL_TYPE_INFO, STATUS_STICKER, countdownText, exploreStatus } from "./meta";
+import { useT } from "@/i18n";
 
 const STICKER_TONE = {
   leaf: { bg: palette.leaf500, fg: palette.white },
@@ -22,6 +23,7 @@ const STICKER_TONE = {
 } as const;
 
 export const PublicRoomPolaroid = memo(function PublicRoomPolaroid({ room, onOpen }: { room: PublicRoom; onOpen: (id: string) => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const tilt = seeded(room.id) * 2.5;
   const tape = tapes[Math.abs(Math.round(seeded(room.id, 7) * 10)) % tapes.length];
@@ -39,8 +41,8 @@ export const PublicRoomPolaroid = memo(function PublicRoomPolaroid({ room, onOpe
       scaleTo={1.02}
       tilt={tilt}
       haptic="light"
-      accessibilityLabel={`${room.name}，${room.memberCount} / ${room.memberLimit} 人，${countdownText(room)}${sticker ? `，${sticker.label}` : ""}`}
-      accessibilityHint="看看這個房間"
+      accessibilityLabel={tr("explore.people", { name: room.name, memberCount: room.memberCount, memberLimit: room.memberLimit, countdownText: countdownText(room), v: sticker ? tr("explore.commaLabel", { label: sticker.label }) : "" })}
+      accessibilityHint={tr("explore.takeALookAtThis")}
       style={styles.wrap}
     >
       <View style={[styles.paper, { backgroundColor: c.paper }, shadow("float", c.shadow)]}>
@@ -59,8 +61,7 @@ export const PublicRoomPolaroid = memo(function PublicRoomPolaroid({ room, onOpe
           {!full && status === "open" && left <= 2 && (
             <View style={[styles.hot, { backgroundColor: c.surface }]}>
               <Text variant="micro" style={{ color: palette.coral700 }}>
-                只剩 {left} 個位子
-              </Text>
+                {tr("explore.onlySpotsLeft", { left })}</Text>
             </View>
           )}
         </View>

@@ -4,6 +4,7 @@
  *
  * 原則：免費版要好用、完整；Plus 是「更多、更漂亮、更細」，不是把基本功能鎖起來。
  */
+import { coreLocale, coreMessages, fill, type CoreLocale } from "./i18n";
 import type { PrototypeState, Profile } from "./types";
 
 export type PlanId = "free" | "plus";
@@ -62,6 +63,16 @@ export const PLUS_PERKS: { emoji: string; title: string; detail: string }[] = [
   { emoji: "🛠️", title: "進階設定", detail: "更細的計時、計畫與回顧設定（陸續推出）" },
 ];
 
+/** 方案名稱（依語言）：「免費版」「拍拍 Plus」 */
+export function planName(id: PlanId, locale: CoreLocale = coreLocale()): string {
+  return coreMessages(locale).plans[id];
+}
+
+/** Plus 頁顯示的賣點（依語言；PLUS_PERKS 是繁體中文原文） */
+export function plusPerks(locale: CoreLocale = coreLocale()): { emoji: string; title: string; detail: string }[] {
+  return coreMessages(locale).plans.perks;
+}
+
 /** 這個人現在的方案（過期的 Plus 視為免費） */
 export function planOf(profile: Pick<Profile, "plan" | "planUntil"> | null | undefined, now = Date.now()): PlanId {
   if (!profile || profile.plan !== "plus") return "free";
@@ -94,4 +105,4 @@ export function canJoinAnotherRoom(s: PrototypeState): { ok: boolean; used: numb
   return { ok: used < max, used, max };
 }
 
-export const ROOM_LIMIT_MESSAGE = (max: number) => `免費版最多同時參加 ${max} 個進行中的旅程。先結束或退出一個，或升級拍拍 Plus。`;
+export const ROOM_LIMIT_MESSAGE = (max: number, locale: CoreLocale = coreLocale()) => fill(coreMessages(locale).plans.roomLimit, { max });

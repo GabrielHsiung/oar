@@ -18,6 +18,7 @@ import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
 import { clockLabel, DEFAULT_REMINDER, fromHHMM, toHHMM } from "./prefs";
+import { localized, tr, useT } from "@/i18n";
 
 /* ───────── 通用確認 ───────── */
 
@@ -29,7 +30,7 @@ export function ConfirmSheet({
   mood = "wow",
   art,
   confirmLabel,
-  cancelLabel = "先不要",
+  cancelLabel = tr("common.neverMind"),
   danger,
   busy,
   onConfirm,
@@ -72,6 +73,7 @@ export function ConfirmSheet({
 /* ───────── 登出 ───────── */
 
 export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { tr } = useT();
   const { signOut } = useAuth();
   const [busy, setBusy] = useState(false);
   return (
@@ -79,9 +81,9 @@ export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => 
       open={open}
       onClose={onClose}
       mood="wave"
-      title="要登出嗎？"
-      body="下次用同一個帳號登入，房間、紀錄和照片都還在。"
-      confirmLabel="登出"
+      title={tr("settings.signOut")}
+      body={tr("settings.nextTimeYouSignIn")}
+      confirmLabel={tr("settings.signOut2")}
       danger
       busy={busy}
       onConfirm={async () => {
@@ -97,9 +99,10 @@ export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => 
 
 /* ───────── 給拍拍評分 ───────── */
 
-const STAR_WORDS = ["", "還要再加油", "普普通通", "還不錯", "很喜歡", "超喜歡！"];
+const STAR_WORDS = localized(() => ["", tr("settings.needsWork"), tr("settings.itsOkay"), tr("settings.prettyGood"), tr("settings.loveIt"), tr("settings.absolutelyLoveIt")]);
 
 export function RatingSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const actions = useActions();
   const toast = useToast();
@@ -137,20 +140,20 @@ export function RatingSheet({ open, onClose }: { open: boolean; onClose: () => v
     <Sheet open={open} onClose={onClose}>
       {done ? (
         <Thanks
-          title={stars >= 4 ? "謝謝你喜歡拍拍！" : "謝謝你老實告訴我們"}
-          body={stars >= 4 ? "等拍拍在 App Store 和 Google Play 上架後，也歡迎到商店留個評價，讓更多朋友找到我們。" : "每一則我們都會認真看，下一版會更好。"}
+          title={stars >= 4 ? tr("settings.soGladYouLikePaipai") : tr("settings.thanksForBeingHonestWith")}
+          body={stars >= 4 ? tr("settings.oncePaipaiIsOnThe") : tr("settings.weReadEverySingleOne")}
           onClose={onClose}
         />
       ) : (
         <View style={styles.center}>
           <Mascot mood={stars >= 4 ? "clap" : stars ? "happy" : "wow"} size={84} />
           <Text variant="headline" align="center" style={{ marginTop: 8 }}>
-            給拍拍評分
+            {tr("settings.ratePaipai")}
           </Text>
           <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 4 }}>
-            用起來感覺怎麼樣？
+            {tr("settings.howsItFeelingSoFar")}
           </Text>
-          <View style={styles.stars} accessibilityRole="radiogroup" accessibilityLabel="幾顆星">
+          <View style={styles.stars} accessibilityRole="radiogroup" accessibilityLabel={tr("settings.stars")}>
             {[1, 2, 3, 4, 5].map((n) => {
               const on = n <= stars;
               return (
@@ -161,7 +164,7 @@ export function RatingSheet({ open, onClose }: { open: boolean; onClose: () => v
                   onPress={() => setStars(n)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: stars === n }}
-                  accessibilityLabel={`${n} 顆星`}
+                  accessibilityLabel={tr("settings.stars2", { n })}
                   style={styles.star}
                 >
                   {on && !reduce ? (
@@ -184,14 +187,14 @@ export function RatingSheet({ open, onClose }: { open: boolean; onClose: () => v
                 value={message}
                 onChangeText={(t) => setMessage(t.slice(0, 2000))}
                 multiline
-                placeholder={stars >= 4 ? "最喜歡哪個地方？（選填）" : "哪裡可以更好？（選填）"}
+                placeholder={stars >= 4 ? tr("settings.whatDoYouLikeMost") : tr("settings.whatCouldBeBetterOptional")}
                 placeholderTextColor={c.textFaint}
                 selectionColor={c.primary}
                 style={[styles.textarea, { backgroundColor: c.surfaceMuted, color: c.text }]}
               />
             </Animated.View>
           )}
-          <Button title="送出" disabled={!stars} busy={busy} onPress={() => void send()} style={{ alignSelf: "stretch", marginTop: 18 }} />
+          <Button title={tr("common.send")} disabled={!stars} busy={busy} onPress={() => void send()} style={{ alignSelf: "stretch", marginTop: 18 }} />
         </View>
       )}
     </Sheet>
@@ -199,6 +202,7 @@ export function RatingSheet({ open, onClose }: { open: boolean; onClose: () => v
 }
 
 export function Thanks({ title, body, onClose }: { title: string; body: string; onClose: () => void }) {
+  const { tr } = useT();
   return (
     <View style={styles.center}>
       <Mascot mood="clap" size={96} />
@@ -208,7 +212,7 @@ export function Thanks({ title, body, onClose }: { title: string; body: string; 
       <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 6, maxWidth: 300 }}>
         {body}
       </Text>
-      <Button title="好" onPress={onClose} style={{ alignSelf: "stretch", marginTop: 20 }} />
+      <Button title={tr("common.ok")} onPress={onClose} style={{ alignSelf: "stretch", marginTop: 20 }} />
     </View>
   );
 }
@@ -222,6 +226,7 @@ const PRESETS = ["07:00", "08:00", "12:00", "18:00", "20:00", "21:00", "22:00"];
  * 「關閉提醒」＝setReminder(roomId, null)。
  */
 export function ReminderSheet({ roomId, roomName, current, onClose }: { roomId: string | null; roomName: string; current: string | null; onClose: () => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const actions = useActions();
   const toast = useToast();
@@ -242,21 +247,21 @@ export function ReminderSheet({ roomId, roomName, current, onClose }: { roomId: 
       return toast(r.error);
     }
     haptics.success();
-    toast(time ? `每天 ${clockLabel(time)} 提醒你` : "已關閉每日提醒");
+    toast(time ? tr("settings.wellRemindYouEveryDay", { clockLabel: clockLabel(time) }) : tr("settings.dailyReminderOff"));
     onClose();
   };
   const [hh, mm] = t.split(":");
   return (
     <Sheet open={!!roomId} onClose={onClose}>
       <Text variant="headline" align="center">
-        每日提醒
+        {tr("common.dailyReminder")}
       </Text>
       <Text variant="callout" color="textMuted" align="center" numberOfLines={1} style={{ marginTop: 2 }}>
         {roomName}
       </Text>
 
       <View style={styles.clock}>
-        <Stepper label="小時" onMinus={() => step(-60)} onPlus={() => step(60)} />
+        <Stepper label={tr("common.hr")} onMinus={() => step(-60)} onPlus={() => step(60)} />
         <View style={{ alignItems: "center", minWidth: 150 }}>
           <Text tabular style={[styles.bigTime, { color: c.text }]} accessibilityLabel={clockLabel(t)}>
             {hh}
@@ -267,7 +272,7 @@ export function ReminderSheet({ roomId, roomName, current, onClose }: { roomId: 
             {clockLabel(t)}
           </Text>
         </View>
-        <Stepper label="分鐘" onMinus={() => step(-5)} onPlus={() => step(5)} />
+        <Stepper label={tr("settings.minutes")} onMinus={() => step(-5)} onPlus={() => step(5)} />
       </View>
 
       <View style={styles.presets}>
@@ -292,24 +297,25 @@ export function ReminderSheet({ roomId, roomName, current, onClose }: { roomId: 
       </View>
 
       <Text variant="caption" color="textMuted" align="center" style={{ marginTop: 14 }}>
-        那天在這個旅程還沒有紀錄，才會提醒你。
+        {tr("settings.youllOnlyBeRemindedIf")}
       </Text>
       <View style={styles.actions}>
-        <Button title={current ? "儲存" : "開啟提醒"} onPress={() => save(t)} disabled={current === t} />
-        {current ? <Button title="關閉提醒" variant="ghost" onPress={() => save(null)} /> : <Button title="先不用" variant="ghost" onPress={onClose} />}
+        <Button title={current ? tr("common.save") : tr("settings.turnOnReminder")} onPress={() => save(t)} disabled={current === t} />
+        {current ? <Button title={tr("settings.turnOffReminder")} variant="ghost" onPress={() => save(null)} /> : <Button title={tr("common.notNow")} variant="ghost" onPress={onClose} />}
       </View>
     </Sheet>
   );
 }
 
 function Stepper({ label, onMinus, onPlus }: { label: string; onMinus: () => void; onPlus: () => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   return (
     <View style={{ alignItems: "center", gap: 8 }}>
-      <PressableScale haptic={false} onPress={onPlus} accessibilityLabel={`${label}加`} style={[styles.stepBtn, { backgroundColor: c.surfaceMuted }]}>
+      <PressableScale haptic={false} onPress={onPlus} accessibilityLabel={tr("settings.up", { label })} style={[styles.stepBtn, { backgroundColor: c.surfaceMuted }]}>
         <Plus size={20} color={c.text} strokeWidth={2.6} />
       </PressableScale>
-      <PressableScale haptic={false} onPress={onMinus} accessibilityLabel={`${label}減`} style={[styles.stepBtn, { backgroundColor: c.surfaceMuted }]}>
+      <PressableScale haptic={false} onPress={onMinus} accessibilityLabel={tr("settings.down", { label })} style={[styles.stepBtn, { backgroundColor: c.surfaceMuted }]}>
         <Minus size={20} color={c.text} strokeWidth={2.6} />
       </PressableScale>
     </View>

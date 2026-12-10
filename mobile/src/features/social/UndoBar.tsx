@@ -7,12 +7,14 @@ import { dur } from "@/theme/motion";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { undoDelete, usePendingDelete, UNDO_MS } from "./pendingDelete";
+import { useLocale, useT } from "@/i18n";
 
 /**
  * 底部「刪掉了・復原」膠囊（5 秒）：細細的進度條倒數；按復原＝貼文回來、什麼都沒寫入。
  * 放在畫面最上層（feed、限時動態）；沒有待刪的東西時不渲染。
  */
 export const UndoBar = memo(function UndoBar({ bottom = 0 }: { bottom?: number }) {
+  useLocale();
   const job = usePendingDelete();
   const insets = useSafeAreaInsets();
   if (!job) return null;
@@ -24,6 +26,7 @@ export const UndoBar = memo(function UndoBar({ bottom = 0 }: { bottom?: number }
 });
 
 function UndoPill({ label, until }: { label: string; until: number }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const left = useSharedValue(Math.max(0, Math.min(1, (until - Date.now()) / UNDO_MS)));
   useEffect(() => {
@@ -41,9 +44,9 @@ function UndoPill({ label, until }: { label: string; until: number }) {
       <Text variant="callout" style={styles.label} numberOfLines={1}>
         {label}
       </Text>
-      <PressableScale haptic="light" onPress={undoDelete} hitSlop={10} accessibilityLabel="復原" style={styles.undo}>
+      <PressableScale haptic="light" onPress={undoDelete} hitSlop={10} accessibilityLabel={tr("social.undo")} style={styles.undo}>
         <Text variant="callout" style={{ color: palette.sun400, fontWeight: "800" }}>
-          復原
+          {tr("social.undo")}
         </Text>
       </PressableScale>
       <View style={styles.track} pointerEvents="none">

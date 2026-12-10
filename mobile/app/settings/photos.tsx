@@ -15,11 +15,13 @@ import { Mascot } from "@/ui/Mascot";
 import { PressableScale } from "@/ui/PressableScale";
 import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
+import { useT } from "@/i18n";
 
 const GAP = 3;
 
 /** 我 › 我的照片 › 看全部：3 欄方格（FlashList），點一張開「我的貼文」面板 */
 export default function MyPhotosScreen() {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -32,26 +34,25 @@ export default function MyPhotosScreen() {
     ({ item, index }: { item: FeedPost; index: number }) => (
       // 3 欄等寬、中間 3pt 縫：左欄右邊讓 2、中欄兩邊各 1、右欄左邊讓 2
       <View style={{ paddingLeft: [0, 1, 2][index % 3], paddingRight: [2, 1, 0][index % 3], paddingBottom: GAP }}>
-        <PressableScale haptic="light" scaleTo={0.96} onPress={() => setOpen(item)} accessibilityLabel={item.caption || `第 ${index + 1} 張照片`} style={{ aspectRatio: 1 }}>
+        <PressableScale haptic="light" scaleTo={0.96} onPress={() => setOpen(item)} accessibilityLabel={item.caption || tr("settings.photo", { v: index + 1 })} style={{ aspectRatio: 1 }}>
           <PhotoImage photoRef={item.photo} recyclingKey={item.id} style={StyleSheet.absoluteFill} />
         </PressableScale>
       </View>
     ),
-    [],
+    [tr],
   );
 
   return (
     <View style={[styles.root, { backgroundColor: c.bg }]}>
       <View style={[styles.header, { paddingTop: insets.top }]}>
-        <PressableScale onPress={goBack} haptic="select" hitSlop={8} accessibilityLabel="返回" style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+        <PressableScale onPress={goBack} haptic="select" hitSlop={8} accessibilityLabel={tr("common.back")} style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
           <ChevronLeft size={24} color={c.text} strokeWidth={2.4} />
         </PressableScale>
         <View style={{ flex: 1, alignItems: "center" }}>
-          <Text variant="bodyStrong">我的照片</Text>
+          <Text variant="bodyStrong">{tr("settings.myPhotos")}</Text>
           {photos ? (
             <Text variant="micro" color="textMuted" tabular>
-              {photos.length} 張
-            </Text>
+              {tr("settings.photos", { count: photos.length })}</Text>
           ) : null}
         </View>
         <View style={{ width: 40 }} />
@@ -65,8 +66,8 @@ export default function MyPhotosScreen() {
         </View>
       ) : photos.length === 0 ? (
         <View style={{ paddingHorizontal: 24 }}>
-          <Empty art={<Mascot mood="sleepy" size={96} />} title="還沒有照片" body="按下快門拍第一張，朋友就看得到了。" />
-          <Button title="去拍一張" onPress={() => router.navigate("/")} style={{ marginTop: 22 }} />
+          <Empty art={<Mascot mood="sleepy" size={96} />} title={tr("settings.noPhotosYet")} body={tr("settings.tapTheShutterForYour")} />
+          <Button title={tr("settings.takeAPhoto")} onPress={() => router.navigate("/")} style={{ marginTop: 22 }} />
         </View>
       ) : (
         <FlashList
@@ -74,6 +75,7 @@ export default function MyPhotosScreen() {
           numColumns={3}
           keyExtractor={(p) => p.id}
           renderItem={renderItem}
+          extraData={tr}
           contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
           showsVerticalScrollIndicator={false}
         />

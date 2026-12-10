@@ -2,10 +2,12 @@
  * 建房精靈的草稿（RN-UX §6.6：4 步，合併網頁的「期間」與「目標」；初衷四問不放在建房裡）。
  * 草稿存 MMKV `room:draft`，關掉精靈也留著。
  */
+import { MINUTES_UNIT } from "@paipai/core/format";
 import { addDays, todayKey } from "@paipai/core/dates";
 import type { CreateRoomInput, NewTaskInput } from "@paipai/core/store/actions";
 import type { CoverKey, DateKey, GoalMode } from "@paipai/core/types";
 import { readJSON, storage, writeJSON } from "@/lib/storage";
+import { APP_LOCALES, localized, tr, trIn } from "@/i18n";
 
 export type MainKind = "time" | "quantity" | "check" | "checklist";
 export type PeriodKind = 7 | 21 | 30 | "custom" | "open";
@@ -32,53 +34,59 @@ export interface RoomDraft {
 
 export const DRAFT_KEY = "room:draft";
 /** 建房時先放的初衷（後端要求非空）；房間首頁看到這句就顯示「寫下你們的初衷 ›」 */
-export const DEFAULT_MOTIVATION = "找幾個朋友一起，比一個人走得更遠。";
+/** 預設的出發初衷（依語言；建房時存進資料庫） */
+export const defaultMotivation = () => tr("roomCreate.withAFewFriendsAlong");
+
+/** 這段初衷是不是還沒改過的預設句（任何語言建的房間都認得） */
+export function isDefaultMotivation(m: string): boolean {
+  return APP_LOCALES.some((l) => trIn(l, "roomCreate.withAFewFriendsAlong") === m);
+}
 export const NAME_MAX = 20;
 
-export const TEMPLATES: { id: string; label: string; emoji: string; line: string; apply: Partial<RoomDraft> }[] = [
+export const TEMPLATES: { id: string; label: string; emoji: string; line: string; apply: Partial<RoomDraft> }[] = localized(() => [
   {
     id: "bible",
-    label: "讀經",
+    label: tr("roomCreate.bibleReading"),
     emoji: "📖",
-    line: "每天讀一點，彼此提醒",
-    apply: { cover: "book", mainTitle: "每日讀經", mainKind: "time", daily: "20", goalMode: "total", goalTarget: "50", period: 30 },
+    line: tr("roomCreate.readALittleEachDay"),
+    apply: { cover: "book", mainTitle: tr("roomCreate.dailyBibleReading"), mainKind: "time", daily: "20", goalMode: "total", goalTarget: "50", period: 30 },
   },
   {
     id: "run",
-    label: "運動",
+    label: tr("roomCreate.fitness"),
     emoji: "🏃",
-    line: "每天動一動，不求快只求不斷",
-    apply: { cover: "run", mainTitle: "今天運動", mainKind: "check", daily: "1", goalMode: "per_member", goalTarget: "21", period: 21 },
+    line: tr("roomCreate.moveALittleEveryDay"),
+    apply: { cover: "run", mainTitle: tr("roomCreate.todaysWorkout"), mainKind: "check", daily: "1", goalMode: "per_member", goalTarget: "21", period: 21 },
   },
   {
     id: "study",
-    label: "讀書",
+    label: tr("roomCreate.reading"),
     emoji: "📚",
-    line: "有人也在讀，比較讀得下去",
-    apply: { cover: "pen", mainTitle: "每日讀書", mainKind: "time", daily: "60", goalMode: "individual", goalTarget: "", period: 30 },
+    line: tr("roomCreate.itsEasierToKeepReading"),
+    apply: { cover: "pen", mainTitle: tr("roomCreate.dailyReading"), mainKind: "time", daily: "60", goalMode: "individual", goalTarget: "", period: 30 },
   },
   {
     id: "early",
-    label: "早起",
+    label: tr("roomCreate.earlyRising"),
     emoji: "🌅",
-    line: "一起早起，拍下今天的第一道光",
-    apply: { cover: "mountain", mainTitle: "早起打卡", mainKind: "check", daily: "1", goalMode: "per_member", goalTarget: "21", period: 21 },
+    line: tr("roomCreate.getUpEarlyTogetherAnd"),
+    apply: { cover: "mountain", mainTitle: tr("roomCreate.earlyCheckIn"), mainKind: "check", daily: "1", goalMode: "per_member", goalTarget: "21", period: 21 },
   },
   {
     id: "custom",
-    label: "自訂",
+    label: tr("common.custom"),
     emoji: "✨",
-    line: "自己決定要一起做什麼",
+    line: tr("roomCreate.decideForYourselvesWhatTo"),
     apply: { cover: "boat", mainTitle: "", mainKind: "check", daily: "1", goalMode: "none", goalTarget: "", period: 30 },
   },
-];
+]);
 
-export const MAIN_KINDS: { kind: MainKind; label: string; hint: string; emoji: string }[] = [
-  { kind: "check", label: "打勾", hint: "做了就打勾", emoji: "✅" },
-  { kind: "time", label: "時間", hint: "累積分鐘", emoji: "⏱️" },
-  { kind: "quantity", label: "數量", hint: "頁、章、公里", emoji: "🔢" },
-  { kind: "checklist", label: "清單", hint: "一起完成幾個里程碑", emoji: "🚩" },
-];
+export const MAIN_KINDS: { kind: MainKind; label: string; hint: string; emoji: string }[] = localized(() => [
+  { kind: "check", label: tr("roomCreate.checkOff"), hint: tr("common.checkItOffWhenDone"), emoji: "✅" },
+  { kind: "time", label: tr("roomCreate.time"), hint: tr("roomCreate.minutesAddUp"), emoji: "⏱️" },
+  { kind: "quantity", label: tr("common.amount"), hint: tr("roomCreate.pagesChaptersKm"), emoji: "🔢" },
+  { kind: "checklist", label: tr("roomCreate.checklist"), hint: tr("roomCreate.finishMilestonesTogether"), emoji: "🚩" },
+]);
 
 export function emptyDraft(): RoomDraft {
   return {
@@ -88,7 +96,7 @@ export function emptyDraft(): RoomDraft {
     template: null,
     mainTitle: "",
     mainKind: "check",
-    unit: "章",
+    unit: tr("roomCreate.chapters"),
     daily: "1",
     milestones: ["", "", ""],
     goalMode: "none",
@@ -122,10 +130,10 @@ export function draftEnd(d: RoomDraft, start: DateKey = todayKey()): DateKey | n
 }
 
 export function unitOf(d: RoomDraft): string {
-  if (d.mainKind === "time") return "分鐘";
-  if (d.mainKind === "check") return "次";
-  if (d.mainKind === "checklist") return "個里程碑";
-  return d.unit.trim() || "個";
+  if (d.mainKind === "time") return MINUTES_UNIT;
+  if (d.mainKind === "check") return "次" /* i18n-exempt: stored value */;
+  if (d.mainKind === "checklist") return "個里程碑" /* i18n-exempt: stored value */;
+  return d.unit.trim() || "個" /* i18n-exempt: stored value */;
 }
 
 const positive = (v: string) => v.trim() !== "" && Number.isFinite(Number(v)) && Number(v) > 0;
@@ -133,17 +141,17 @@ const positive = (v: string) => v.trim() !== "" && Number.isFinite(Number(v)) &&
 /** 每一步能不能往下（回傳要提示的一句話；null＝可以） */
 export function stepProblem(step: number, d: RoomDraft): string | null {
   if (step === 0) {
-    if (!d.name.trim()) return "幫旅程取個名字吧";
+    if (!d.name.trim()) return tr("roomCreate.giveYourJourneyAName");
   }
   if (step === 1) {
-    if (!d.mainTitle.trim()) return "寫下主要任務的名字";
-    if (d.mainKind === "quantity" && !d.unit.trim()) return "數量要有單位，例如「章」";
-    if (d.mainKind === "checklist" && cleanMilestones(d).length === 0) return "至少寫一個里程碑";
+    if (!d.mainTitle.trim()) return tr("roomCreate.nameTheMainTask");
+    if (d.mainKind === "quantity" && !d.unit.trim()) return tr("roomCreate.amountsNeedAUnitLike");
+    if (d.mainKind === "checklist" && cleanMilestones(d).length === 0) return tr("roomCreate.writeAtLeastOneMilestone");
   }
   if (step === 2) {
-    if (needsDaily(d) && !positive(d.daily)) return "每天的目標要大於 0";
-    if (needsGoalTarget(d) && !positive(d.goalTarget)) return "共同目標要大於 0";
-    if (d.mainKind === "checklist" && d.goalMode !== "total" && d.goalMode !== "none") return "里程碑清單適合「大家一起累積」";
+    if (needsDaily(d) && !positive(d.daily)) return tr("roomCreate.theDailyGoalNeedsTo");
+    if (needsGoalTarget(d) && !positive(d.goalTarget)) return tr("roomCreate.theSharedGoalNeedsTo");
+    if (d.mainKind === "checklist" && d.goalMode !== "total" && d.goalMode !== "none") return tr("roomCreate.milestoneChecklistsWorkBestWith");
   }
   return null;
 }
@@ -157,9 +165,9 @@ export function toCreateInput(d: RoomDraft): CreateRoomInput {
   const milestones = cleanMilestones(d);
   const main: NewTaskInput =
     d.mainKind === "checklist"
-      ? { title, description: "大家一起推進的里程碑。", trackingType: "checklist", targetValue: milestones.length, targetPeriod: "total", unit: "項", countsTowardRoom: true, checklist: milestones }
+      ? { title, description: tr("roomCreate.milestonesWellPushForwardTogether"), trackingType: "checklist", targetValue: milestones.length, targetPeriod: "total", unit: "項" /* i18n-exempt: stored value */, countsTowardRoom: true, checklist: milestones }
       : d.mainKind === "check"
-        ? { title, trackingType: "quantity", targetValue: 1, targetPeriod: "daily", unit: "次", countsTowardRoom: counts, simpleCheck: true }
+        ? { title, trackingType: "quantity", targetValue: 1, targetPeriod: "daily", unit: "次" /* i18n-exempt: stored value */, countsTowardRoom: counts, simpleCheck: true }
         : { title, trackingType: d.mainKind, targetValue: Number(d.daily), targetPeriod: "daily", unit, countsTowardRoom: counts };
   const goalType = d.mainKind === "time" ? "time" : d.mainKind === "check" ? "count" : d.mainKind === "checklist" ? "checklist" : "quantity";
   const goalTarget =
@@ -176,8 +184,8 @@ export function toCreateInput(d: RoomDraft): CreateRoomInput {
     description: "",
     cover: d.cover,
     // 初衷改在房間首頁寫（RN-UX §6.6）；後端要求非空，先放一句預設，房主隨時可以改
-    mission: days ? `${days} 天一起「${title}」` : `一起「${title}」`,
-    motivation: DEFAULT_MOTIVATION,
+    mission: days ? tr("roomCreate.daysOfTogether", { days, title }) : tr("roomCreate.together", { title }),
+    motivation: defaultMotivation(),
     hopedChange: "",
     expectedOutcome: "",
     startDate: start,

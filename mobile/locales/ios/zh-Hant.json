@@ -1,0 +1,5 @@
+{
+  "CFBundleDisplayName": "拍拍",
+  "NSCameraUsageDescription": "拍拍需要使用相機，讓你拍下今天的行動。",
+  "NSPhotoLibraryUsageDescription": "拍拍需要讀取相簿，讓你選一張照片分享給夥伴。"
+}

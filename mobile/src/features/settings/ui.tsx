@@ -17,6 +17,7 @@ import { palette, radii, shadow, space, useTheme } from "@/theme";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { Switch } from "./Switch";
+import { useLocale, useT } from "@/i18n";
 
 export const HEADER_H = 52;
 
@@ -41,6 +42,7 @@ export function SettingsPage({
   /** false：不顯示大標題（頂列一直顯示小標題） */
   largeTitle?: boolean;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const y = useSharedValue(0);
@@ -85,7 +87,7 @@ export function SettingsPage({
       <View style={[styles.header, { paddingTop: insets.top, height: insets.top + HEADER_H }]} pointerEvents="box-none">
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }, bar]} />
         <View style={styles.headerRow} pointerEvents="box-none">
-          <PressableScale onPress={goBack} haptic="select" hitSlop={8} accessibilityLabel="返回" style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+          <PressableScale onPress={goBack} haptic="select" hitSlop={8} accessibilityLabel={tr("common.back")} style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
             <ChevronLeft size={24} color={c.text} strokeWidth={2.4} />
           </PressableScale>
           <Animated.View style={[styles.smallTitle, small]} pointerEvents="none">
@@ -154,6 +156,7 @@ export function Divider({ inset = 60 }: { inset?: number }) {
 
 /** 左邊的彩色小方塊圖示 */
 export const RowIcon = memo(function RowIcon({ icon: Icon, color, children }: { icon?: LucideIcon; color: string; children?: ReactNode }) {
+  useLocale();
   return (
     <View style={[styles.rowIcon, { backgroundColor: color }]}>
       {Icon ? <Icon size={18} color={palette.white} strokeWidth={2.4} /> : children}
@@ -200,6 +203,7 @@ export const Row = memo(function Row({
   disabled?: boolean;
   accessibilityLabel?: string;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const center = tone === "center-danger";
   const color = tone === "danger" || center ? c.danger : tone === "primary" ? c.primary : c.text;
@@ -234,7 +238,7 @@ export const Row = memo(function Row({
       disabled={disabled}
       scaleTo={0.985}
       haptic="select"
-      accessibilityLabel={accessibilityLabel ?? [title, value, subtitle].filter(Boolean).join("，")}
+      accessibilityLabel={accessibilityLabel ?? [title, value, subtitle].filter(Boolean).join(tr("settings.listSeparator"))}
       style={[styles.row, !icon && !leading && styles.rowPlain, center && { justifyContent: "center" }]}
     >
       {content}
@@ -258,6 +262,7 @@ export const ChoiceRow = memo(function ChoiceRow({
   trailing?: ReactNode;
   leading?: ReactNode;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   return (
     <PressableScale
@@ -266,7 +271,7 @@ export const ChoiceRow = memo(function ChoiceRow({
       haptic={selected ? false : "select"}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      accessibilityLabel={[title, subtitle].filter(Boolean).join("，")}
+      accessibilityLabel={[title, subtitle].filter(Boolean).join(tr("settings.listSeparator"))}
       style={[styles.row, !leading && styles.rowPlain]}
     >
       {leading}
@@ -304,6 +309,7 @@ export const SwitchRow = memo(function SwitchRow({
   onChange: (v: boolean) => void;
   disabled?: boolean;
 }) {
+  const { tr } = useT();
   return (
     <PressableScale
       // 停用時不用 PressableScale 的 disabled（它會把整列調淡）；只淡文字與開關
@@ -312,7 +318,7 @@ export const SwitchRow = memo(function SwitchRow({
       haptic={disabled ? false : "select"}
       accessibilityRole="switch"
       accessibilityState={{ checked: on, disabled: !!disabled }}
-      accessibilityLabel={[title, subtitle].filter(Boolean).join("，")}
+      accessibilityLabel={[title, subtitle].filter(Boolean).join(tr("settings.listSeparator"))}
       style={[styles.row, !icon && styles.rowPlain]}
     >
       {icon ? <RowIcon icon={icon} color={iconColor} /> : null}

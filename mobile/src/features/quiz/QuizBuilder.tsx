@@ -26,6 +26,7 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
+import { tr, useT } from "@/i18n";
 
 interface Draft {
   key: number;
@@ -48,20 +49,21 @@ function normalize(q: Draft) {
 
 function validate(title: string, qs: Draft[]): { index: number | null; message: string } | null {
   const t = title.trim();
-  if (!t || t.length > 80) return { index: null, message: "標題要 1–80 個字。" };
-  if (!qs.length) return { index: null, message: "至少要一題。" };
+  if (!t || t.length > 80) return { index: null, message: tr("quiz.theTitleNeedsToBe") };
+  if (!qs.length) return { index: null, message: tr("quiz.addAtLeastOneQuestion") };
   for (const [i, q] of qs.entries()) {
     const n = normalize(q);
-    if (!n.prompt) return { index: i, message: `第 ${i + 1} 題還沒寫題目。` };
+    if (!n.prompt) return { index: i, message: tr("quiz.questionDoesntHaveAnyText", { v: i + 1 }) };
     if (n.kind === "choice") {
-      if (n.options.length < 2) return { index: i, message: `第 ${i + 1} 題至少要兩個選項。` };
-      if (n.correctIndex === null) return { index: i, message: `第 ${i + 1} 題請點選正確答案。` };
+      if (n.options.length < 2) return { index: i, message: tr("quiz.questionNeedsAtLeastTwo", { v: i + 1 }) };
+      if (n.correctIndex === null) return { index: i, message: tr("quiz.tapTheCorrectAnswerFor", { v: i + 1 }) };
     }
   }
   return null;
 }
 
 export function QuizBuilder({ roomId }: { roomId: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const state = useData(selectState);
@@ -101,10 +103,10 @@ export function QuizBuilder({ roomId }: { roomId: string }) {
 
   const applyTemplate = () => {
     haptics.light();
-    if (!title.trim()) setTitle(`第 ${weekNo} 週回顧`);
-    if (!description.trim()) setDescription("花兩分鐘，回頭看看這一週。");
-    setQuestions((qs) => [...qs.filter((q) => q.prompt.trim() || q.options.some((o) => o.trim())), blank("text", "這週最有感的一件事是什麼？"), blank("text", "下週想調整什麼？")]);
-    toast("已加入兩題反思題");
+    if (!title.trim()) setTitle(tr("quiz.weekRecap", { weekNo }));
+    if (!description.trim()) setDescription(tr("quiz.takeTwoMinutesToLook"));
+    setQuestions((qs) => [...qs.filter((q) => q.prompt.trim() || q.options.some((o) => o.trim())), blank("text", tr("quiz.whatStoodOutToYou")), blank("text", tr("quiz.whatWouldYouLikeTo"))]);
+    toast(tr("quiz.addedTwoReflectionQuestions"));
   };
 
   const submit = () => {
@@ -124,7 +126,7 @@ export function QuizBuilder({ roomId }: { roomId: string }) {
       return;
     }
     haptics.success();
-    toast("出好了！夥伴會收到通知");
+    toast(tr("quiz.allSetYourBuddiesWill"));
     if (r.quizId) router.replace({ pathname: "/room/[roomId]/quiz/[quizId]", params: { roomId, quizId: r.quizId } } as Href);
     else router.back();
   };
@@ -147,54 +149,53 @@ export function QuizBuilder({ roomId }: { roomId: string }) {
           <Animated.View entering={FadeIn.duration(dur.slow)} style={styles.center}>
             <Mascot mood="wave" size={110} />
             <Text variant="headline" style={{ marginTop: 14 }}>
-              出題是房主的小任務
+              {tr("quiz.makingQuizzesIsTheOwners")}
             </Text>
             <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 6 }}>
-              想到好問題的話，在聊天室跟房主說一聲，下次就能一起回顧！
+              {tr("quiz.gotAGoodQuestionTell")}
             </Text>
-            <Button title="回到房間" variant="secondary" onPress={() => router.replace(back as Href)} style={{ marginTop: 20, alignSelf: "stretch" }} />
+            <Button title={tr("quiz.backToRoom")} variant="secondary" onPress={() => router.replace(back as Href)} style={{ marginTop: 20, alignSelf: "stretch" }} />
           </Animated.View>
         ) : (
           <View>
             <Text variant="title" accessibilityRole="header" style={{ paddingHorizontal: 4 }}>
-              出一份小回顧
+              {tr("quiz.makeAQuickRecap")}
             </Text>
             {!!room && (
               <Text variant="callout" color="textMuted" style={{ paddingHorizontal: 4, marginTop: 2 }}>
-                {room.name}・選擇題或反思題都可以
-              </Text>
+                {tr("quiz.multipleChoiceOrReflectionYour", { name: room.name })}</Text>
             )}
 
             <View style={[styles.card, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
-              <SectionLabel style={{ marginTop: 0 }}>標題</SectionLabel>
-              <Field value={title} onChangeText={setTitle} maxLength={80} placeholder="例如：第二週回顧" invalid={!!error && error.index === null && !title.trim()} accessibilityLabel="標題" />
-              <SectionLabel>說明（選填）</SectionLabel>
-              <Field value={description} onChangeText={setDescription} maxLength={500} multiline placeholder="想一起回顧什麼？" accessibilityLabel="說明" style={{ minHeight: 72 }} />
-              <SectionLabel>截止日</SectionLabel>
+              <SectionLabel style={{ marginTop: 0 }}>{tr("quiz.title")}</SectionLabel>
+              <Field value={title} onChangeText={setTitle} maxLength={80} placeholder={tr("quiz.eGWeek2Recap")} invalid={!!error && error.index === null && !title.trim()} accessibilityLabel={tr("quiz.title")} />
+              <SectionLabel>{tr("quiz.descriptionOptional")}</SectionLabel>
+              <Field value={description} onChangeText={setDescription} maxLength={500} multiline placeholder={tr("quiz.whatDoYouWantTo")} accessibilityLabel={tr("quiz.description")} style={{ minHeight: 72 }} />
+              <SectionLabel>{tr("quiz.dueDate")}</SectionLabel>
               <View style={styles.row}>
-                <Chip label="不截止" on={closesOn === null} onPress={() => setClosesOn(null)} />
-                <Chip label="選一天" on={closesOn !== null} onPress={() => setClosesOn((d) => d ?? addDays(today, 7))} />
+                <Chip label={tr("quiz.noDueDate")} on={closesOn === null} onPress={() => setClosesOn(null)} />
+                <Chip label={tr("quiz.pickADay")} on={closesOn !== null} onPress={() => setClosesOn((d) => d ?? addDays(today, 7))} />
               </View>
               {closesOn !== null && (
                 <Animated.View entering={FadeIn.duration(dur.fast)} exiting={FadeOut.duration(dur.instant)} style={{ marginTop: 10 }}>
                   <DatePickRow value={closesOn} onChange={setClosesOn} from={dateRange.from} to={dateRange.to} />
                   <Text variant="micro" color="textFaint" style={{ marginTop: 6, fontWeight: "500" }}>
-                    過了這天就不能再作答
+                    {tr("quiz.noMoreAnswersAfterThis")}
                   </Text>
                 </Animated.View>
               )}
             </View>
 
-            <PressableScale haptic={false} scaleTo={0.98} onPress={applyTemplate} style={[styles.template, { backgroundColor: palette.coral100 }]} accessibilityLabel="用本週回顧產生，加入兩題反思題">
+            <PressableScale haptic={false} scaleTo={0.98} onPress={applyTemplate} style={[styles.template, { backgroundColor: palette.coral100 }]} accessibilityLabel={tr("quiz.generateFromThisWeeksRecap")}>
               <View style={[styles.templateIcon, { backgroundColor: palette.coral400 }]}>
                 <Sparkles size={20} color="#fff" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong" style={{ fontSize: 15 }}>
-                  用本週回顧產生
+                  {tr("quiz.generateFromThisWeeksRecap2")}
                 </Text>
                 <Text variant="caption" color="textMuted">
-                  加入兩題反思題：最有感的事、下週想調整的地方
+                  {tr("quiz.addsTwoReflectionQuestionsWhat")}
                 </Text>
               </View>
             </PressableScale>
@@ -208,8 +209,8 @@ export function QuizBuilder({ roomId }: { roomId: string }) {
             </View>
 
             <Animated.View layout={LinearTransition.duration(dur.base)} style={styles.addRow}>
-              <AddButton emoji="📝" label="＋ 選擇題" onPress={() => add("choice")} />
-              <AddButton emoji="💭" label="＋ 反思題" onPress={() => add("text")} />
+              <AddButton emoji="📝" label={tr("quiz.multipleChoice")} onPress={() => add("choice")} />
+              <AddButton emoji="💭" label={tr("quiz.reflection")} onPress={() => add("text")} />
             </Animated.View>
 
             {!!error && (
@@ -217,11 +218,11 @@ export function QuizBuilder({ roomId }: { roomId: string }) {
                 {error.message}
               </Text>
             )}
-            <Button title={`出題（${questions.length} 題）`} icon={<Check size={20} color="#fff" />} busy={saving} onPress={submit} style={{ marginTop: 16 }} />
+            <Button title={tr("quiz.publishQuestions", { count: questions.length })} icon={<Check size={20} color="#fff" />} busy={saving} onPress={submit} style={{ marginTop: 16 }} />
           </View>
         )}
       </KeyboardAwareScrollView>
-      <PageHeader title="出一份小回顧" y={y} fallback={back} threshold={50} />
+      <PageHeader title={tr("quiz.makeAQuickRecap")} y={y} fallback={back} threshold={50} />
     </Screen>
   );
 }
@@ -255,6 +256,7 @@ function QuestionEditor({
   onMove: (d: -1 | 1) => void;
   onRemove: () => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const choice = q.kind === "choice";
   const setOption = (i: number, v: string) => onChange({ options: q.options.map((o, j) => (j === i ? v : o)) });
@@ -268,15 +270,15 @@ function QuestionEditor({
       <View style={styles.qHead}>
         <Text style={{ fontSize: 18 }}>{choice ? "📝" : "💭"}</Text>
         <Text variant="callout" style={{ flex: 1, fontWeight: "700" }}>
-          第 {index + 1} 題 · {choice ? "選擇題" : "反思題"}
+          {tr("quiz.question", { v: index + 1, v2: choice ? tr("quiz.multipleChoice2") : tr("quiz.reflection2") })}
         </Text>
-        <IconBtn label="往上移" disabled={index === 0} onPress={() => onMove(-1)}>
+        <IconBtn label={tr("quiz.moveUp")} disabled={index === 0} onPress={() => onMove(-1)}>
           <ArrowUp size={18} color={c.text} />
         </IconBtn>
-        <IconBtn label="往下移" disabled={index === count - 1} onPress={() => onMove(1)}>
+        <IconBtn label={tr("quiz.moveDown")} disabled={index === count - 1} onPress={() => onMove(1)}>
           <ArrowDown size={18} color={c.text} />
         </IconBtn>
-        <IconBtn label="刪除這題" onPress={onRemove}>
+        <IconBtn label={tr("quiz.deleteThisQuestion")} onPress={onRemove}>
           <Trash2 size={18} color={palette.coral700} />
         </IconBtn>
       </View>
@@ -285,14 +287,14 @@ function QuestionEditor({
         onChangeText={(v) => onChange({ prompt: v })}
         maxLength={300}
         multiline
-        placeholder={choice ? "題目，例如：彼得為什麼往下沉？" : "想問大家什麼？例如：這週最有感的一句話？"}
-        accessibilityLabel={`第 ${index + 1} 題題目`}
+        placeholder={choice ? tr("quiz.questionEGWhyDid") : tr("quiz.whatDoYouWantTo2")}
+        accessibilityLabel={tr("quiz.questionText", { v: index + 1 })}
         style={{ minHeight: 72 }}
       />
       {choice ? (
         <View style={{ gap: 8, marginTop: 12 }}>
           <Text variant="caption" color="textMuted">
-            點左邊圓圈標出正確答案
+            {tr("quiz.tapTheCircleOnThe")}
           </Text>
           {q.options.map((o, i) => {
             const correct = q.correctIndex === i;
@@ -304,16 +306,16 @@ function QuestionEditor({
                   onPress={() => onChange({ correctIndex: i })}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: correct }}
-                  accessibilityLabel={`選項 ${i + 1} 設為正確答案`}
+                  accessibilityLabel={tr("quiz.markOptionAsCorrect", { v: i + 1 })}
                   style={[styles.correct, { backgroundColor: correct ? palette.leaf500 : c.surfaceMuted, borderColor: correct ? palette.leaf500 : c.line }]}
                 >
                   <Check size={20} color={correct ? "#fff" : c.textFaint} strokeWidth={3} />
                 </PressableScale>
                 <View style={{ flex: 1 }}>
-                  <Field value={o} onChangeText={(v) => setOption(i, v)} maxLength={120} placeholder={`選項 ${i + 1}`} accessibilityLabel={`選項 ${i + 1}`} style={correct ? { borderColor: palette.leaf300 } : undefined} />
+                  <Field value={o} onChangeText={(v) => setOption(i, v)} maxLength={120} placeholder={tr("quiz.option", { v: i + 1 })} accessibilityLabel={tr("quiz.option", { v: i + 1 })} style={correct ? { borderColor: palette.leaf300 } : undefined} />
                 </View>
                 {q.options.length > 2 && (
-                  <IconBtn label={`刪除選項 ${i + 1}`} onPress={() => removeOption(i)}>
+                  <IconBtn label={tr("quiz.deleteOption", { v: i + 1 })} onPress={() => removeOption(i)}>
                     <X size={18} color={c.textMuted} />
                   </IconBtn>
                 )}
@@ -321,17 +323,17 @@ function QuestionEditor({
             );
           })}
           {q.options.length < 6 && (
-            <PressableScale haptic="light" onPress={() => onChange({ options: [...q.options, ""] })} style={styles.addOpt} accessibilityLabel="加一個選項">
+            <PressableScale haptic="light" onPress={() => onChange({ options: [...q.options, ""] })} style={styles.addOpt} accessibilityLabel={tr("quiz.addAnOption")}>
               <Plus size={16} color={c.primary} />
               <Text variant="callout" style={{ color: c.primary, fontWeight: "700" }}>
-                加一個選項
+                {tr("quiz.addAnOption")}
               </Text>
             </PressableScale>
           )}
         </View>
       ) : (
         <Text variant="caption" color="textMuted" style={{ marginTop: 10 }}>
-          大家自由寫一段話，沒有對錯；交出後彼此看得到。
+          {tr("quiz.everyoneWritesFreelyNoRight")}
         </Text>
       )}
     </View>

@@ -7,6 +7,7 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
 import { MORE_EMOJIS } from "./emoji";
+import { useT } from "@/i18n";
 
 /**
  * 「＋」更多表情（RN-UX §5.5）：6×4 表情格＋用鍵盤打任何一個表情。
@@ -24,6 +25,7 @@ export const ReactionPickerSheet = memo(function ReactionPickerSheet({
   mine: string | null;
   onPick: (emoji: string) => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const [typed, setTyped] = useState("");
   const pick = (e: string) => {
@@ -33,12 +35,13 @@ export const ReactionPickerSheet = memo(function ReactionPickerSheet({
   };
   const custom = firstGrapheme(typed);
   // 粗略判斷是不是表情（不用 \p{…}：Hermes 舊版不一定支援 Unicode property escapes）
+  // i18n-exempt: CJK range check
   const isEmoji = !!custom && /[©®‼-㊙]|[\uD83C-\uDBFF][\uDC00-\uDFFF]/.test(custom) && !/[㐀-鿿]/.test(custom);
 
   return (
     <Sheet open={open} onClose={onClose}>
       <Text variant="headline" style={{ marginBottom: 14, marginTop: 4 }}>
-        選一個表情
+        {tr("social.pickAnEmoji")}
       </Text>
       <View style={styles.grid}>
         {MORE_EMOJIS.map((e) => (
@@ -47,7 +50,7 @@ export const ReactionPickerSheet = memo(function ReactionPickerSheet({
             haptic="light"
             scaleTo={0.8}
             onPress={() => pick(e)}
-            accessibilityLabel={`回應 ${e}`}
+            accessibilityLabel={tr("social.reactWith2", { e })}
             style={[styles.cell, mine === e && { backgroundColor: palette.coral100 }]}
           >
             <RNText style={styles.emoji} allowFontScaling={false}>
@@ -60,7 +63,7 @@ export const ReactionPickerSheet = memo(function ReactionPickerSheet({
         <BottomSheetTextInput
           value={typed}
           onChangeText={setTyped}
-          placeholder="或用鍵盤打一個表情…"
+          placeholder={tr("social.orTypeAnEmojiOn")}
           placeholderTextColor={c.textFaint}
           selectionColor={c.primary}
           returnKeyType="done"
@@ -69,7 +72,7 @@ export const ReactionPickerSheet = memo(function ReactionPickerSheet({
           maxLength={24}
         />
         {isEmoji && (
-          <PressableScale haptic="light" onPress={() => pick(custom)} style={[styles.send, { backgroundColor: c.surface }]} accessibilityLabel={`回應 ${custom}`}>
+          <PressableScale haptic="light" onPress={() => pick(custom)} style={[styles.send, { backgroundColor: c.surface }]} accessibilityLabel={tr("social.reactWith3", { custom })}>
             <RNText style={styles.emoji} allowFontScaling={false}>
               {custom}
             </RNText>

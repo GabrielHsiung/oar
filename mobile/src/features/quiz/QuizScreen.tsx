@@ -34,11 +34,13 @@ import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
 import { AnswerThread, Bar, Card, ChoiceRow, LETTERS, Pill, RightWrong, Ring } from "./parts";
+import { useT } from "@/i18n";
 
 type Tab = "mine" | "all";
 export const isClosed = (q: Pick<Quiz, "closesOn">) => q.closesOn !== null && q.closesOn < todayKey();
 
 export function QuizScreen({ roomId, quizId }: { roomId: string; quizId: string }) {
+  const { tr } = useT();
   const state = useData(selectState);
   const insets = useSafeAreaInsets();
   const y = useSharedValue(0);
@@ -63,15 +65,16 @@ export function QuizScreen({ roomId, quizId }: { roomId: string; quizId: string 
       >
         {!state ? <QuizSkeleton /> : !quiz || !getRoom(state, roomId) ? <Missing back={back} /> : <QuizBody state={state} quiz={quiz} roomId={roomId} onParty={onParty} />}
       </KeyboardAwareScrollView>
-      <PageHeader title={quiz?.title ?? "小測驗"} y={y} fallback={back} threshold={56} />
+      <PageHeader title={quiz?.title ?? tr("quiz.quiz")} y={y} fallback={back} threshold={56} />
       {party > 0 && <Confetti key={party} />}
     </Screen>
   );
 }
 
 function QuizSkeleton() {
+  const { tr } = useT();
   return (
-    <View style={{ gap: 14 }} accessibilityLabel="載入中">
+    <View style={{ gap: 14 }} accessibilityLabel={tr("common.loading")}>
       <Skeleton width="70%" height={28} />
       <Skeleton width="100%" height={92} radius={radii.card} />
       <Skeleton width="100%" height={260} radius={radii.card} />
@@ -80,21 +83,23 @@ function QuizSkeleton() {
 }
 
 function Missing({ back }: { back: string }) {
+  const { tr } = useT();
   return (
     <Animated.View entering={FadeIn.duration(dur.slow)} style={styles.missing}>
       <Mascot mood="sleepy" size={112} />
       <Text variant="headline" style={{ marginTop: 14 }}>
-        找不到這份題目
+        {tr("quiz.couldntFindThisQuiz")}
       </Text>
       <Text variant="callout" color="textMuted" style={{ marginTop: 4 }}>
-        可能已經被房主刪除了
+        {tr("quiz.theOwnerMayHaveDeleted")}
       </Text>
-      <Button title="回到房間" variant="secondary" onPress={() => router.replace(back as Href)} style={{ marginTop: 20, alignSelf: "stretch" }} />
+      <Button title={tr("quiz.backToRoom")} variant="secondary" onPress={() => router.replace(back as Href)} style={{ marginTop: 20, alignSelf: "stretch" }} />
     </Animated.View>
   );
 }
 
 function QuizBody({ state, quiz, roomId, onParty }: { state: PrototypeState; quiz: Quiz; roomId: string; onParty: () => void }) {
+  const { tr } = useT();
   const actions = useActions();
   const toast = useToast();
   const me = state.currentUserId;
@@ -104,7 +109,7 @@ function QuizBody({ state, quiz, roomId, onParty }: { state: PrototypeState; qui
   const closed = isClosed(quiz);
   const answering = !score.submitted && !closed;
   const hasChoice = questions.some((q) => q.kind === "choice");
-  const by = getProfile(state, quiz.createdBy)?.displayName ?? "房主";
+  const by = getProfile(state, quiz.createdBy)?.displayName ?? tr("quiz.owner");
   const profiles = useMemo(() => new Map(state.profiles.map((p) => [p.id, p])), [state.profiles]);
   // 房主打開自己出的題目：先看全員結果
   const [tab, setTab] = useState<Tab>(() => (admin && quiz.createdBy === me ? "all" : "mine"));
@@ -132,7 +137,7 @@ function QuizBody({ state, quiz, roomId, onParty }: { state: PrototypeState; qui
     }
     haptics.success();
     setJustSubmitted(true);
-    toast("交出了！看看大家怎麼答");
+    toast(tr("quiz.submittedSeeHowEveryoneAnswered"));
   };
 
   const remove = () => {
@@ -143,7 +148,7 @@ function QuizBody({ state, quiz, roomId, onParty }: { state: PrototypeState; qui
       toast(r.error);
       return;
     }
-    toast("已刪除");
+    toast(tr("quiz.deleted"));
     router.back();
   };
 
@@ -160,12 +165,11 @@ function QuizBody({ state, quiz, roomId, onParty }: { state: PrototypeState; qui
         </View>
         <View style={{ flex: 1, gap: 6 }}>
           <Text variant="caption" color="textMuted">
-            {by} 出題 · {questions.length} 題
-          </Text>
+            {tr("quiz.byQuestions", { by, count: questions.length })}</Text>
           {!!quiz.description && <Text variant="callout">{quiz.description}</Text>}
           <View style={styles.pills}>
-            {closed ? <Pill text="已截止" tone="coral" /> : quiz.closesOn ? <Pill text={`${formatDateShort(quiz.closesOn)} 截止`} tone="sun" /> : null}
-            {score.submitted && <Pill text="已作答" tone="leaf" />}
+            {closed ? <Pill text={tr("quiz.closed")} tone="coral" /> : quiz.closesOn ? <Pill text={tr("quiz.due", { dateShort: formatDateShort(quiz.closesOn) })} tone="sun" /> : null}
+            {score.submitted && <Pill text={tr("quiz.answered")} tone="leaf" />}
           </View>
         </View>
       </Card>
@@ -176,8 +180,8 @@ function QuizBody({ state, quiz, roomId, onParty }: { state: PrototypeState; qui
           value={tab}
           onChange={setTab}
           tabs={[
-            { key: "mine", label: answering ? "作答" : "我的結果" },
-            { key: "all", label: "全員結果" },
+            { key: "mine", label: answering ? tr("quiz.answer") : tr("quiz.myResults") },
+            { key: "all", label: tr("quiz.everyonesResults") },
           ]}
         />
       )}
@@ -186,7 +190,7 @@ function QuizBody({ state, quiz, roomId, onParty }: { state: PrototypeState; qui
         {admin && tab === "all" ? (
           <Animated.View key="all" entering={FadeIn.duration(dur.fast)}>
             <AdminResults state={state} quiz={quiz} questions={questions} me={me} profiles={profiles} />
-            <Button title="刪除這份" variant="danger" icon={<Trash2 size={18} color="#fff" />} onPress={() => setConfirm(true)} style={{ marginTop: 22 }} />
+            <Button title={tr("quiz.deleteThisQuiz")} variant="danger" icon={<Trash2 size={18} color="#fff" />} onPress={() => setConfirm(true)} style={{ marginTop: 22 }} />
           </Animated.View>
         ) : answering ? (
           questions.length ? (
@@ -194,7 +198,7 @@ function QuizBody({ state, quiz, roomId, onParty }: { state: PrototypeState; qui
           ) : (
             <Card>
               <Text variant="callout" color="textMuted" align="center">
-                這份還沒有題目
+                {tr("quiz.thisQuizHasNoQuestions")}
               </Text>
             </Card>
           )
@@ -204,23 +208,23 @@ function QuizBody({ state, quiz, roomId, onParty }: { state: PrototypeState; qui
               <Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Mascot mood="sleepy" size={56} />
                 <Text variant="callout" style={{ flex: 1 }}>
-                  這份已經截止了，沒關係，看看大家的回答也很好。
+                  {tr("quiz.thisOnesClosedThatsOkay")}
                 </Text>
               </Card>
             ) : (
               <ScoreHero score={score} />
             )}
             <QuestionReview state={state} questions={questions} me={me} profiles={profiles} />
-            <Button title="回到房間" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace(`/room/${roomId}` as Href))} />
+            <Button title={tr("quiz.backToRoom")} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace(`/room/${roomId}` as Href))} />
           </Animated.View>
         )}
       </View>
 
       <ConfirmSheet
         open={confirm}
-        title="刪除這份小測驗？"
-        body={`「${quiz.title}」和大家的 ${totalAnswers} 則回答都會一起刪掉，沒辦法復原。`}
-        confirm="刪除"
+        title={tr("quiz.deleteThisQuiz2")}
+        body={tr("quiz.andAllAnswersWillBe", { title: quiz.title, totalAnswers })}
+        confirm={tr("common.delete")}
         danger
         onConfirm={remove}
         onClose={() => setConfirm(false)}
@@ -232,6 +236,7 @@ function QuizBody({ state, quiz, roomId, onParty }: { state: PrototypeState; qui
 /* ───────── 作答 ───────── */
 
 function Runner({ questions, onSubmit }: { questions: QuizQuestion[]; onSubmit: (a: { questionId: ID; choice?: number | null; text?: string }[]) => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const [idx, setIdx] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
@@ -264,7 +269,7 @@ function Runner({ questions, onSubmit }: { questions: QuizQuestion[]; onSubmit: 
         <View style={{ flex: 1 }}>
           <Bar ratio={(idx + 1) / questions.length} color={palette.sea500} height={8} />
         </View>
-        <Text variant="caption" color="textMuted" tabular style={{ fontWeight: "700" }} accessibilityLabel={`第 ${idx + 1} 題，共 ${questions.length} 題`}>
+        <Text variant="caption" color="textMuted" tabular style={{ fontWeight: "700" }} accessibilityLabel={tr("quiz.questionOf", { v: idx + 1, count: questions.length })}>
           {idx + 1} / {questions.length}
         </Text>
       </View>
@@ -272,7 +277,7 @@ function Runner({ questions, onSubmit }: { questions: QuizQuestion[]; onSubmit: 
       <Animated.View key={q.id} entering={(dir > 0 ? FadeInRight : FadeInLeft).duration(dur.base)} exiting={FadeOut.duration(dur.instant)} layout={LinearTransition.duration(dur.base)}>
         <Card style={{ gap: 14 }}>
           <Text variant="micro" color="textMuted">
-            {choice ? "選擇題" : "反思題 · 沒有對錯，想到什麼寫什麼"}
+            {choice ? tr("quiz.multipleChoice2") : tr("quiz.reflectionNoRightOrWrong")}
           </Text>
           <Text variant="headline" style={{ fontSize: 19, lineHeight: 26 }}>
             {q.prompt}
@@ -290,7 +295,7 @@ function Runner({ questions, onSubmit }: { questions: QuizQuestion[]; onSubmit: 
               onChangeText={(v) => setTexts((s) => ({ ...s, [q.id]: v }))}
               maxLength={1000}
               counter={text.length}
-              placeholder="寫下你的想法（交出後夥伴看得到）"
+              placeholder={tr("quiz.writeYourThoughtsBuddiesCan")}
               accessibilityLabel={q.prompt}
               style={{ minHeight: 140 }}
             />
@@ -299,16 +304,16 @@ function Runner({ questions, onSubmit }: { questions: QuizQuestion[]; onSubmit: 
       </Animated.View>
 
       <View style={[styles.nav, !choice && { marginTop: 6 }]}>
-        {idx > 0 && <Button title="上一題" variant="secondary" icon={<ArrowLeft size={18} color={c.text} />} onPress={() => go(-1)} style={{ width: 120 }} />}
+        {idx > 0 && <Button title={tr("quiz.previous")} variant="secondary" icon={<ArrowLeft size={18} color={c.text} />} onPress={() => go(-1)} style={{ width: 120 }} />}
         {last ? (
-          <Button title="交出" icon={<Send size={18} color="#fff" />} onPress={submit} disabled={!canNext} busy={busy} style={{ flex: 1 }} />
+          <Button title={tr("quiz.submit")} icon={<Send size={18} color="#fff" />} onPress={submit} disabled={!canNext} busy={busy} style={{ flex: 1 }} />
         ) : (
-          <Button title={!choice && !text.trim() ? "先略過" : "下一題"} icon={<ArrowRight size={18} color="#fff" />} onPress={() => go(1)} disabled={!canNext} style={{ flex: 1 }} />
+          <Button title={!choice && !text.trim() ? tr("quiz.skipForNow") : tr("quiz.next")} icon={<ArrowRight size={18} color="#fff" />} onPress={() => go(1)} disabled={!canNext} style={{ flex: 1 }} />
         )}
       </View>
       {choice && !canNext && (
         <Text variant="caption" color="textMuted" align="center">
-          選一個答案再繼續
+          {tr("quiz.pickAnAnswerToContinue")}
         </Text>
       )}
     </View>
@@ -318,15 +323,16 @@ function Runner({ questions, onSubmit }: { questions: QuizQuestion[]; onSubmit: 
 /* ───────── 結果 ───────── */
 
 function ScoreHero({ score }: { score: QuizScore }) {
+  const { tr } = useT();
   const has = score.choiceTotal > 0;
   const all = has && score.correct === score.choiceTotal;
   const ratio = has ? score.correct / score.choiceTotal : 1;
-  const msg = !has ? "謝謝你的分享！" : all ? "全部答對，太厲害了！" : score.correct >= score.choiceTotal / 2 ? "很不錯！看看哪題可以再複習" : "一起把觀念補起來，下次會更好";
+  const msg = !has ? tr("quiz.thanksForSharing") : all ? tr("quiz.allCorrectAmazing") : score.correct >= score.choiceTotal / 2 ? tr("quiz.niceSeeWhichOnesAre") : tr("quiz.letsFillInTheGaps");
   return (
     <Card style={{ alignItems: "center", paddingVertical: 26 }}>
       <Ring ratio={ratio} color={all || !has ? palette.leaf500 : palette.sea500}>
         {has ? (
-          <View style={{ flexDirection: "row", alignItems: "baseline" }} accessible accessibilityLabel={`答對 ${score.correct} 題，共 ${score.choiceTotal} 題`}>
+          <View style={{ flexDirection: "row", alignItems: "baseline" }} accessible accessibilityLabel={tr("quiz.ofCorrect", { correct: score.correct, choiceTotal: score.choiceTotal })}>
             <CountUp value={score.correct} style={{ fontSize: 38, lineHeight: 44 }} />
             <Text variant="headline" color="textMuted">
               /{score.choiceTotal}
@@ -338,7 +344,7 @@ function ScoreHero({ score }: { score: QuizScore }) {
       </Ring>
       {has && (
         <Text variant="caption" color="textMuted" style={{ marginTop: 8, fontWeight: "700" }}>
-          答對題數
+          {tr("quiz.correctAnswers")}
         </Text>
       )}
       <Text variant="headline" align="center" style={{ marginTop: 8 }}>
@@ -349,6 +355,7 @@ function ScoreHero({ score }: { score: QuizScore }) {
 }
 
 function QuestionReview({ state, questions, me, profiles }: { state: PrototypeState; questions: QuizQuestion[]; me: ID; profiles: Map<ID, Profile> }) {
+  const { tr } = useT();
   const { c } = useTheme();
   return (
     <View style={{ gap: 12 }}>
@@ -383,7 +390,7 @@ function QuestionReview({ state, questions, me, profiles }: { state: PrototypeSt
                       </Text>
                       {isMine && (
                         <Text variant="micro" color="textMuted">
-                          我的答案
+                          {tr("quiz.myAnswer")}
                         </Text>
                       )}
                       {isCorrect && <Text style={{ color: palette.leaf600, fontWeight: "800" }}>✓</Text>}
@@ -395,7 +402,7 @@ function QuestionReview({ state, questions, me, profiles }: { state: PrototypeSt
                 <View style={styles.note}>
                   <Clock size={14} color={c.textMuted} />
                   <Text variant="caption" color="textMuted">
-                    {mine ? "正確答案整理中，稍後就看得到" : "作答後才看得到正確答案"}
+                    {mine ? tr("quiz.correctAnswersAreBeingTallied") : tr("quiz.answerFirstToSeeThe")}
                   </Text>
                 </View>
               )}
@@ -414,10 +421,10 @@ function QuestionReview({ state, questions, me, profiles }: { state: PrototypeSt
               </Text>
               <MessageCircleHeart size={20} color={palette.coral400} />
             </View>
-            {mine ? <AnswerThread answers={[mine]} profiles={profiles} me={me} /> : <Text variant="caption" color="textMuted">這題你沒有寫</Text>}
+            {mine ? <AnswerThread answers={[mine]} profiles={profiles} me={me} /> : <Text variant="caption" color="textMuted">{tr("quiz.youSkippedThisOne")}</Text>}
             <View style={[styles.others, { borderTopColor: c.line }]}>
               <Text variant="caption" color="textMuted" style={{ fontWeight: "700", marginBottom: 8 }}>
-                夥伴怎麼說 · {others.length}
+                {tr("quiz.whatBuddiesSaid", { count: others.length })}
               </Text>
               <AnswerThread answers={others} profiles={profiles} me={me} />
             </View>
@@ -429,6 +436,7 @@ function QuestionReview({ state, questions, me, profiles }: { state: PrototypeSt
 }
 
 function AdminResults({ state, quiz, questions, me, profiles }: { state: PrototypeState; quiz: Quiz; questions: QuizQuestion[]; me: ID; profiles: Map<ID, Profile> }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const results = quizResults(state, quiz.id);
   const done = results.filter((r) => r.score.submitted).length;
@@ -436,8 +444,7 @@ function AdminResults({ state, quiz, questions, me, profiles }: { state: Prototy
     <View style={{ gap: 12 }}>
       <Card style={{ gap: 12 }}>
         <Text variant="bodyStrong">
-          {done} / {results.length} 位夥伴已作答
-        </Text>
+          {tr("quiz.buddiesAnswered", { done, count: results.length })}</Text>
         <Bar ratio={results.length ? done / results.length : 0} color={palette.sea500} />
         <View style={{ gap: 10, marginTop: 2 }}>
           {results.map(({ member, score }) => (
@@ -445,16 +452,16 @@ function AdminResults({ state, quiz, questions, me, profiles }: { state: Prototy
               <Avatar profile={member.profile} size={34} />
               <Text variant="callout" numberOfLines={1} style={{ flex: 1 }}>
                 {member.profile.displayName}
-                {member.userId === me ? "（我）" : ""}
+                {member.userId === me ? tr("quiz.me") : ""}
               </Text>
-              {score.submitted ? <Pill text={score.choiceTotal > 0 ? `${score.correct}/${score.choiceTotal} 對` : "已交出"} tone="leaf" /> : <Pill text="還沒作答" tone="sand" />}
+              {score.submitted ? <Pill text={score.choiceTotal > 0 ? tr("quiz.correct", { correct: score.correct, choiceTotal: score.choiceTotal }) : tr("quiz.submitted")} tone="leaf" /> : <Pill text={tr("quiz.notAnsweredYet")} tone="sand" />}
             </View>
           ))}
         </View>
       </Card>
 
       <Text variant="section" style={{ marginTop: 8, paddingHorizontal: 4 }}>
-        每題結果
+        {tr("quiz.resultsByQuestion")}
       </Text>
       {questions.map((q, n) => {
         const answers = answersFor(state, q.id);
@@ -483,7 +490,7 @@ function AdminResults({ state, quiz, questions, me, profiles }: { state: Prototy
             {q.options.map((o, i) => {
               const correct = q.correctIndex === i;
               return (
-                <View key={i} style={{ gap: 4 }} accessible accessibilityLabel={`${o}：${counts[i]} 人${correct ? "，正確答案" : ""}`}>
+                <View key={i} style={{ gap: 4 }} accessible accessibilityLabel={tr("quiz.people", { o, v: counts[i], v2: correct ? tr("quiz.correctAnswer") : "" })}>
                   <View style={styles.distRow}>
                     <Text variant="caption" color="textMuted" style={{ width: 16, fontWeight: "800" }}>
                       {LETTERS[i]}
@@ -493,8 +500,7 @@ function AdminResults({ state, quiz, questions, me, profiles }: { state: Prototy
                       {correct ? "  ✓" : ""}
                     </Text>
                     <Text variant="caption" color="textMuted" tabular>
-                      {counts[i]} 人
-                    </Text>
+                      {tr("quiz.people2", { v: counts[i] })}</Text>
                   </View>
                   <View style={{ marginLeft: 24 }}>
                     <Bar ratio={counts[i] / total} color={correct ? palette.leaf500 : palette.sand300} height={6} />

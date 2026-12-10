@@ -19,6 +19,7 @@ import { haptics } from "@/lib/haptics";
 import { initialState, resetRound as resetRoundOf, switchMode, withBreak, withWork, type PomoMode, type PomoState } from "./model";
 import { askNotifyPermission } from "./notify";
 import { readPrefs, readSession, readTaskMode, usePomoVersion, writeSession, writeTaskMode } from "./store";
+import { tr } from "@/i18n";
 
 const serverNow = (offsetMs: number) => Date.now() + offsetMs;
 
@@ -67,7 +68,7 @@ export function usePomodoro(session: TaskSession | null | undefined) {
 
   /** 休息中（或休息結束）→ 開始下一輪：計時器繼續，Driver 看到「休息中但在跑」就換到下一輪 */
   const nextRound = useCallback(() => {
-    if (!session) return { ok: false as const, error: "沒有進行中的計時。" };
+    if (!session) return { ok: false as const, error: tr("pomodoro.theresNoTimerRunning") };
     haptics.medium();
     if (session.status === "paused") return actions.resumeTimer();
     save((st, s, now) => (st.phase === "work" ? st : { ...st, phase: "work", round: st.round + 1, workStart: s.accumulatedSeconds + Math.max(0, (now - Date.parse(s.resumedAt ?? new Date(now).toISOString())) / 1000) }));

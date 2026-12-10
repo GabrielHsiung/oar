@@ -35,6 +35,7 @@ import { filtersFor, matchesFilter, matchesQuery, type ExploreFilter } from "./m
 import { PublicRoomPolaroid, PublicRoomSkeleton } from "./PublicRoomPolaroid";
 import { RoomPreviewSheet } from "./RoomPreviewSheet";
 import { usePublicRooms } from "./usePublicRooms";
+import { useT } from "@/i18n";
 
 /** 估計卡片高度（分欄用；不用量版面，第一次就排好） */
 function estimate(r: PublicRoom, colW: number) {
@@ -43,6 +44,7 @@ function estimate(r: PublicRoom, colW: number) {
 }
 
 export function ExploreScreen() {
+  const { tr, locale } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -52,9 +54,9 @@ export function ExploreScreen() {
   const { rooms, refresh, online } = usePublicRooms({
     onApproved: (r) => {
       haptics.success();
-      toast(`已加入「${r.name}」！🎉`);
+      toast(tr("explore.youreIn", { name: r.name }));
     },
-    onRejected: (r) => toast(`「${r.name}」這次沒有通過你的申請`),
+    onRejected: (r) => toast(tr("explore.didntAcceptYourRequestThis", { name: r.name })),
   });
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ExploreFilter>("all");
@@ -67,7 +69,7 @@ export function ExploreScreen() {
     y.value = e.contentOffset.y;
   });
 
-  const filters = useMemo(() => filtersFor(rooms ?? []), [rooms]);
+  const filters = useMemo(() => filtersFor(rooms ?? []), [rooms, locale]);
   useEffect(() => {
     if (!filters.some((f) => f.key === filter)) setFilter("all");
   }, [filters, filter]);
@@ -128,10 +130,10 @@ export function ExploreScreen() {
       >
         <View style={styles.head}>
           <Text variant="title" accessibilityRole="header">
-            公開房間
+            {tr("explore.publicRooms")}
           </Text>
           <Text variant="callout" color="textMuted" style={{ marginTop: 2 }}>
-            找到一起前進的夥伴
+            {tr("explore.findBuddiesToMoveForward")}
           </Text>
         </View>
 
@@ -140,17 +142,17 @@ export function ExploreScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="搜尋房名、說明、使命"
+            placeholder={tr("explore.searchNamesDescriptionsMissions")}
             placeholderTextColor={c.textFaint}
             selectionColor={c.primary}
             cursorColor={c.primary}
             returnKeyType="search"
             autoCorrect={false}
             style={[styles.searchInput, { color: c.text }]}
-            accessibilityLabel="搜尋公開房間"
+            accessibilityLabel={tr("explore.searchPublicRooms")}
           />
           {!!query && (
-            <PressableScale haptic="select" onPress={() => setQuery("")} hitSlop={8} accessibilityLabel="清除搜尋" style={styles.clear}>
+            <PressableScale haptic="select" onPress={() => setQuery("")} hitSlop={8} accessibilityLabel={tr("explore.clearSearch")} style={styles.clear}>
               <X size={18} color={c.textMuted} />
             </PressableScale>
           )}
@@ -181,17 +183,16 @@ export function ExploreScreen() {
         )}
 
         {limitInfo && !limitInfo.ok && rooms && rooms.length > 0 && (
-          <PressableScale haptic="light" scaleTo={0.98} onPress={() => setLimit(true)} style={[styles.limit, { backgroundColor: palette.sun100 }]} accessibilityLabel="同時進行的旅程滿了，了解更多">
+          <PressableScale haptic="light" scaleTo={0.98} onPress={() => setLimit(true)} style={[styles.limit, { backgroundColor: palette.sun100 }]} accessibilityLabel={tr("explore.youveHitYourJourneyLimit")}>
             <Text style={{ fontSize: 20 }}>✨</Text>
             <Text variant="caption" style={{ flex: 1, color: palette.sun700, fontWeight: "700" }}>
-              你同時參加 {limitInfo.used} 個旅程了（免費版上限 {limitInfo.max}）。可以先看看，想加入時再決定 ›
-            </Text>
+              {tr("explore.youreInJourneysFreeLimit", { used: limitInfo.used, max: limitInfo.max })}</Text>
           </PressableScale>
         )}
 
         {list === null ? (
           online ? (
-            <View style={styles.cols} accessibilityLabel="載入中" accessibilityState={{ busy: true }}>
+            <View style={styles.cols} accessibilityLabel={tr("common.loading")} accessibilityState={{ busy: true }}>
               {[0, 1].map((col) => (
                 <View key={col} style={[styles.col, col === 1 && { marginTop: 28 }]}>
                   <PublicRoomSkeleton seed={`e${col}a`} />
@@ -200,25 +201,25 @@ export function ExploreScreen() {
               ))}
             </View>
           ) : (
-            <Empty mood="sleepy" title="現在沒有網路" body="連上網路才看得到公開房間" />
+            <Empty mood="sleepy" title={tr("explore.noInternetRightNow")} body={tr("explore.connectToSeePublicRooms")} />
           )
         ) : list.length === 0 ? (
           !online ? (
-            <Empty mood="sleepy" title="現在沒有網路" body="連上網路才看得到公開房間，下拉可以重新整理" />
+            <Empty mood="sleepy" title={tr("explore.noInternetRightNow")} body={tr("explore.connectToSeePublicRooms2")} />
           ) : searching ? (
-            <Empty mood="wow" title={query.trim() ? `找不到「${query.trim()}」` : "這個分類還沒有房間"} body="換個關鍵字或分類試試看" action={<Button title="看全部" variant="secondary" onPress={() => (setQuery(""), setFilter("all"))} />} />
+            <Empty mood="wow" title={query.trim() ? tr("explore.nothingFoundFor", { trim: query.trim() }) : tr("explore.noRoomsInThisCategory")} body={tr("explore.tryADifferentKeywordOr")} action={<Button title={tr("common.seeAll")} variant="secondary" onPress={() => (setQuery(""), setFilter("all"))} />} />
           ) : (
             <Empty
               mood="wave"
-              title="還沒有公開的房間"
-              body="自己開一個，設定「公開到探索」，讓大家來找你"
-              action={<Button title="建立房間" icon={<Plus size={18} color="#fff" />} onPress={() => router.push("/room/new" as Href)} />}
+              title={tr("explore.noPublicRoomsYet")}
+              body={tr("explore.startOneYourselfAndTurn")}
+              action={<Button title={tr("explore.createARoom")} icon={<Plus size={18} color="#fff" />} onPress={() => router.push("/room/new" as Href)} />}
             />
           )
         ) : (
           <>
             <Text variant="caption" color="textMuted" tabular style={styles.count}>
-              {searching ? `找到 ${list.length} 個房間` : `${list.length} 個公開房間`}
+              {searching ? tr("explore.foundRooms", { count: list.length }) : tr("explore.publicRooms2", { count: list.length })}
             </Text>
             <Animated.View layout={LinearTransition.duration(dur.base)} style={styles.cols}>
               {columns.map((col, ci) => (
@@ -235,12 +236,12 @@ export function ExploreScreen() {
                 </View>
               ))}
             </Animated.View>
-            <PressableScale haptic="light" scaleTo={0.98} onPress={() => router.push("/room/new" as Href)} style={[styles.own, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel="自己開一個公開房間">
+            <PressableScale haptic="light" scaleTo={0.98} onPress={() => router.push("/room/new" as Href)} style={[styles.own, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel={tr("explore.startYourOwnPublicRoom")}>
               <Mascot mood="clap" size={48} />
               <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong">沒有喜歡的？自己開一個</Text>
+                <Text variant="bodyStrong">{tr("explore.nothingYouLikeStartYour")}</Text>
                 <Text variant="caption" color="textMuted">
-                  建房時選「公開到探索」，讓大家來找你
+                  {tr("explore.pickShowInExploreWhen")}
                 </Text>
               </View>
             </PressableScale>
@@ -248,7 +249,7 @@ export function ExploreScreen() {
         )}
       </Animated.ScrollView>
 
-      <PageHeader title="公開房間" y={y} threshold={44} />
+      <PageHeader title={tr("explore.publicRooms")} y={y} threshold={44} />
 
       <RoomPreviewSheet room={selected} open={sheet && !!selected} onClose={() => setSheet(false)} onChanged={() => void refresh()} onLimit={onLimit} />
       <RoomLimitSheet open={limit} onClose={() => setLimit(false)} />

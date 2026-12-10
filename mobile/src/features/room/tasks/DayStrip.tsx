@@ -8,6 +8,7 @@ import { palette, radii, useTheme } from "@/theme";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { DAY_NAMES } from "./schedule";
+import { useT } from "@/i18n";
 
 /** 整段旅程：開始日到結束日；沒有結束日就到今天之後 14 天 */
 export function journeyDays(room: Room, today: DateKey): DateKey[] {
@@ -43,6 +44,7 @@ export const DayStrip = memo(function DayStrip({
   onChange: (d: DateKey) => void;
   accent: string;
 }) {
+  const { tr, locale } = useT();
   const { c } = useTheme();
   const days = useMemo(() => journeyDays(room, today), [room, today]);
   const me = state.currentUserId;
@@ -79,14 +81,14 @@ export const DayStrip = memo(function DayStrip({
           onPress={() => onChange(d)}
           accessibilityRole="tab"
           accessibilityState={{ selected: on }}
-          accessibilityLabel={`第 ${n} 天，${fromDateKey(d).getMonth() + 1} 月 ${fromDateKey(d).getDate()} 日${mark === "done" ? "，全部完成" : mark === "some" ? "，有做" : ""}`}
+          accessibilityLabel={tr("roomTasks.day", { n, v: fromDateKey(d).getMonth() + 1, date: fromDateKey(d).getDate(), v2: mark === "done" ? tr("roomTasks.allDone") : mark === "some" ? tr("roomTasks.didSome") : "" })}
           style={[
             styles.day,
             { backgroundColor: on ? accent : isToday ? c.primarySoft : c.surface, borderColor: on ? accent : c.line },
           ]}
         >
           <Text variant="micro" style={{ color: on ? "rgba(255,255,255,0.85)" : c.textMuted, fontSize: 10 }}>
-            {isToday ? "今天" : `週${DAY_NAMES[fromDateKey(d).getDay()]}`}
+            {isToday ? tr("common.today") : tr("roomTasks.weekdayShort", { v: DAY_NAMES[fromDateKey(d).getDay()] })}
           </Text>
           <Text variant="bodyStrong" tabular style={{ color: on ? "#fff" : d > today ? c.textMuted : c.text, fontSize: 17 }}>
             {fromDateKey(d).getDate()}
@@ -99,7 +101,7 @@ export const DayStrip = memo(function DayStrip({
         </PressableScale>
       );
     },
-    [value, today, marks, room.startDate, onChange, accent, c],
+    [value, today, marks, room.startDate, onChange, accent, c, tr],
   );
 
   return (
@@ -108,7 +110,7 @@ export const DayStrip = memo(function DayStrip({
         ref={ref}
         horizontal
         data={days}
-        extraData={`${value}|${marks.size}|${accent}`}
+        extraData={`${value}|${marks.size}|${accent}|${locale}`}
         keyExtractor={(d) => d}
         renderItem={renderItem}
         initialScrollIndex={Math.max(0, index - 2)}

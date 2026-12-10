@@ -10,6 +10,7 @@ import { storage } from "@/lib/storage";
 import { dur } from "@/theme/motion";
 import { PressableScale } from "./PressableScale";
 import { Text } from "./Text";
+import { useT } from "@/i18n";
 
 /**
  * 每日一句（docs/RN-UX.md 附錄）：輕輕的一行白話鼓勵，點一下才淡入和合本經文＋出處。
@@ -44,12 +45,13 @@ export const EncourageLine = memo(function EncourageLine({
   align?: "center" | "left";
   style?: StyleProp<ViewStyle>;
 }) {
+  const { tr, locale } = useT();
   const { userId } = useAuth();
   const [prefs] = useEncouragePrefs();
   const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
   const day = todayKey();
-  const e = useMemo(() => pickEncouragement(ctx, day, userId ?? "", salt), [ctx, day, userId, salt]);
+  const e = useMemo(() => pickEncouragement(ctx, day, userId ?? "", salt), [ctx, day, userId, salt, locale]);
 
   if (!prefs.enabled) return null;
 
@@ -66,8 +68,7 @@ export const EncourageLine = memo(function EncourageLine({
       {open && prefs.showVerse && (
         <Animated.View entering={FadeIn.duration(dur.base)} exiting={FadeOut.duration(dur.fast)} style={{ alignItems: align === "center" ? "center" : "flex-start" }}>
           <Text variant="caption" color="textMuted" align={textAlign} style={[styles.verse, sub]}>
-            「{e.verse}」
-          </Text>
+            {tr("ui.quotedVerse", { verse: e.verse })}</Text>
           <Text variant="micro" color="textFaint" align={textAlign} style={[styles.ref, sub]}>
             {e.ref}
           </Text>
@@ -88,7 +89,7 @@ export const EncourageLine = memo(function EncourageLine({
         setOpen((v) => !v);
       }}
       accessibilityRole="button"
-      accessibilityLabel={open ? `${e.text}。${e.verse}，${e.ref}` : `${e.text}，點一下看出處`}
+      accessibilityLabel={open ? tr("ui.a11yWithVerse", { text: e.text, verse: e.verse, ref: e.ref }) : tr("ui.tapToSeeTheSource", { text: e.text })}
       accessibilityState={{ expanded: open }}
       style={style}
     >

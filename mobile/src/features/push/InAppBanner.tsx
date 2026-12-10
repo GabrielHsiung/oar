@@ -10,6 +10,7 @@ import { Avatar } from "@/ui/Avatar";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import type { IncomingPush } from "./state";
+import { useT } from "@/i18n";
 
 /**
  * App 在前景時收到通知：頂部橫幅（取代系統通知）。點一下 → 跳到那則通知的地方；4.5 秒自動收；✕ 關閉。
@@ -24,6 +25,7 @@ export const InAppBanner = memo(function InAppBanner({
   onOpen: (p: IncomingPush) => void;
   onClose: () => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -56,8 +58,8 @@ export const InAppBanner = memo(function InAppBanner({
             haptic={false}
             style={styles.row}
             accessibilityRole="button"
-            accessibilityLabel={`${item.title}，${item.body}`}
-            accessibilityHint={item.route ? "點兩下打開" : undefined}
+            accessibilityLabel={tr("push.titleBody", { title: item.title, body: item.body })}
+            accessibilityHint={item.route ? tr("push.doubleTapToOpen") : undefined}
           >
             {sender ? (
               <Avatar profile={sender} size={40} />
@@ -77,7 +79,7 @@ export const InAppBanner = memo(function InAppBanner({
               ) : null}
             </View>
           </PressableScale>
-          <PressableScale onPress={onClose} haptic={false} scaleTo={0.9} style={styles.close} accessibilityRole="button" accessibilityLabel="關閉通知" hitSlop={10}>
+          <PressableScale onPress={onClose} haptic={false} scaleTo={0.9} style={styles.close} accessibilityRole="button" accessibilityLabel={tr("push.dismissNotification")} hitSlop={10}>
             <X size={16} color={c.textFaint} strokeWidth={2.4} />
           </PressableScale>
         </Animated.View>

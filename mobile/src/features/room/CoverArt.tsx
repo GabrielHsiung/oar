@@ -8,17 +8,18 @@ import { usePhotoSource } from "@/lib/photos";
 import { palette } from "@/theme";
 import { dur } from "@/theme/motion";
 import { getRoomTheme } from "./theme";
+import { localized, tr, useLocale } from "@/i18n";
 
 export const COVER_KEYS: CoverKey[] = ["boat", "book", "run", "code", "pen", "mountain"];
 
-export const COVER_LABEL: Record<CoverKey, string> = {
-  boat: "出發",
-  book: "閱讀",
-  run: "運動",
-  code: "專案",
-  pen: "學習",
-  mountain: "挑戰",
-};
+export const COVER_LABEL: Record<CoverKey, string> = localized(() => ({
+  boat: tr("common.setOff"),
+  book: tr("room.reading"),
+  run: tr("room.fitness"),
+  code: tr("room.project"),
+  pen: tr("room.learning"),
+  mountain: tr("room.challenge"),
+}));
 
 const COVER_ICON: Record<CoverKey, LucideIcon> = {
   boat: Sailboat,
@@ -50,6 +51,7 @@ export const CoverIllustration = memo(function CoverIllustration({
   iconSize?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  useLocale();
   const Icon = COVER_ICON[cover] ?? Sailboat;
   const t = getRoomTheme(theme);
   const sky: [string, string] = t ? [t.ramp[100], t.ramp[300]] : (COVER_SKY[cover] ?? COVER_SKY.boat);
@@ -74,6 +76,7 @@ export const CoverArt = memo(function CoverArt({
   recyclingKey?: string;
   iconSize?: number;
 }) {
+  useLocale();
   const src = usePhotoSource(photo ?? null);
   return (
     <View style={StyleSheet.absoluteFill}>

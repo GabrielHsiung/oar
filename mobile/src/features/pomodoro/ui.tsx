@@ -22,6 +22,7 @@ import { BREAK_RANGE, WORK_RANGE, formatCountdown, pomoLabel, pomoTimes, type Po
 import { readTaskMode, usePomoVersion, writeTaskMode } from "./store";
 import { usePomodoro, type Pomodoro } from "./usePomodoro";
 import { WheelPicker } from "./WheelPicker";
+import { useLocale, useT } from "@/i18n";
 
 const TOMATO = palette.coral400;
 
@@ -57,6 +58,7 @@ export const PomoCountdown = memo(function PomoCountdown({
   offsetMs: number;
   style?: StyleProp<TextStyle>;
 }) {
+  useLocale();
   const ticking = state.phase === "break" || (state.phase === "work" && session.status === "running");
   useSecondTick(ticking, `${state.phase}:${state.round}`);
   const t = pomoTimes(state, session, Date.now() + offsetMs);
@@ -70,6 +72,7 @@ export const PomoCountdown = memo(function PomoCountdown({
 
 /** 小圓環：這一階段過了多少（UI 執行緒動，每秒補一次目標值） */
 export const PomoRing = memo(function PomoRing({ state, session, offsetMs, size = 22, color = TOMATO, track = "rgba(255,255,255,0.25)" }: { state: PomoState; session: TaskSession; offsetMs: number; size?: number; color?: string; track?: string }) {
+  useLocale();
   const ticking = state.phase === "break" || (state.phase === "work" && session.status === "running");
   useSecondTick(ticking, `${state.phase}:${state.round}`);
   const reduce = useReducedMotion();
@@ -93,6 +96,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 /** 「一般｜番茄」：計時中改這段計時，沒在計時就記成這個任務下次的模式 */
 export const PomoModeSwitch = memo(function PomoModeSwitch({ taskId, session, dark }: { taskId: string; session: TaskSession | null; dark?: boolean }) {
+  const { tr } = useT();
   const { c } = useTheme();
   usePomoVersion();
   const pomo = usePomodoro(session);
@@ -104,7 +108,7 @@ export const PomoModeSwitch = memo(function PomoModeSwitch({ taskId, session, da
   };
   const bg = dark ? "rgba(255,255,255,0.12)" : c.surfaceMuted;
   return (
-    <View style={[styles.switch, { backgroundColor: bg }]} accessibilityRole="radiogroup" accessibilityLabel="計時方式">
+    <View style={[styles.switch, { backgroundColor: bg }]} accessibilityRole="radiogroup" accessibilityLabel={tr("pomodoro.timerMode")}>
       {(["free", "pomo"] as const).map((m) => {
         const on = m === mode;
         return (
@@ -115,11 +119,11 @@ export const PomoModeSwitch = memo(function PomoModeSwitch({ taskId, session, da
             onPress={() => set(m)}
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={m === "free" ? "一般計時" : "番茄鐘"}
+            accessibilityLabel={m === "free" ? tr("pomodoro.regularTimer") : tr("pomodoro.pomodoro")}
             style={[styles.switchItem, on && { backgroundColor: m === "pomo" ? TOMATO : dark ? "rgba(255,255,255,0.9)" : c.surface }]}
           >
             <Text variant="micro" style={{ color: on ? (m === "pomo" ? "#fff" : palette.ink900) : dark ? "rgba(255,255,255,0.75)" : c.textMuted, fontWeight: on ? "800" : "600" }}>
-              {m === "free" ? "一般" : "🍅 番茄"}
+              {m === "free" ? tr("pomodoro.regular") : tr("pomodoro.pomodoro2")}
             </Text>
           </PressableScale>
         );
@@ -146,6 +150,7 @@ export const PomoStrip = memo(function PomoStrip({
   onSettings: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const st = pomo.state;
   if (!st || !pomo.active) return null;
@@ -155,18 +160,18 @@ export const PomoStrip = memo(function PomoStrip({
   const resting = st.phase !== "work";
   return (
     <Animated.View entering={FadeIn.duration(dur.fast)} exiting={FadeOut.duration(dur.instant)} layout={LinearTransition.duration(dur.base)} style={[styles.strip, { backgroundColor: dark ? "rgba(12,24,36,0.5)" : c.surfaceMuted }, style]}>
-      <PressableScale haptic="select" scaleTo={0.97} onPress={onSettings} style={styles.stripMain} accessibilityLabel="番茄鐘設定" accessibilityHint="調整專注與休息時間">
+      <PressableScale haptic="select" scaleTo={0.97} onPress={onSettings} style={styles.stripMain} accessibilityLabel={tr("pomodoro.pomodoroSettings")} accessibilityHint={tr("pomodoro.adjustFocusAndBreakTime")}>
         <PomoRing state={st} session={session} offsetMs={pomo.offsetMs} track={dark ? "rgba(255,255,255,0.25)" : c.line} />
         <Text variant="caption" numberOfLines={1} style={{ color: sub, fontWeight: "700" }}>
-          {st.phase === "work" ? `🍅 第 ${st.round} 輪` : st.phase === "break" ? "☕ 休息" : "休息結束了"}
+          {st.phase === "work" ? tr("pomodoro.round", { round: st.round }) : st.phase === "break" ? tr("pomodoro.break") : tr("pomodoro.breaksOver")}
         </Text>
         {st.phase !== "ready" && <PomoCountdown state={st} session={session} offsetMs={pomo.offsetMs} style={{ color: fg, fontSize: 15, lineHeight: 20, fontWeight: "800" }} />}
       </PressableScale>
       {resting && (
-        <PressableScale haptic={false} scaleTo={0.94} onPress={pomo.nextRound} style={[styles.stripBtn, { backgroundColor: st.phase === "ready" ? palette.sun400 : dark ? "rgba(255,255,255,0.16)" : c.surface }]} accessibilityLabel={st.phase === "ready" ? "開始下一輪" : "跳過休息，開始下一輪"}>
+        <PressableScale haptic={false} scaleTo={0.94} onPress={pomo.nextRound} style={[styles.stripBtn, { backgroundColor: st.phase === "ready" ? palette.sun400 : dark ? "rgba(255,255,255,0.16)" : c.surface }]} accessibilityLabel={st.phase === "ready" ? tr("common.startNextRound") : tr("pomodoro.skipTheBreakAndStart")}>
           {st.phase === "ready" ? null : <SkipForward size={14} color={fg} />}
           <Text variant="micro" style={{ color: st.phase === "ready" ? palette.ink900 : fg, fontWeight: "800" }}>
-            {st.phase === "ready" ? "下一輪 ▶" : "跳過"}
+            {st.phase === "ready" ? tr("pomodoro.nextRound") : tr("pomodoro.skip")}
           </Text>
         </PressableScale>
       )}
@@ -176,22 +181,23 @@ export const PomoStrip = memo(function PomoStrip({
 
 /** 設定面板：模式、專注／休息分鐘（橫向轉盤）、自動開始、這一輪重來 */
 export const PomodoroSheet = memo(function PomodoroSheet({ open, onClose, session, title }: { open: boolean; onClose: () => void; session: TaskSession | null; title?: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const pomo = usePomodoro(session);
   const st = pomo.state;
   const active = pomo.active;
   const work = st?.work ?? WORK_RANGE.min;
   const brk = st?.brk ?? BREAK_RANGE.min;
-  const summary = useMemo(() => (st ? `專注 ${st.work} 分 → 休息 ${st.brk} 分${st.auto ? "，自動接下一輪" : ""}` : ""), [st]);
+  const summary = useMemo(() => (st ? tr("pomodoro.focusMinBreakMin", { work: st.work, brk: st.brk, v: st.auto ? tr("pomodoro.thenTheNextRoundStarts") : "" }) : ""), [st, tr]);
   if (!session || !st) return null;
 
   return (
     <Sheet open={open} onClose={onClose} horizontalContent>
       <View style={styles.sheetHead}>
         <View style={{ flex: 1 }}>
-          <Text variant="headline">番茄鐘</Text>
+          <Text variant="headline">{tr("pomodoro.pomodoro")}</Text>
           <Text variant="caption" color="textMuted" numberOfLines={1}>
-            {title ? `${title}・` : ""}
+            {title ? tr("pomodoro.titlePrefix", { title }) : ""}
             {summary}
           </Text>
         </View>
@@ -203,16 +209,16 @@ export const PomodoroSheet = memo(function PomodoroSheet({ open, onClose, sessio
           <PomoRing state={st} session={session} offsetMs={pomo.offsetMs} size={56} track={c.surface} />
           <View style={{ flex: 1 }}>
             <Text variant="caption" color="textMuted" style={{ fontWeight: "700" }}>
-              {st.phase === "work" ? `第 ${st.round} 輪・專注中${session.status === "paused" ? "（暫停）" : ""}` : st.phase === "break" ? "休息中，計時暫停了" : "休息結束了"}
+              {st.phase === "work" ? tr("pomodoro.roundFocusing", { round: st.round, v: session.status === "paused" ? tr("pomodoro.paused") : "" }) : st.phase === "break" ? tr("pomodoro.onABreakTimersPaused") : tr("pomodoro.breaksOver")}
             </Text>
             <PomoCountdown state={st} session={session} offsetMs={pomo.offsetMs} style={{ fontSize: 30, lineHeight: 36, fontWeight: "800", color: c.text }} />
           </View>
           {st.phase === "work" ? (
-            <PressableScale haptic={false} onPress={pomo.resetRound} style={[styles.round, { backgroundColor: c.surface }]} accessibilityLabel="這一輪重來">
+            <PressableScale haptic={false} onPress={pomo.resetRound} style={[styles.round, { backgroundColor: c.surface }]} accessibilityLabel={tr("pomodoro.restartThisRound")}>
               <RotateCcw size={18} color={c.text} />
             </PressableScale>
           ) : (
-            <PressableScale haptic={false} onPress={pomo.nextRound} style={[styles.round, { backgroundColor: palette.sun400 }]} accessibilityLabel="開始下一輪">
+            <PressableScale haptic={false} onPress={pomo.nextRound} style={[styles.round, { backgroundColor: palette.sun400 }]} accessibilityLabel={tr("common.startNextRound")}>
               <SkipForward size={18} color={palette.ink900} />
             </PressableScale>
           )}
@@ -220,30 +226,30 @@ export const PomodoroSheet = memo(function PomodoroSheet({ open, onClose, sessio
       )}
 
       <Text variant="caption" color="textMuted" style={styles.label}>
-        專注幾分鐘
+        {tr("pomodoro.focusMinutes")}
       </Text>
-      <WheelPicker min={WORK_RANGE.min} max={WORK_RANGE.max} value={work} onChange={pomo.setWork} label="專注時間" unit="分" />
+      <WheelPicker min={WORK_RANGE.min} max={WORK_RANGE.max} value={work} onChange={pomo.setWork} label={tr("pomodoro.focusTime")} unit={tr("common.min")} />
       <Text variant="caption" color="textMuted" style={styles.label}>
-        休息幾分鐘
+        {tr("pomodoro.breakMinutes")}
       </Text>
-      <WheelPicker min={BREAK_RANGE.min} max={BREAK_RANGE.max} value={brk} onChange={pomo.setBreak} label="休息時間" unit="分" />
+      <WheelPicker min={BREAK_RANGE.min} max={BREAK_RANGE.max} value={brk} onChange={pomo.setBreak} label={tr("pomodoro.breakTime")} unit={tr("common.min")} />
 
-      <PressableScale haptic="select" scaleTo={0.98} onPress={() => pomo.setAuto(!st.auto)} style={[styles.autoRow, { backgroundColor: c.surfaceMuted }]} accessibilityRole="switch" accessibilityState={{ checked: st.auto }} accessibilityLabel="休息結束自動開始下一輪">
+      <PressableScale haptic="select" scaleTo={0.98} onPress={() => pomo.setAuto(!st.auto)} style={[styles.autoRow, { backgroundColor: c.surfaceMuted }]} accessibilityRole="switch" accessibilityState={{ checked: st.auto }} accessibilityLabel={tr("pomodoro.startTheNextRoundAutomatically")}>
         <View style={{ flex: 1 }}>
           <Text variant="bodyStrong" style={{ fontSize: 15 }}>
-            休息結束自動開始下一輪
+            {tr("pomodoro.startTheNextRoundAutomatically")}
           </Text>
           <Text variant="caption" color="textMuted">
-            {st.auto ? "不用回來按，拍拍會幫你接著計時" : "休息完會提醒你，按「下一輪」再開始"}
+            {st.auto ? tr("pomodoro.noNeedToComeBack") : tr("pomodoro.wellRemindYouAfterThe")}
           </Text>
         </View>
         <Switch on={st.auto} />
       </PressableScale>
 
       <Text variant="micro" color="textFaint" style={{ marginTop: 12, fontWeight: "500" }}>
-        時間到會跳通知（App 在背景也會）。只有專注時間會算進紀錄；切換一般／番茄不會重新計時。
+        {tr("pomodoro.youllGetANotificationWhen")}
       </Text>
-      {!active && <Button title="用番茄鐘計時" onPress={() => pomo.setMode("pomo")} style={{ marginTop: 14 }} />}
+      {!active && <Button title={tr("pomodoro.useThePomodoroTimer")} onPress={() => pomo.setMode("pomo")} style={{ marginTop: 14 }} />}
     </Sheet>
   );
 });

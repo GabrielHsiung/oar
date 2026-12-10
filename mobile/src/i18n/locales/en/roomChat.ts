@@ -1,0 +1,32 @@
+import { p } from "../../types";
+import type { Messages } from "..";
+
+export const roomChat: Messages["roomChat"] = {
+  thePhotoDidntSendTry: "The photo didn't send. Try again",
+  sayHi: "Say hi 👋",
+  onlyBuddiesInThisRoom: "Only buddies in this room can see this",
+  mention: "Mention {displayName}",
+  sendAPhoto: "Send a photo",
+  saySomethingToMentionA: "Say something, @ to mention a buddy",
+  typeAMessage: "Type a message",
+  copied: "Copied",
+  unsent: "Unsent",
+  messageA11y: "{v}: {v2}, {clock}",
+  moreActions: "More actions",
+  notSentYet: "Not sent yet",
+  photo: "📷 Photo",
+  reply: "Reply {e}",
+  replyTo: "Reply to {name}",
+  copy: "Copy",
+  unsend: "Unsend",
+  report: "Report",
+  yesterday: "Yesterday",
+  meName: "You",
+  andOthers: p(" and {count} others", { one: " and {count} other" }),
+  reactedToYourPhoto: "{names}{more} reacted {emoji} to your photo",
+  reactedToPhoto: "{names}{more} reacted {emoji} to {owner}'s photo",
+  repliedToYourPhoto: "{name} replied to your photo: {content}",
+  repliedToPhoto: "{name} replied to {owner}'s photo: {content}",
+  dayLabel: "{w}, {m}/{day}{year}",
+  yearPart: ", {year}",
+};

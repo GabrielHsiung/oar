@@ -33,12 +33,14 @@ import { shareInvite } from "../invite";
 import { GOAL_MODE_INFO } from "../labels";
 import { PlusLockedSheet } from "../PlusSheets";
 import { ROOM_THEMES, useRoomColors } from "../theme";
+import { useT } from "@/i18n";
 
 const HOURS = Array.from({ length: 19 }, (_, i) => i + 5); // 05–23
 const MINUTES = [0, 15, 30, 45];
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export function RoomSettingsScreen({ roomId }: { roomId: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const state = useData(selectState);
@@ -47,7 +49,7 @@ export function RoomSettingsScreen({ roomId }: { roomId: string }) {
   if (!state || !room) {
     return (
       <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top }]}>
-        <Header title="房間設定" />
+        <Header title={tr("roomSettings.roomSettings")} />
       </View>
     );
   }
@@ -55,10 +57,11 @@ export function RoomSettingsScreen({ roomId }: { roomId: string }) {
 }
 
 function Header({ title, subtitle }: { title: string; subtitle?: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   return (
     <View style={styles.header}>
-      <PressableScale haptic="light" onPress={() => (router.canGoBack() ? router.back() : router.replace("/rooms"))} accessibilityLabel="返回" style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+      <PressableScale haptic="light" onPress={() => (router.canGoBack() ? router.back() : router.replace("/rooms"))} accessibilityLabel={tr("common.back")} style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
         <ChevronLeft size={24} color={c.text} strokeWidth={2.4} />
       </PressableScale>
       <View style={{ flex: 1, alignItems: "center", marginRight: 44 }}>
@@ -88,6 +91,7 @@ function Group({ title, children }: { title?: string; children: ReactNode }) {
 }
 
 function Row({ title, value, onPress, right, danger, first }: { title: string; value?: string; onPress?: () => void; right?: ReactNode; danger?: boolean; first?: boolean }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const body = (
     <View style={[styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
@@ -103,7 +107,7 @@ function Row({ title, value, onPress, right, danger, first }: { title: string; v
     </View>
   );
   return onPress ? (
-    <PressableScale haptic="light" scaleTo={0.99} onPress={onPress} accessibilityLabel={value ? `${title}，${value}` : title}>
+    <PressableScale haptic="light" scaleTo={0.99} onPress={onPress} accessibilityLabel={value ? tr("roomSettings.titleValue", { title, value }) : title}>
       {body}
     </PressableScale>
   ) : (
@@ -121,6 +125,7 @@ function Toggle({ on, accent }: { on: boolean; accent: string }) {
 }
 
 function Body({ room, accent }: { room: Room; accent: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const state = useData(selectState)!;
@@ -147,7 +152,7 @@ function Body({ room, accent }: { room: Room; accent: string }) {
   const run = (r: { ok: boolean; error?: string }, msg: string) => {
     if (!r.ok) {
       haptics.warning();
-      toast(r.error ?? "沒有存到，再試一次");
+      toast(r.error ?? tr("roomSettings.didntSaveTryAgain"));
       return false;
     }
     haptics.light();
@@ -161,9 +166,9 @@ function Body({ room, accent }: { room: Room; accent: string }) {
     const uri = await pickCoverPhoto();
     if (!uri) return;
     const ref = await savePendingPhoto(uri, room.id).catch(() => null);
-    if (!ref) return toast("照片沒有存到，再試一次");
+    if (!ref) return toast(tr("roomSettings.thePhotoDidntSaveTry"));
     setCoverOpen(false);
-    run(actions.updateRoomSettings(room.id, { coverPhoto: ref }), "換好封面了 ✨");
+    run(actions.updateRoomSettings(room.id, { coverPhoto: ref }), tr("roomSettings.newCoverIsIn"));
   };
 
   const leaveToWall = () => {
@@ -175,7 +180,7 @@ function Body({ room, accent }: { room: Room; accent: string }) {
 
   return (
     <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top }]}>
-      <Header title="房間設定" subtitle={room.name} />
+      <Header title={tr("roomSettings.roomSettings")} subtitle={room.name} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 40 }} showsVerticalScrollIndicator={false}>
         {/* 封面預覽 */}
         <View style={[styles.cover, shadow("card", c.shadow)]}>
@@ -183,22 +188,21 @@ function Body({ room, accent }: { room: Room; accent: string }) {
         </View>
 
         {admin && active && requests.length > 0 && (
-          <Group title={`想加入的人（${requests.length}）`}>
+          <Group title={tr("roomSettings.wantToJoin", { count: requests.length })}>
             {requests.map((r, i) => (
               <View key={r.id} style={[styles.request, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
                 <Avatar profile={r.profile} size={40} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text variant="bodyStrong" numberOfLines={1}>
-                    {r.profile?.displayName ?? "新朋友"}
+                    {r.profile?.displayName ?? tr("roomSettings.newFriend")}
                   </Text>
                   {!!r.message && (
                     <Text variant="caption" color="textMuted" numberOfLines={2}>
-                      「{r.message}」
-                    </Text>
+                      {tr("roomSettings.quotedMessage", { message: r.message })}</Text>
                   )}
                 </View>
-                <Button title="婉拒" size="md" variant="secondary" onPress={() => run(actions.decideJoinRequest(r.id, false), "婉拒了")} style={{ paddingHorizontal: 12 }} />
-                <Button title="同意" size="md" onPress={() => run(actions.decideJoinRequest(r.id, true), `歡迎 ${r.profile?.displayName ?? "新朋友"} 加入 🎉`)} style={{ paddingHorizontal: 14 }} />
+                <Button title={tr("roomSettings.decline")} size="md" variant="secondary" onPress={() => run(actions.decideJoinRequest(r.id, false), tr("roomSettings.declined"))} style={{ paddingHorizontal: 12 }} />
+                <Button title={tr("roomSettings.approve")} size="md" onPress={() => run(actions.decideJoinRequest(r.id, true), tr("roomSettings.welcomeAboard", { v: r.profile?.displayName ?? tr("roomSettings.newFriend") }))} style={{ paddingHorizontal: 14 }} />
               </View>
             ))}
           </Group>
@@ -206,21 +210,21 @@ function Body({ room, accent }: { room: Room; accent: string }) {
 
         {admin && active ? (
           <>
-            <Group title="房間">
-              <Row first title="名稱" value={room.name} onPress={() => (setName(room.name), setNameOpen(true))} />
-              <Row title="封面" value={room.coverPhoto ? "照片" : COVER_LABEL[room.cover]} onPress={() => setCoverOpen(true)} />
+            <Group title={tr("roomSettings.room")}>
+              <Row first title={tr("roomSettings.name")} value={room.name} onPress={() => (setName(room.name), setNameOpen(true))} />
+              <Row title={tr("roomSettings.cover")} value={room.coverPhoto ? tr("common.photos") : COVER_LABEL[room.cover]} onPress={() => setCoverOpen(true)} />
               <Row
-                title="公開房間"
-                value={room.visibility === "public" ? "大家都能申請加入" : "只有邀請碼"}
-                onPress={() => run(actions.updateRoomSettings(room.id, { visibility: room.visibility === "public" ? "private" : "public" }), room.visibility === "public" ? "改成只有邀請碼能加入" : "公開了：別人可以申請加入")}
+                title={tr("roomSettings.publicRoom")}
+                value={room.visibility === "public" ? tr("roomSettings.anyoneCanRequestToJoin") : tr("roomSettings.inviteCodeOnly")}
+                onPress={() => run(actions.updateRoomSettings(room.id, { visibility: room.visibility === "public" ? "private" : "public" }), room.visibility === "public" ? tr("roomSettings.nowInviteCodeOnly") : tr("roomSettings.publicNowOthersCanRequest"))}
                 right={<Toggle on={room.visibility === "public"} accent={accent} />}
               />
             </Group>
             <Text variant="caption" color="textMuted" style={{ fontWeight: "700", marginLeft: 6, marginTop: 22, marginBottom: 8 }}>
-              主題
+              {tr("roomSettings.theme")}
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
-              <ThemeTile label="一般" emoji="☁️" on={!room.theme} onPress={() => (setPreviewTheme(undefined), run(actions.updateRoomSettings(room.id, { theme: null }), "換回一般主題"))} />
+              <ThemeTile label={tr("roomSettings.default")} emoji="☁️" on={!room.theme} onPress={() => (setPreviewTheme(undefined), run(actions.updateRoomSettings(room.id, { theme: null }), tr("roomSettings.backToTheDefaultTheme")))} />
               {ROOM_THEMES.map((t) => (
                 <ThemeTile
                   key={t.id}
@@ -235,81 +239,80 @@ function Body({ room, accent }: { room: Room; accent: string }) {
                       setPlusOpen(true);
                       return;
                     }
-                    run(actions.updateRoomSettings(room.id, { theme: t.id }), `換上「${t.name}」了 ✨`);
+                    run(actions.updateRoomSettings(room.id, { theme: t.id }), tr("roomSettings.switchedTo", { name: t.name }));
                   }}
                 />
               ))}
             </ScrollView>
           </>
         ) : (
-          <Group title="房間">
-            <Row first title="期間" value={`${formatDateShort(room.startDate)} – ${room.endDate ? formatDateShort(room.endDate) : "不設期限"}`} />
-            <Row title="目標模式" value={`${mode.emoji} ${mode.label}`} />
-            <Row title="誰可以改" value="房主" />
+          <Group title={tr("roomSettings.room")}>
+            <Row first title={tr("roomSettings.timeframe")} value={`${formatDateShort(room.startDate)} – ${room.endDate ? formatDateShort(room.endDate) : tr("roomSettings.noEndDate")}`} />
+            <Row title={tr("roomSettings.goalMode")} value={`${mode.emoji} ${mode.label}`} />
+            <Row title={tr("roomSettings.whoCanEdit")} value={tr("roomSettings.owner")} />
           </Group>
         )}
 
-        <Group title="提醒">
+        <Group title={tr("roomSettings.reminders")}>
           <Row
             first
-            title="每日提醒"
-            value={mine?.reminderTime ? `每天 ${mine.reminderTime}` : "關閉"}
+            title={tr("common.dailyReminder")}
+            value={mine?.reminderTime ? tr("roomSettings.everyDayAt", { reminderTime: mine.reminderTime }) : tr("common.off")}
             onPress={() => setReminderOpen(true)}
           />
         </Group>
 
-        <Group title="我的通知">
+        <Group title={tr("roomSettings.myNotifications")}>
           {(
             [
-              ["started", "夥伴出發時"],
-              ["done", "夥伴完成今天的目標"],
-              ["chat", "聊天新訊息"],
-              ["posted", "朋友剛拍了（推播）"],
+              ["started", tr("roomSettings.whenBuddiesSetOff")],
+              ["done", tr("roomSettings.whenBuddiesHitTodaysGoal")],
+              ["chat", tr("roomSettings.newChatMessages")],
+              ["posted", tr("roomSettings.aFriendJustSnappedPush")],
             ] as const
           ).map(([k, label], i) => {
             const on = mine?.notifyPrefs?.[k] ?? true;
-            return <Row key={k} first={i === 0} title={label} onPress={() => setPrefs({ [k]: !on }, `${label}：${on ? "不通知" : "會通知"}`)} right={<Toggle on={on} accent={accent} />} />;
+            return <Row key={k} first={i === 0} title={label} onPress={() => setPrefs({ [k]: !on }, tr("roomSettings.labelValue", { label, v: on ? tr("roomSettings.off") : tr("roomSettings.on") }))} right={<Toggle on={on} accent={accent} />} />;
           })}
         </Group>
 
         {active && (
-          <Group title="邀請朋友">
+          <Group title={tr("roomSettings.inviteFriends")}>
             <View style={styles.invite}>
               <Text tabular style={[styles.code, { color: accent }]} selectable>
                 {room.inviteCode}
               </Text>
               <Text variant="caption" color="textMuted">
-                {members.length} / {room.memberLimit} 人
-              </Text>
+                {tr("roomSettings.people", { count: members.length, memberLimit: room.memberLimit })}</Text>
               <View style={styles.inviteBtns}>
                 <Button
-                  title="複製"
+                  title={tr("roomSettings.copy")}
                   variant="secondary"
                   size="md"
                   onPress={async () => {
                     await Clipboard.setStringAsync(room.inviteCode).catch(() => undefined);
                     haptics.light();
-                    toast("複製好了，貼給朋友吧");
+                    toast(tr("roomSettings.copiedPasteItToA"));
                   }}
                   style={{ flex: 1 }}
                 />
-                <Button title="分享邀請連結" size="md" onPress={() => void shareInvite(room)} style={{ flex: 1.6 }} />
+                <Button title={tr("roomSettings.shareInviteLink")} size="md" onPress={() => void shareInvite(room)} style={{ flex: 1.6 }} />
               </View>
             </View>
           </Group>
         )}
 
-        <Group title={`成員（${members.length}）`}>
+        <Group title={tr("roomSettings.members", { count: members.length })}>
           {members.map((m, i) => (
             <View key={m.userId} style={[styles.member, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
               <Avatar profile={m.profile} size={36} />
               <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>
-                {m.userId === me ? `${m.profile.displayName}（我）` : m.profile.displayName}
+                {m.userId === me ? tr("roomSettings.me", { displayName: m.profile.displayName }) : m.profile.displayName}
               </Text>
               {m.role === "admin" && (
                 <View style={[styles.badge, { backgroundColor: palette.sun100 }]}>
                   <Text variant="micro" style={{ color: palette.sun700 }}>
-                    房主
+                    {tr("roomSettings.owner")}
                   </Text>
                 </View>
               )}
@@ -317,38 +320,38 @@ function Body({ room, accent }: { room: Room; accent: string }) {
           ))}
         </Group>
 
-        <Group title="房間收納">
+        <Group title={tr("roomSettings.tidyUp")}>
           <Row
             first
-            title={mine?.archivedAt ? "取消封存" : "封存這個旅程"}
-            value={mine?.archivedAt ? "回到旅程牆" : "只從我的列表收起來"}
-            onPress={() => (mine?.archivedAt ? run(actions.archiveRoom(room.id, false), "放回旅程牆了") : setConfirm("archive"))}
+            title={mine?.archivedAt ? tr("roomSettings.unarchive") : tr("roomSettings.archiveThisJourney")}
+            value={mine?.archivedAt ? tr("roomSettings.putItBackOnThe") : tr("roomSettings.justHideItFromMy")}
+            onPress={() => (mine?.archivedAt ? run(actions.archiveRoom(room.id, false), tr("roomSettings.backOnTheJourneyWall")) : setConfirm("archive"))}
           />
-          {!admin && <Row title="退出旅程" danger onPress={() => setConfirm("leave")} />}
-          {admin && active && <Row title="結束旅程" danger onPress={() => setConfirm("end")} />}
-          {admin && <Row title="刪除房間" danger onPress={() => setConfirm("delete")} />}
+          {!admin && <Row title={tr("roomSettings.leaveJourney")} danger onPress={() => setConfirm("leave")} />}
+          {admin && active && <Row title={tr("roomSettings.endJourney")} danger onPress={() => setConfirm("end")} />}
+          {admin && <Row title={tr("roomSettings.deleteRoom")} danger onPress={() => setConfirm("delete")} />}
         </Group>
       </ScrollView>
 
       {/* 名稱 */}
       <Sheet open={nameOpen} onClose={() => setNameOpen(false)}>
-        <Text variant="headline">房間名稱</Text>
+        <Text variant="headline">{tr("roomSettings.roomName")}</Text>
         <View style={{ marginTop: 12 }}>
-          <Field inSheet value={name} onChangeText={setName} maxLength={30} counter={name.length} autoFocus accessibilityLabel="房間名稱" />
+          <Field inSheet value={name} onChangeText={setName} maxLength={30} counter={name.length} autoFocus accessibilityLabel={tr("roomSettings.roomName")} />
         </View>
         <Button
-          title="儲存"
+          title={tr("common.save")}
           disabled={!name.trim()}
           style={{ marginTop: 22 }}
           onPress={() => {
-            if (run(actions.updateRoomSettings(room.id, { name: name.trim() }), "改好名字了")) setNameOpen(false);
+            if (run(actions.updateRoomSettings(room.id, { name: name.trim() }), tr("roomSettings.nameUpdated"))) setNameOpen(false);
           }}
         />
       </Sheet>
 
       {/* 封面 */}
       <Sheet open={coverOpen} onClose={() => setCoverOpen(false)}>
-        <Text variant="headline">換封面</Text>
+        <Text variant="headline">{tr("roomSettings.changeCover")}</Text>
         <View style={styles.covers}>
           {COVER_KEYS.map((k: CoverKey) => {
             const on = !room.coverPhoto && room.cover === k;
@@ -358,7 +361,7 @@ function Body({ room, accent }: { room: Room; accent: string }) {
                 haptic="select"
                 onPress={() => {
                   setCoverOpen(false);
-                  run(actions.updateRoomSettings(room.id, { cover: k, coverPhoto: null }), `換成「${COVER_LABEL[k]}」封面`);
+                  run(actions.updateRoomSettings(room.id, { cover: k, coverPhoto: null }), tr("roomSettings.switchToTheCover", { v: COVER_LABEL[k] }));
                 }}
                 accessibilityLabel={COVER_LABEL[k]}
                 accessibilityState={{ selected: on }}
@@ -374,14 +377,14 @@ function Body({ room, accent }: { room: Room; accent: string }) {
             );
           })}
         </View>
-        <Button title="從相簿選一張" variant="secondary" icon={<ImagePlus size={20} color={c.text} />} onPress={pickPhoto} style={{ marginTop: 14 }} />
+        <Button title={tr("roomSettings.pickOneFromYourLibrary")} variant="secondary" icon={<ImagePlus size={20} color={c.text} />} onPress={pickPhoto} style={{ marginTop: 14 }} />
       </Sheet>
 
       {/* 提醒時間 */}
       <Sheet open={reminderOpen} onClose={() => setReminderOpen(false)}>
-        <Text variant="headline">每天幾點提醒我？</Text>
+        <Text variant="headline">{tr("roomSettings.whatTimeShouldIRemind")}</Text>
         <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
-          那天還沒有紀錄才會提醒，不會吵
+          {tr("roomSettings.wellOnlyRemindYouIf")}
         </Text>
         <Text variant="display" tabular align="center" style={{ marginTop: 12, color: accent }}>
           {pad(hour)}:{pad(minute)}
@@ -398,17 +401,17 @@ function Body({ room, accent }: { room: Room; accent: string }) {
         </View>
         <View style={{ gap: 10, marginTop: 18 }}>
           <Button
-            title={`每天 ${pad(hour)}:${pad(minute)} 提醒我`}
+            title={tr("roomSettings.remindMeEveryDayAt", { pad: pad(hour), pad2: pad(minute) })}
             onPress={() => {
-              if (run(actions.setReminder(room.id, `${pad(hour)}:${pad(minute)}`), `已設定：每天 ${pad(hour)}:${pad(minute)}`)) setReminderOpen(false);
+              if (run(actions.setReminder(room.id, `${pad(hour)}:${pad(minute)}`), tr("roomSettings.setEveryDayAt", { pad: pad(hour), pad2: pad(minute) }))) setReminderOpen(false);
             }}
           />
           {mine?.reminderTime && (
             <Button
-              title="關掉提醒"
+              title={tr("roomSettings.turnOffReminder")}
               variant="secondary"
               onPress={() => {
-                if (run(actions.setReminder(room.id, null), "提醒關掉了")) setReminderOpen(false);
+                if (run(actions.setReminder(room.id, null), tr("roomSettings.reminderOff"))) setReminderOpen(false);
               }}
             />
           )}
@@ -425,49 +428,49 @@ function Body({ room, accent }: { room: Room; accent: string }) {
 
       <ConfirmSheet
         open={confirm === "archive"}
-        title="封存這個旅程？"
-        body="只會從你的旅程牆收起來，其他人不受影響；紀錄都還在，隨時可以放回來。"
-        confirm="封存"
+        title={tr("roomSettings.archiveThisJourney2")}
+        body={tr("roomSettings.itsOnlyHiddenFromYour")}
+        confirm={tr("roomSettings.archive")}
         onClose={() => setConfirm(null)}
         onConfirm={() => {
           setConfirm(null);
-          if (run(actions.archiveRoom(room.id, true), "封存了，在旅程牆的「已封存」裡")) leaveToWall();
+          if (run(actions.archiveRoom(room.id, true), tr("roomSettings.archivedFindItUnderArchived"))) leaveToWall();
         }}
       />
       <ConfirmSheet
         open={confirm === "leave"}
-        title={`退出「${room.name}」？`}
-        body="退出後就看不到房間的照片和聊天了；想回來要再用邀請碼加入。"
-        confirm="退出旅程"
+        title={tr("roomSettings.leave", { name: room.name })}
+        body={tr("roomSettings.afterLeavingYouWontSee")}
+        confirm={tr("roomSettings.leaveJourney")}
         danger
         onClose={() => setConfirm(null)}
         onConfirm={() => {
           setConfirm(null);
-          if (run(actions.leaveRoom(room.id), "退出了，謝謝你一起走過這段")) leaveToWall();
+          if (run(actions.leaveRoom(room.id), tr("roomSettings.youveLeftThanksForWalking"))) leaveToWall();
         }}
       />
       <ConfirmSheet
         open={confirm === "end"}
-        title="結束這段旅程？"
-        body="結束後大家還看得到紀錄與成果，但不能再新增紀錄。"
-        confirm="結束旅程"
+        title={tr("roomSettings.endThisJourney")}
+        body={tr("roomSettings.everyoneCanStillSeeThe")}
+        confirm={tr("roomSettings.endJourney")}
         danger
         onClose={() => setConfirm(null)}
         onConfirm={() => {
           setConfirm(null);
-          run(actions.endJourney(room.id), "旅程完成 🎉 大家辛苦了");
+          run(actions.endJourney(room.id), tr("roomSettings.journeyCompleteGreatWorkEveryone"));
         }}
       />
       <ConfirmSheet
         open={confirm === "delete"}
-        title={`刪除「${room.name}」？`}
-        body="所有人的紀錄、照片、聊天都會永久消失，沒辦法復原。只想收起來的話，可以改用「封存」。"
-        confirm="永久刪除房間"
+        title={tr("roomSettings.delete", { name: room.name })}
+        body={tr("roomSettings.everyonesRecordsPhotosAndChats")}
+        confirm={tr("roomSettings.deleteRoomPermanently")}
         danger
         onClose={() => setConfirm(null)}
         onConfirm={() => {
           setConfirm(null);
-          if (run(actions.deleteRoom(room.id), "房間刪除了")) leaveToWall();
+          if (run(actions.deleteRoom(room.id), tr("roomSettings.roomDeleted"))) leaveToWall();
         }}
       />
     </View>
@@ -475,12 +478,13 @@ function Body({ room, accent }: { room: Room; accent: string }) {
 }
 
 function ThemeTile({ label, emoji, color, on, locked, onPress }: { label: string; emoji: string; color?: string; on: boolean; locked?: boolean; onPress: () => void }) {
+  const { tr } = useT();
   const { c } = useTheme();
   return (
     <PressableScale
       haptic="select"
       onPress={onPress}
-      accessibilityLabel={`${label}${locked ? "，Plus 主題" : ""}`}
+      accessibilityLabel={`${label}${locked ? tr("roomSettings.plusTheme") : ""}`}
       accessibilityState={{ selected: on }}
       style={[styles.theme, { backgroundColor: c.surface, borderColor: on ? (color ?? c.primary) : c.line }, shadow("press", c.shadow)]}
     >

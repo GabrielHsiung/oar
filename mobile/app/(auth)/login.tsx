@@ -17,9 +17,11 @@ import { Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
 import { useShake } from "@/ui/useShake";
+import { useT } from "@/i18n";
 
 /** 登入：Google（系統瀏覽器）或 Email 6 位數驗證碼。第一次使用自動建立帳號。 */
 export default function Login() {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState("");
@@ -33,7 +35,7 @@ export default function Login() {
   const submit = async () => {
     const address = email.trim().toLowerCase();
     if (!EMAIL_RE.test(address)) {
-      setEmailError("請輸入有效的 Email，例如 name@example.com。");
+      setEmailError(tr("auth.pleaseEnterAValidEmail"));
       shake();
       return;
     }
@@ -74,10 +76,10 @@ export default function Login() {
         <Animated.View entering={FadeIn.duration(360)} style={styles.hero}>
           <Mascot mood="wave" size={132} />
           <Text variant="title" align="center" style={{ marginTop: 18 }}>
-            登入拍拍
+            {tr("auth.signInToPaipai")}
           </Text>
           <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 6 }}>
-            免密碼，一鍵出發
+            {tr("auth.noPasswordOneTapAnd")}
           </Text>
         </Animated.View>
 
@@ -85,12 +87,12 @@ export default function Login() {
           <PressableScale
             onPress={google}
             disabled={googleBusy}
-            accessibilityLabel="使用 Google 帳號登入"
+            accessibilityLabel={tr("auth.continueWithGoogle")}
             style={[styles.google, { backgroundColor: c.surface, borderColor: c.line }, shadow("card", c.shadow)]}
           >
             {googleBusy ? <ActivityIndicator color={c.textMuted} /> : <GoogleG />}
             <Text variant="bodyStrong" style={{ fontSize: 17 }}>
-              {googleBusy ? "前往 Google…" : "使用 Google 帳號登入"}
+              {googleBusy ? tr("auth.openingGoogle") : tr("auth.continueWithGoogle")}
             </Text>
           </PressableScale>
           {googleError && (
@@ -102,12 +104,12 @@ export default function Login() {
           )}
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(120).springify().damping(20)} style={styles.divider} accessibilityLabel="或用 Email">
+        <Animated.View entering={FadeInDown.delay(120).springify().damping(20)} style={styles.divider} accessibilityLabel={tr("auth.orUseEmail")}>
           <View style={[styles.line, { backgroundColor: c.line }]} />
           <View style={styles.dividerLabel}>
             <Mail size={15} color={c.textMuted} />
             <Text variant="caption" color="textMuted">
-              或用 Email
+              {tr("auth.orUseEmail")}
             </Text>
           </View>
           <View style={[styles.line, { backgroundColor: c.line }]} />
@@ -140,13 +142,13 @@ export default function Login() {
               {emailError}
             </Text>
           )}
-          <Button title={sending ? "寄送中…" : "寄送驗證碼"} icon={<Send size={20} color="#fff" />} busy={sending} onPress={submit} />
+          <Button title={sending ? tr("auth.sending") : tr("auth.sendCode")} icon={<Send size={20} color="#fff" />} busy={sending} onPress={submit} />
         </Animated.View>
 
         <View style={styles.footer}>
           <UserPlus size={16} color={c.textMuted} />
           <Text variant="caption" color="textMuted">
-            第一次使用會自動建立帳號
+            {tr("auth.firstTimeWellCreateYour")}
           </Text>
         </View>
       </KeyboardAwareScrollView>

@@ -8,6 +8,7 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { DatePickRow, OptionCard, Stepper } from "../form";
 import { CHIP_ORDER, DAY_NAMES, SCHEDULE_OPTIONS, type ScheduleValue } from "./schedule";
+import { useT } from "@/i18n";
 
 /** 什麼時候做（allowOnce：顯示「這天就好」，放第一個、整列寬） */
 export const SchedulePicker = memo(function SchedulePicker({
@@ -25,6 +26,7 @@ export const SchedulePicker = memo(function SchedulePicker({
   from?: string;
   to?: string;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const set = (patch: Partial<ScheduleValue>) => onChange({ ...value, ...patch });
   const opts = SCHEDULE_OPTIONS.filter((o) => allowOnce || o.kind !== "once");
@@ -60,7 +62,7 @@ export const SchedulePicker = memo(function SchedulePicker({
                 onPress={() => set({ days: on ? value.days.filter((x) => x !== d) : [...value.days, d] })}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: on }}
-                accessibilityLabel={`星期${DAY_NAMES[d]}`}
+                accessibilityLabel={tr("roomTasks.weekdayLong", { v: DAY_NAMES[d] })}
                 style={[styles.day, { backgroundColor: on ? (accent ?? c.primary) : c.surfaceMuted }]}
               >
                 <Text variant="bodyStrong" style={{ color: on ? "#fff" : c.text }}>
@@ -73,8 +75,8 @@ export const SchedulePicker = memo(function SchedulePicker({
       )}
       {value.kind === "perWeek" && (
         <Animated.View entering={FadeIn.duration(dur.fast)} style={[styles.perWeek, { backgroundColor: c.surfaceMuted }]}>
-          <Text variant="bodyStrong">一週做幾天</Text>
-          <Stepper value={value.perWeek} onChange={(perWeek) => set({ perWeek })} min={1} max={6} suffix="天" />
+          <Text variant="bodyStrong">{tr("roomTasks.daysPerWeek")}</Text>
+          <Stepper value={value.perWeek} onChange={(perWeek) => set({ perWeek })} min={1} max={6} suffix={tr("common.days")} />
         </Animated.View>
       )}
     </Animated.View>

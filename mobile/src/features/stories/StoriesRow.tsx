@@ -20,6 +20,7 @@ import { useSocialStore } from "@/features/social/bridge";
 import { PokeSheet, type PokePerson } from "@/features/social/PokeSheet";
 import { AvatarRing } from "./AvatarRing";
 import { useFriends, type Friend } from "./useFriends";
+import { useT } from "@/i18n";
 
 type Item = { kind: "me"; friend: Friend | null } | { kind: "friend"; friend: Friend };
 
@@ -34,6 +35,7 @@ export const StoriesRow = memo(function StoriesRow({
   /** 沒有朋友時的「找朋友一起拍 →」（預設：去旅程頁） */
   onInvite?: () => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const { state } = useSocialStore();
   const { me, friends } = useFriends(state);
@@ -66,10 +68,10 @@ export const StoriesRow = memo(function StoriesRow({
           haptic="light"
           onPress={onInvite ?? (() => router.push("/(tabs)/rooms"))}
           style={[styles.invite, { height: size, backgroundColor: c.surface, borderColor: c.line }]}
-          accessibilityLabel="找朋友一起拍"
+          accessibilityLabel={tr("stories.findFriendsToSnapWith")}
         >
           <Text variant="callout" style={{ fontWeight: "700", color: c.primary }}>
-            找朋友一起拍 →
+            {tr("stories.findFriendsToSnapWith2")}
           </Text>
         </PressableScale>
       </View>
@@ -99,9 +101,10 @@ export const StoriesRow = memo(function StoriesRow({
 });
 
 const MeCell = memo(function MeCell({ friend, size, compact, onPress }: { friend: Friend | null; size: number; compact: boolean; onPress: () => void }) {
+  const { tr } = useT();
   const latest = friend?.stories[friend.stories.length - 1]?.photo ?? null;
   return (
-    <PressableScale haptic="light" onPress={onPress} style={[styles.cell, { width: size + 16 }]} accessibilityLabel={latest ? "看我的限時動態" : "我今天還沒拍"}>
+    <PressableScale haptic="light" onPress={onPress} style={[styles.cell, { width: size + 16 }]} accessibilityLabel={latest ? tr("stories.seeMyStory") : tr("stories.iHaventSnappedToday")}>
       <View>
         <AvatarRing profile={friend?.profile} ring={friend?.session ? "live" : latest ? "seen" : "none"} size={size} photo={latest} />
         {!latest && !friend?.session && (
@@ -112,7 +115,7 @@ const MeCell = memo(function MeCell({ friend, size, compact, onPress }: { friend
       </View>
       {!compact && (
         <Text variant="micro" numberOfLines={1} style={styles.name}>
-          我
+          {tr("common.me")}
         </Text>
       )}
     </PressableScale>
@@ -120,9 +123,10 @@ const MeCell = memo(function MeCell({ friend, size, compact, onPress }: { friend
 });
 
 const FriendCell = memo(function FriendCell({ friend, size, compact, onPress }: { friend: Friend; size: number; compact: boolean; onPress: (f: Friend, isMe: boolean) => void }) {
-  const name = friend.profile?.displayName ?? "朋友";
+  const { tr } = useT();
+  const name = friend.profile?.displayName ?? tr("common.friend");
   const label =
-    friend.ring === "live" ? `${name}正在${friend.sessionTask?.title ?? "計時"}` : friend.ring === "new" ? `${name}有 ${friend.unseen} 張新照片` : friend.ring === "seen" ? `${name}的限時動態` : `${name}今天還沒拍，敲一下`;
+    friend.ring === "live" ? tr("stories.isDoing", { name, v: friend.sessionTask?.title ?? tr("common.timer") }) : friend.ring === "new" ? tr("stories.hasNewPhotos", { name, unseen: friend.unseen }) : friend.ring === "seen" ? tr("stories.sStory", { name }) : tr("stories.hasntSnappedTodayKnockKnock", { name });
   return (
     <PressableScale haptic="light" onPress={() => onPress(friend, false)} style={[styles.cell, { width: size + 16 }]} accessibilityLabel={label}>
       <AvatarRing profile={friend.profile} ring={friend.ring} size={size} />

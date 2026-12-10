@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/theme";
 import { Mascot } from "@/ui/Mascot";
 import { Text } from "@/ui/Text";
+import { useT } from "@/i18n";
 
 /**
  * app.paipai.social://auth/callback?code=…
@@ -14,6 +15,7 @@ import { Text } from "@/ui/Text";
  * 這時若沒有登入流程在跑，就在這裡用 code 換 session。換好（或已經登入）就回首頁。
  */
 export default function AuthCallback() {
+  const { tr } = useT();
   const { session } = useAuth();
   const { c } = useTheme();
   const { code } = useLocalSearchParams<{ code?: string }>();
@@ -40,7 +42,7 @@ export default function AuthCallback() {
     <View style={[styles.root, { backgroundColor: c.bg }]}>
       <Mascot mood="clap" size={96} />
       <Text variant="callout" color="textMuted" accessibilityRole="text" accessibilityLiveRegion="polite">
-        Google 登入中…
+        {tr("auth.signingInWithGoogle")}
       </Text>
     </View>
   );

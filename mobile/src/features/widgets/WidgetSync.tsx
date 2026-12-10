@@ -12,6 +12,7 @@ import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import { useData, useRefresh } from "@/data/store";
 import { useIncomingPush } from "@/features/push";
+import { useLocale } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { publishFromState } from "./sync";
 
@@ -32,6 +33,19 @@ export function WidgetSync() {
     }, DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [ready, userId, state, offset]);
+
+  // 語言換了：小工具上的文字跟著換（強制重畫）
+  const locale = useLocale();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!ready) return;
+    const l = latest.current;
+    void publishFromState(l.state, l.signedIn, l.offset, true);
+  }, [locale, ready]);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (next) => {

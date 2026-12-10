@@ -36,12 +36,14 @@ import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
 import { useToast } from "@/ui/Toast";
 import { activeMentionQuery, buildTimeline, filterMembers, RECALL_MS, roomInteractions, splitMentions, type Interaction, type TimelineRow } from "./timeline";
+import { useT } from "@/i18n";
 
 const PAGE = 50;
 const MAX = 2000;
 const QUICK = ["❤️", "🔥", "👏", "🙏", "😂", "👍"];
 
 export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: Room; accent: string; active: boolean }) {
+  const { tr, locale } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const state = useData(selectState)!;
@@ -62,7 +64,7 @@ export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: R
     const since = msgs[0]?.createdAt ?? "";
     const ints = messages.length > limit ? interactions.filter((i) => i.createdAt >= since) : interactions;
     return buildTimeline(msgs, ints).reverse();
-  }, [messages, interactions, limit]);
+  }, [messages, interactions, limit, locale]);
 
   // 進聊天標已讀
   useEffect(() => {
@@ -123,7 +125,7 @@ export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: R
       setText("");
     } catch {
       haptics.warning();
-      toast("照片沒有送出去，再試一次");
+      toast(tr("roomChat.thePhotoDidntSendTry"));
     }
   };
 
@@ -179,10 +181,10 @@ export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: R
         <View style={styles.empty}>
           <Mascot mood="wave" size={110} />
           <Text variant="headline" style={{ marginTop: 12 }}>
-            打個招呼吧 👋
+            {tr("roomChat.sayHi")}
           </Text>
           <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 4 }}>
-            這裡只有房間的夥伴看得到
+            {tr("roomChat.onlyBuddiesInThisRoom")}
           </Text>
         </View>
       ) : (
@@ -210,7 +212,7 @@ export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: R
       {suggestions.length > 0 && (
           <Animated.View entering={FadeIn.duration(120)} style={[styles.mentions, { backgroundColor: c.surface }, shadow("float", c.shadow)]}>
             {suggestions.map((p) => (
-              <PressableScale key={p.id} haptic={false} onPress={() => pickMention(p)} style={styles.mentionRow} accessibilityLabel={`提到 ${p.displayName}`}>
+              <PressableScale key={p.id} haptic={false} onPress={() => pickMention(p)} style={styles.mentionRow} accessibilityLabel={tr("roomChat.mention", { displayName: p.displayName })}>
                 <Avatar profile={p} size={28} />
                 <Text variant="bodyStrong">{p.displayName}</Text>
               </PressableScale>
@@ -219,7 +221,7 @@ export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: R
         )}
 
         <View style={[styles.composer, { backgroundColor: c.surface, borderTopColor: c.line }]}>
-          <PressableScale haptic="light" onPress={pickPhoto} hitSlop={6} accessibilityLabel="傳照片" style={styles.iconBtn}>
+          <PressableScale haptic="light" onPress={pickPhoto} hitSlop={6} accessibilityLabel={tr("roomChat.sendAPhoto")} style={styles.iconBtn}>
             <ImagePlus size={24} color={c.textMuted} />
           </PressableScale>
           <TextInput
@@ -227,20 +229,20 @@ export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: R
             value={text}
             onChangeText={setText}
             onSelectionChange={(e) => setCaret(e.nativeEvent.selection.end)}
-            placeholder="說點什麼，@ 提到夥伴"
+            placeholder={tr("roomChat.saySomethingToMentionA")}
             placeholderTextColor={c.textFaint}
             selectionColor={accent}
             cursorColor={accent}
             multiline
             maxLength={MAX}
             style={[styles.input, { color: c.text, backgroundColor: c.surfaceMuted }]}
-            accessibilityLabel="輸入訊息"
+            accessibilityLabel={tr("roomChat.typeAMessage")}
           />
           <PressableScale
             haptic={false}
             onPress={submit}
             disabled={!text.trim()}
-            accessibilityLabel="送出"
+            accessibilityLabel={tr("common.send")}
             style={[styles.send, { backgroundColor: text.trim() ? accent : c.surfaceMuted }]}
           >
             <ArrowUp size={22} color={text.trim() ? "#fff" : c.textFaint} strokeWidth={2.8} />
@@ -252,7 +254,7 @@ export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: R
       <MessageMenu
         message={menu}
         mine={menu?.userId === me}
-        name={menu ? (profiles.get(menu.userId)?.displayName ?? "成員") : ""}
+        name={menu ? (profiles.get(menu.userId)?.displayName ?? tr("common.members")) : ""}
         onClose={() => setMenu(null)}
         onReact={(emoji) => {
           const m = menu;
@@ -273,7 +275,7 @@ export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: R
           setMenu(null);
           if (!m) return;
           await Clipboard.setStringAsync(m.content).catch(() => undefined);
-          toast("複製好了");
+          toast(tr("roomChat.copied"));
         }}
         onRecall={() => {
           const m = menu;
@@ -286,12 +288,12 @@ export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: R
             return;
           }
           haptics.light();
-          toast("收回了");
+          toast(tr("roomChat.unsent"));
         }}
         onReport={() => {
           const m = menu;
           setMenu(null);
-          if (m) setReport({ userId: m.userId, name: profiles.get(m.userId)?.displayName ?? "成員" });
+          if (m) setReport({ userId: m.userId, name: profiles.get(m.userId)?.displayName ?? tr("common.members") });
         }}
       />
       <CommentsSheet target={comments} onClose={() => setComments(null)} />
@@ -327,6 +329,7 @@ const Bubble = memo(function Bubble({
   onTap: (id: ID) => void;
   onMenu: (m: ChatMessage) => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const lift = useSharedValue(1);
@@ -367,15 +370,15 @@ const Bubble = memo(function Bubble({
       <View style={{ maxWidth: "78%", alignItems: mine ? "flex-end" : "flex-start" }}>
         {!mine && first && (
           <Text variant="micro" color="textMuted" style={{ marginLeft: 10, marginBottom: 2 }}>
-            {author?.displayName ?? "成員"}
+            {author?.displayName ?? tr("common.members")}
           </Text>
         )}
         <GestureDetector gesture={gesture}>
           <Animated.View
             accessible
             accessibilityRole="text"
-            accessibilityLabel={`${mine ? "我" : (author?.displayName ?? "成員")}：${m.content || "照片"}，${formatClock(m.createdAt)}`}
-            accessibilityActions={[{ name: "menu", label: "更多動作" }]}
+            accessibilityLabel={tr("roomChat.messageA11y", { v: mine ? tr("common.me") : (author?.displayName ?? tr("common.members")), v2: m.content || tr("common.photos"), clock: formatClock(m.createdAt) })}
+            accessibilityActions={[{ name: "menu", label: tr("roomChat.moreActions") }]}
             onAccessibilityAction={() => onMenu(m)}
             style={[
               styles.bubble,
@@ -404,10 +407,10 @@ const Bubble = memo(function Bubble({
         {(selected || pending) && (
           <Animated.View entering={FadeIn.duration(120)} style={[styles.meta, mine && { flexDirection: "row-reverse" }]}>
             <Text variant="micro" color="textFaint" style={{ fontWeight: "500" }}>
-              {pending ? "還沒送出" : formatClock(m.createdAt)}
+              {pending ? tr("roomChat.notSentYet") : formatClock(m.createdAt)}
             </Text>
             {selected && (
-              <PressableScale haptic="select" hitSlop={10} onPress={() => onMenu(m)} accessibilityLabel="更多動作">
+              <PressableScale haptic="select" hitSlop={10} onPress={() => onMenu(m)} accessibilityLabel={tr("roomChat.moreActions")}>
                 <Ellipsis size={16} color={c.textMuted} />
               </PressableScale>
             )}
@@ -429,13 +432,20 @@ const InteractionRow = memo(function InteractionRow({
   profiles: Map<ID, Profile>;
   onPress: (i: Interaction) => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
-  const owner = item.post.userId === me ? "你" : (profiles.get(item.post.userId)?.displayName ?? "成員");
-  const nameOf = (id: ID) => (id === me ? "我" : (profiles.get(id)?.displayName ?? "成員"));
+  const mine = item.post.userId === me;
+  const owner = profiles.get(item.post.userId)?.displayName ?? tr("common.members");
+  const nameOf = (id: ID) => (id === me ? tr("roomChat.meName") : (profiles.get(id)?.displayName ?? tr("common.members")));
   const line =
     item.type === "react"
-      ? `${item.reactors.map((r) => nameOf(r.userId)).slice(0, 3).join("、")}${item.reactors.length > 3 ? ` 等 ${item.reactors.length} 人` : ""} 對${owner === "你" ? "你" : ` ${owner} `}的照片按了 ${[...new Set(item.reactors.map((r) => r.emoji))].slice(0, 3).join("")}`
-      : `${nameOf(item.userId)} 回覆了${owner === "你" ? "你" : ` ${owner} `}的照片：${item.content}`;
+      ? tr(mine ? "roomChat.reactedToYourPhoto" : "roomChat.reactedToPhoto", {
+          names: item.reactors.map((r) => nameOf(r.userId)).slice(0, 3).join(tr("common.listSeparator")),
+          more: item.reactors.length > 3 ? tr("roomChat.andOthers", { count: item.reactors.length }) : "",
+          owner,
+          emoji: [...new Set(item.reactors.map((r) => r.emoji))].slice(0, 3).join(""),
+        })
+      : tr(mine ? "roomChat.repliedToYourPhoto" : "roomChat.repliedToPhoto", { name: nameOf(item.userId), owner, content: item.content });
   return (
     <PressableScale haptic="light" scaleTo={0.98} onPress={() => onPress(item)} style={styles.interaction} accessibilityLabel={line}>
       <View style={[styles.interPill, { backgroundColor: c.surfaceMuted }]}>
@@ -471,6 +481,7 @@ function MessageMenu({
   onRecall: () => void;
   onReport: () => void;
 }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const [last, setLast] = useState(message);
   if (message && message !== last) setLast(message);
@@ -489,24 +500,24 @@ function MessageMenu({
         <>
           <View style={[styles.preview, { backgroundColor: c.surfaceMuted }]}>
             <Text variant="micro" color="textMuted">
-              {mine ? "我" : name} · {formatClock(m.createdAt)}
+              {mine ? tr("common.me") : name} · {formatClock(m.createdAt)}
             </Text>
             <Text variant="body" numberOfLines={4} style={{ marginTop: 2 }}>
-              {m.content || "📷 照片"}
+              {m.content || tr("roomChat.photo")}
             </Text>
           </View>
           <View style={styles.emojis}>
             {QUICK.map((e) => (
-              <PressableScale key={e} haptic="light" scaleTo={0.85} onPress={() => onReact(e)} style={[styles.emoji, { backgroundColor: c.surfaceMuted }]} accessibilityLabel={`回 ${e}`}>
+              <PressableScale key={e} haptic="light" scaleTo={0.85} onPress={() => onReact(e)} style={[styles.emoji, { backgroundColor: c.surfaceMuted }]} accessibilityLabel={tr("roomChat.reply", { e })}>
                 <Text style={{ fontSize: 24 }}>{e}</Text>
               </PressableScale>
             ))}
           </View>
           <View style={{ gap: 8 }}>
-            {!mine && <Row label={`回覆 ${name}`} onPress={onReply} />}
-            {!!m.content && <Row label="複製" onPress={onCopy} />}
-            {canRecall && <Row label="收回" onPress={onRecall} danger />}
-            {!mine && <Row label="檢舉" onPress={onReport} danger />}
+            {!mine && <Row label={tr("roomChat.replyTo", { name })} onPress={onReply} />}
+            {!!m.content && <Row label={tr("roomChat.copy")} onPress={onCopy} />}
+            {canRecall && <Row label={tr("roomChat.unsend")} onPress={onRecall} danger />}
+            {!mine && <Row label={tr("roomChat.report")} onPress={onReport} danger />}
           </View>
         </>
       )}

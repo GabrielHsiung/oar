@@ -9,14 +9,15 @@ import type { UserIdentity } from "@supabase/supabase-js";
 import { AUTH_CALLBACK } from "@/lib/env";
 import { parseCallback } from "@/lib/google";
 import { supabase } from "@/lib/supabase";
+import { localized, tr } from "@/i18n";
 
-export const LINK_ERRORS = {
-  manual_off: "連結 Google 還沒開放，請稍後再試。",
-  already: "這個 Google 帳號已經用來登入另一個拍拍帳號了。",
-  google_off: "Google 登入目前沒有開啟。",
-  google_failed: "沒有連結成功，再試一次看看。",
-  offline: "現在沒有網路，連上之後再試一次。",
-} as const;
+export const LINK_ERRORS = localized(() => ({
+  manual_off: tr("settings.googleLinkingIsntAvailableYet"),
+  already: tr("settings.thisGoogleAccountIsAlready"),
+  google_off: tr("settings.googleSignInIsntTurned"),
+  google_failed: tr("settings.couldntLinkGiveItAnother"),
+  offline: tr("settings.noInternetRightNowTry"),
+} as const));
 export type LinkError = keyof typeof LINK_ERRORS;
 
 export function linkErrorKind(message?: string | null): LinkError {

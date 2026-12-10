@@ -7,13 +7,15 @@
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { router, type Href } from "expo-router";
-import { PLANS, PLUS_PERKS } from "@paipai/core/plans";
+import { PLANS, plusPerks } from "@paipai/core/plans";
 import { palette, radii } from "@/theme";
 import { Button } from "@/ui/Button";
 import { Mascot } from "@/ui/Mascot";
 import { Sheet } from "@/ui/Sheet";
 import { Text } from "@/ui/Text";
+import { tr, useT } from "@/i18n";
 
+// i18n-exempt: matches the raw (Chinese) core/server error before it is localized for display
 export const isRoomLimitError = (msg: string | undefined | null) => !!msg && /同時參加\s*\d+\s*個進行中的旅程/.test(msg);
 
 export function openPlus() {
@@ -30,30 +32,29 @@ export const RoomLimitSheet = memo(function RoomLimitSheet({
   /** 「先封存一個」：預設回旅程牆 */
   onArchive?: () => void;
 }) {
+  const { tr } = useT();
   const max = PLANS.free.limits.maxActiveRooms;
   return (
     <Sheet open={open} onClose={onClose}>
       <View style={styles.center}>
         <Mascot mood="wow" size={88} />
         <Text variant="headline" align="center" style={{ marginTop: 10 }}>
-          免費版可以同時參加 {max} 個旅程
-        </Text>
+          {tr("room.onFreeYouCanBe", { max })}</Text>
         <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 6 }}>
-          你已經很忙了，真棒！想再多一段旅程，可以先封存一個，或升級拍拍 Plus（最多 {PLANS.plus.limits.maxActiveRooms} 個）。
-        </Text>
+          {tr("room.youreAlreadyBusyLoveIt", { maxActiveRooms: PLANS.plus.limits.maxActiveRooms })}</Text>
       </View>
       <View style={styles.perk}>
-        <Text style={{ fontSize: 22 }}>{PLUS_PERKS[0].emoji}</Text>
+        <Text style={{ fontSize: 22 }}>{plusPerks()[0].emoji}</Text>
         <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong">{PLUS_PERKS[0].title}</Text>
+          <Text variant="bodyStrong">{plusPerks()[0].title}</Text>
           <Text variant="caption" color="textMuted">
-            {PLUS_PERKS[0].detail}
+            {plusPerks()[0].detail}
           </Text>
         </View>
       </View>
       <View style={{ gap: 10, marginTop: 16 }}>
         <Button
-          title="升級 Plus"
+          title={tr("room.upgradeToPlus")}
           variant="sun"
           onPress={() => {
             onClose();
@@ -61,7 +62,7 @@ export const RoomLimitSheet = memo(function RoomLimitSheet({
           }}
         />
         <Button
-          title="先封存一個"
+          title={tr("room.archiveOneFirst")}
           variant="secondary"
           onPress={() => {
             onClose();
@@ -77,14 +78,15 @@ export const RoomLimitSheet = memo(function RoomLimitSheet({
 export const PlusLockedSheet = memo(function PlusLockedSheet({
   open,
   onClose,
-  title = "這是拍拍 Plus 的特別主題",
-  line = "整個房間換上專屬顏色。免費版的功能都完整可用，Plus 是讓它更漂亮。",
+  title = tr("room.thisIsASpecialPaipai"),
+  line = tr("room.itGivesYourWholeRoom"),
 }: {
   open: boolean;
   onClose: () => void;
   title?: string;
   line?: string;
 }) {
+  const { tr } = useT();
   return (
     <Sheet open={open} onClose={onClose}>
       <View style={styles.center}>
@@ -98,14 +100,14 @@ export const PlusLockedSheet = memo(function PlusLockedSheet({
       </View>
       <View style={{ gap: 10, marginTop: 18 }}>
         <Button
-          title="升級 Plus 使用"
+          title={tr("room.upgradeToPlusToUse")}
           variant="sun"
           onPress={() => {
             onClose();
             openPlus();
           }}
         />
-        <Button title="先看看就好" variant="secondary" onPress={onClose} />
+        <Button title={tr("room.justLooking")} variant="secondary" onPress={onClose} />
       </View>
     </Sheet>
   );

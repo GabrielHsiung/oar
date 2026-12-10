@@ -15,6 +15,7 @@ import type { BaseActions, Result } from "@paipai/core/store/actions";
 import type { PrototypeState } from "@paipai/core/types";
 import * as dataModule from "@/data/store";
 import * as photosModule from "@/lib/photos";
+import { localized, tr } from "@/i18n";
 
 export type CameraActions = Pick<
   BaseActions,
@@ -32,7 +33,7 @@ type AnyFn = (...args: never[]) => unknown;
 const data = dataModule as unknown as Record<string, AnyFn | undefined>;
 const photos = photosModule as unknown as Record<string, AnyFn | undefined>;
 
-const notReady: Result = { ok: false, error: "還沒連上，等一下再試試" };
+const notReady: Result = localized(() => ({ ok: false, error: tr("camera.notConnectedYetTryAgain") }));
 const stubActions: CameraActions = {
   startTimer: () => notReady,
   finishTimer: () => notReady,

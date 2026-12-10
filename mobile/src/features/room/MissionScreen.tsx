@@ -21,8 +21,10 @@ import { useToast } from "@/ui/Toast";
 import { Field } from "./form";
 import { MISSION_FIELDS, toLines } from "./labels";
 import { useRoomColors } from "./theme";
+import { useT } from "@/i18n";
 
 export function MissionScreen({ roomId }: { roomId: string }) {
+  const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const state = useData(selectState);
@@ -44,7 +46,7 @@ export function MissionScreen({ roomId }: { roomId: string }) {
       return;
     }
     haptics.success();
-    toast("寫好了，大家都看得到 ✨");
+    toast(tr("room.savedEveryoneCanSeeIt"));
     setEdit(null);
   };
 
@@ -53,11 +55,11 @@ export function MissionScreen({ roomId }: { roomId: string }) {
   return (
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <PressableScale haptic="light" onPress={() => (router.canGoBack() ? router.back() : router.replace("/rooms"))} accessibilityLabel="返回" style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+        <PressableScale haptic="light" onPress={() => (router.canGoBack() ? router.back() : router.replace("/rooms"))} accessibilityLabel={tr("common.back")} style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
           <ChevronLeft size={24} color={c.text} strokeWidth={2.4} />
         </PressableScale>
         <Text variant="bodyStrong" style={{ flex: 1, textAlign: "center", marginRight: 40 }}>
-          我們的初衷
+          {tr("room.whyWeStarted")}
         </Text>
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, gap: 14 }}>
@@ -65,10 +67,10 @@ export function MissionScreen({ roomId }: { roomId: string }) {
           <View style={styles.empty}>
             <Mascot mood="wave" size={96} />
             <Text variant="headline" align="center" style={{ marginTop: 10 }}>
-              {admin ? "寫下你們的初衷" : "房主還沒寫初衷"}
+              {admin ? tr("room.writeDownWhyYouStarted") : tr("room.theOwnerHasntWrittenThis")}
             </Text>
             <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 4 }}>
-              累的時候，大家會回來看這段話
+              {tr("room.whenThingsGetTiringEveryone")}
             </Text>
           </View>
         )}
@@ -92,12 +94,12 @@ export function MissionScreen({ roomId }: { roomId: string }) {
                         setDraft(room[f.field]);
                         setEdit(f.field);
                       }}
-                      accessibilityLabel={`${text ? "修改" : "寫下"}${f.short}`}
+                      accessibilityLabel={`${text ? tr("room.edit") : tr("room.write")}${f.short}`}
                       style={[styles.editBtn, { backgroundColor: colors.softer }]}
                     >
                       <Pencil size={14} color={colors.primaryStrong} />
                       <Text variant="micro" style={{ color: colors.primaryStrong }}>
-                        {text ? "改一改" : "寫下來"}
+                        {text ? tr("room.editIt") : tr("room.writeItDown")}
                       </Text>
                     </PressableScale>
                   )}
@@ -105,7 +107,7 @@ export function MissionScreen({ roomId }: { roomId: string }) {
                 {lines ? (
                   lines.map((l) => (
                     <Text key={l} variant="body" style={{ marginTop: 6 }}>
-                      ・{l}
+                      {tr("room.dotLine", { l })}
                     </Text>
                   ))
                 ) : text ? (
@@ -125,12 +127,12 @@ export function MissionScreen({ roomId }: { roomId: string }) {
       <Sheet open={!!edit} onClose={() => setEdit(null)}>
         <Text variant="headline">{field?.label}</Text>
         <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
-          改過的內容會留下紀錄，大家都知道約定變了
+          {tr("room.editsAreKeptInThe")}
         </Text>
         <View style={{ marginTop: 12 }}>
           <Field inSheet value={draft} onChangeText={setDraft} placeholder={field?.placeholder} maxLength={500} multiline autoFocus accessibilityLabel={field?.short} />
         </View>
-        <Button title="儲存" onPress={save} style={{ marginTop: 16 }} />
+        <Button title={tr("common.save")} onPress={save} style={{ marginTop: 16 }} />
       </Sheet>
     </View>
   );
