@@ -1,4 +1,5 @@
-# Android 返回鍵；建房精靈問「要放棄嗎」時選「先離開」；如果返回到 App 外面，把 App 叫回前景（不重開、不清資料）
+# Android 返回鍵；建房精靈問「要放棄嗎」時選「先離開」。
+# （不要在這裡 launchApp：Maestro 的 launchApp 會把 App 重新帶回首頁＝快門分頁，後面的步驟全部找不到東西）
 appId: app.paipai.social
 ---
 - back
@@ -11,5 +12,3 @@ appId: app.paipai.social
       - tapOn: "先離開|Leave for now"
       - waitForAnimationToEnd:
           timeout: 2000
-- launchApp:
-    stopApp: false
