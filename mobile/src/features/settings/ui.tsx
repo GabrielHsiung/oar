@@ -87,7 +87,7 @@ export function SettingsPage({
       <View style={[styles.header, { paddingTop: insets.top, height: insets.top + HEADER_H }]} pointerEvents="box-none">
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }, bar]} />
         <View style={styles.headerRow} pointerEvents="box-none">
-          <PressableScale onPress={goBack} haptic="select" hitSlop={8} accessibilityLabel={tr("common.back")} style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+          <PressableScale onPress={goBack} testID="page-back" haptic="select" hitSlop={8} accessibilityLabel={tr("common.back")} style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
             <ChevronLeft size={24} color={c.text} strokeWidth={2.4} />
           </PressableScale>
           <Animated.View style={[styles.smallTitle, small]} pointerEvents="none">

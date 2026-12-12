@@ -1,13 +1,27 @@
-# 離開目前這一頁：點畫面上的「返回」或「關閉」（不用 Android 返回鍵：在 CI 模擬器上返回鍵會讓 App 跑到背景，
-# 見 E2E 報告）。建房精靈問「要放棄嗎」時選「先離開」。
+# 離開目前這一頁：點畫面上的返回／關閉鈕（不用 Android 返回鍵：在 CI 模擬器上返回鍵會讓 App 跑到背景，見 E2E 報告）。
+# 先找有 testID 的（設定頁 page-back、照片 photos-back、檢視器 viewer-close、限時動態 story-close），
+# 沒有再找文字「返回／關閉／上一步」。建房精靈問「要放棄嗎」時選「先離開」。
 appId: app.paipai.social
 ---
-- tapOn:
-    text: "返回|關閉|上一步|Back|Close"
-    index: 0
-    optional: true
-- waitForAnimationToEnd:
-    timeout: 2000
+- runFlow:
+    when:
+      visible:
+        id: "page-back|photos-back|viewer-close|story-close"
+    commands:
+      - tapOn:
+          id: "page-back|photos-back|viewer-close|story-close"
+          index: 0
+      - waitForAnimationToEnd:
+          timeout: 2000
+- runFlow:
+    when:
+      visible: "返回|關閉|上一步|Back|Close"
+    commands:
+      - tapOn:
+          text: "返回|關閉|上一步|Back|Close"
+          index: 0
+      - waitForAnimationToEnd:
+          timeout: 2000
 - runFlow:
     when:
       visible: "先離開|Leave for now"

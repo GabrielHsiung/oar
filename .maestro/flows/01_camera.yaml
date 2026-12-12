@@ -65,7 +65,10 @@ name: 01 快門首頁（出發／計時／抵達）
     when:
       notVisible:
         id: "shutter"
-    file: ../subflows/sheet-close.yaml
+    commands:
+      - back
+      - waitForAnimationToEnd:
+          timeout: 1500
 
 # 文字模式
 - tapOn:
