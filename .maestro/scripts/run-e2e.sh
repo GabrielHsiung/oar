@@ -71,6 +71,9 @@ for flow in "$FLOWS_DIR"/*.yaml; do
   mkdir -p "$work"
   t0=$(date +%s)
   : > "$work/.start"
+  # 前景視窗記錄（看返回鍵是不是把 App 關掉了）：每 2 秒取樣，只記變化
+  ( last=""; while true; do cur="$(adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus' | sed 's/.*mCurrentFocus=//')"; if [ "$cur" != "$last" ]; then echo "$(date +%T) $cur"; last="$cur"; fi; sleep 2; done ) > "$work/focus.txt" 2>&1 &
+  FOCUS_PID=$!
   # 截圖（takeScreenshot）存在工作目錄：每支流程一個資料夾，最後再全部收進 screenshots/
   (
     cd "$work" &&
@@ -81,6 +84,8 @@ for flow in "$FLOWS_DIR"/*.yaml; do
         "$flow"
   ) > "$work/stdout.txt" 2>&1
   code=$?
+  kill "$FOCUS_PID" 2>/dev/null || true
+  echo "前景視窗變化（$name）："; cat "$work/focus.txt"
   # 有些 Maestro 版本把 takeScreenshot 存在流程檔旁邊或 repo 根目錄：一起收進來
   find "$ROOT/.maestro" "$ROOT" -maxdepth 2 -newer "$work/.start" -name '*.png' -not -path "$OUT/*" 2>/dev/null | while read -r f; do mv "$f" "$work/"; done
   echo "$code" > "$work/exit_code"
