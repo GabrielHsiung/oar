@@ -63,7 +63,7 @@ name: 05 房間
     when:
       visible:
         text: "加進去"
-    file: ../subflows/back.yaml
+    file: ../subflows/sheet-close.yaml
 
 # 聊天
 - tapOn:

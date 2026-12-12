@@ -41,7 +41,7 @@ name: 08 我（個人與設定）
       - waitForAnimationToEnd:
           timeout: 2500
       - takeScreenshot: 08_me_stat_streak
-      - runFlow: ../subflows/back.yaml
+      - runFlow: ../subflows/sheet-close.yaml
 - scrollUntilVisible:
     element:
       text: "照片 .*"
@@ -125,7 +125,7 @@ name: 08 我（個人與設定）
           when:
             visible:
               id: "comments-sheet"
-          file: ../subflows/back.yaml
+          file: ../subflows/sheet-close.yaml
       - tapOn:
           id: "viewer-close"
           optional: true
@@ -284,7 +284,7 @@ name: 08 我（個人與設定）
       - waitForAnimationToEnd:
           timeout: 2500
       - takeScreenshot: 08_settings_rate
-      - runFlow: ../subflows/back.yaml
+      - runFlow: ../subflows/sheet-close.yaml
 - scrollUntilVisible:
     element:
       text: "意見回饋／回報問題.*"
@@ -344,7 +344,7 @@ name: 08 我（個人與設定）
       - waitForAnimationToEnd:
           timeout: 2500
       - takeScreenshot: 08_settings_sign_out_sheet
-      - runFlow: ../subflows/back.yaml
+      - runFlow: ../subflows/sheet-close.yaml
 - scrollUntilVisible:
     element:
       text: "刪除帳號"

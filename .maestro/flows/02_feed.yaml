@@ -48,7 +48,7 @@ name: 02 動態
     when:
       visible:
         id: "reaction-picker"
-    file: ../subflows/back.yaml
+    file: ../subflows/sheet-close.yaml
 
 # 誰回應了
 - tapOn:
@@ -62,7 +62,7 @@ name: 02 動態
     when:
       visible:
         id: "reactors-sheet"
-    file: ../subflows/back.yaml
+    file: ../subflows/sheet-close.yaml
 
 # 留言
 - tapOn:
@@ -87,7 +87,7 @@ name: 02 動態
     when:
       visible:
         id: "comments-sheet"
-    file: ../subflows/back.yaml
+    file: ../subflows/sheet-close.yaml
 
 # ⋯ 選單（別人的：檢舉或封鎖；自己的：刪除）
 - tapOn:
@@ -101,7 +101,7 @@ name: 02 動態
     when:
       notVisible:
         id: "tab-feed"
-    file: ../subflows/back.yaml
+    file: ../subflows/sheet-close.yaml
 
 # 出發照／抵達照切換
 - scrollUntilVisible:

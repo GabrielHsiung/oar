@@ -1,0 +1,6 @@
+# 關掉底部面板／系統挑選器：Android 返回鍵（面板是 Modal，返回鍵只關面板）
+appId: app.paipai.social
+---
+- back
+- waitForAnimationToEnd:
+    timeout: 1500
