@@ -16,7 +16,6 @@ name: 07 邀請碼加入
     optional: true
 - inputText: "ORNING"
 - takeScreenshot: 07_join_code_typed
-- hideKeyboard
 - tapOn:
     text: "加入"
     optional: true
@@ -41,7 +40,6 @@ name: 07 邀請碼加入
     index: 0
     optional: true
 - inputText: "ZZZZZZ"
-- hideKeyboard
 - tapOn:
     text: "加入"
     optional: true

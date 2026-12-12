@@ -46,7 +46,6 @@ name: 05 房間
       - tapOn:
           text: "任務名稱"
       - inputText: "Stretching"
-      - hideKeyboard
       - takeScreenshot: 05_task_form_filled
       - scrollUntilVisible:
           element:
@@ -79,7 +78,6 @@ name: 05 房間
 - tapOn:
     text: "送出"
     optional: true
-- hideKeyboard
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: 05_chat_sent

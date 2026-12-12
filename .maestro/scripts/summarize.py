@@ -13,7 +13,7 @@ import sys
 
 out = sys.argv[1]
 device = sys.argv[2] if len(sys.argv) > 2 else "device"
-IGNORE = re.compile(r"__wait_")  # 刻意的等待（extendedWaitUntil 一個不存在的東西）
+IGNORE = re.compile(r"__wait_|isn.t responding|dismiss-intro")  # 刻意的等待（extendedWaitUntil 一個不存在的東西）
 
 
 def describe(cmd: dict) -> str:

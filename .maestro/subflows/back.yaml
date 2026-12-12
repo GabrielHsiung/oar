@@ -1,8 +1,15 @@
-# Android 返回鍵；如果返回到 App 外面（例如本來就在第一層），把 App 叫回前景（不重開、不清資料）
+# Android 返回鍵；建房精靈問「要放棄嗎」時選「先離開」；如果返回到 App 外面，把 App 叫回前景（不重開、不清資料）
 appId: app.paipai.social
 ---
 - back
 - waitForAnimationToEnd:
-    timeout: 1500
+    timeout: 2000
+- runFlow:
+    when:
+      visible: "先離開|Leave for now"
+    commands:
+      - tapOn: "先離開|Leave for now"
+      - waitForAnimationToEnd:
+          timeout: 2000
 - launchApp:
     stopApp: false

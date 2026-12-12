@@ -10,30 +10,76 @@ name: 08 我（個人與設定）
 - takeScreenshot: 08_me
 
 # 個人卡 → 編輯個人資料
+- scrollUntilVisible:
+    element:
+      text: ".*編輯個人資料"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: ".*編輯個人資料"
-      SHOT: 08_me_profile_edit
+    when:
+      visible: ".*編輯個人資料"
+    commands:
+      - tapOn: ".*編輯個人資料"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_me_profile_edit
+      - runFlow: ../subflows/back.yaml
 
 # 三格數字
+- scrollUntilVisible:
+    element:
+      text: "最長連續.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "最長連續.*"
-      SHOT: 08_me_stat_streak
+    when:
+      visible: "最長連續.*"
+    commands:
+      - tapOn: "最長連續.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_me_stat_streak
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "照片 .*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "照片 .*"
-      SHOT: 08_me_stat_photos
+    when:
+      visible: "照片 .*"
+    commands:
+      - tapOn: "照片 .*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_me_stat_photos
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "旅程 .*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "旅程 .*"
-      SHOT: 08_me_stat_journeys
+    when:
+      visible: "旅程 .*"
+    commands:
+      - tapOn: "旅程 .*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_me_stat_journeys
+      - runFlow: ../subflows/back.yaml
 
 # 我的照片：點一張 → 全螢幕檢視（左右滑、⋯ 選單、關閉）
+- scrollUntilVisible:
+    element:
+      id: "me-photo-0"
+    direction: UP
+    timeout: 6000
+    optional: true
 - scrollUntilVisible:
     element:
       id: "me-photo-0"
@@ -88,33 +134,83 @@ name: 08 我（個人與設定）
       notVisible:
         id: "tab-me"
     file: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "看全部照片"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "看全部照片"
-      SHOT: 08_me_all_photos
+    when:
+      visible: "看全部照片"
+    commands:
+      - tapOn: "看全部照片"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_me_all_photos
+      - runFlow: ../subflows/back.yaml
 
 # 設定的每一列
+- scrollUntilVisible:
+    element:
+      text: "拍拍 Plus.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "拍拍 Plus.*"
-      SHOT: 08_me_plus
+    when:
+      visible: "拍拍 Plus.*"
+    commands:
+      - tapOn: "拍拍 Plus.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_me_plus
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "通知與敲一下.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "通知與敲一下.*"
-      SHOT: 08_settings_notifications
+    when:
+      visible: "通知與敲一下.*"
+    commands:
+      - tapOn: "通知與敲一下.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_settings_notifications
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "我的相框.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "我的相框.*"
-      SHOT: 08_settings_frame
+    when:
+      visible: "我的相框.*"
+    commands:
+      - tapOn: "我的相框.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_settings_frame
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "每日一句.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "每日一句.*"
-      SHOT: 08_settings_daily_line
+    when:
+      visible: "每日一句.*"
+    commands:
+      - tapOn: "每日一句.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_settings_daily_line
+      - runFlow: ../subflows/back.yaml
 # 觸感回饋是開關：點兩下（關→開）
 - scrollUntilVisible:
     element:
@@ -129,49 +225,139 @@ name: 08 我（個人與設定）
 - tapOn:
     text: "觸感回饋.*"
     optional: true
+- scrollUntilVisible:
+    element:
+      text: "語言.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "語言.*"
-      SHOT: 08_settings_language
+    when:
+      visible: "語言.*"
+    commands:
+      - tapOn: "語言.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_settings_language
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "時區.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "時區.*"
-      SHOT: 08_settings_timezone
+    when:
+      visible: "時區.*"
+    commands:
+      - tapOn: "時區.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_settings_timezone
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "已封鎖的人.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "已封鎖的人.*"
-      SHOT: 08_settings_blocked
+    when:
+      visible: "已封鎖的人.*"
+    commands:
+      - tapOn: "已封鎖的人.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_settings_blocked
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "給拍拍評分.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "給拍拍評分.*"
-      SHOT: 08_settings_rate
+    when:
+      visible: "給拍拍評分.*"
+    commands:
+      - tapOn: "給拍拍評分.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_settings_rate
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "意見回饋／回報問題.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "意見回饋／回報問題.*"
-      SHOT: 08_settings_feedback
+    when:
+      visible: "意見回饋／回報問題.*"
+    commands:
+      - tapOn: "意見回饋／回報問題.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_settings_feedback
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "關於拍拍.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "關於拍拍.*"
-      SHOT: 08_settings_about
+    when:
+      visible: "關於拍拍.*"
+    commands:
+      - tapOn: "關於拍拍.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_settings_about
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "登入方式.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "登入方式.*"
-      SHOT: 08_settings_sign_in_method
+    when:
+      visible: "登入方式.*"
+    commands:
+      - tapOn: "登入方式.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_settings_sign_in_method
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "登出.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "登出.*"
-      SHOT: 08_settings_sign_out_sheet
+    when:
+      visible: "登出.*"
+    commands:
+      - tapOn: "登出.*"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_settings_sign_out_sheet
+      - runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element:
+      text: "刪除帳號"
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - runFlow:
-    file: ../subflows/open-and-back.yaml
-    env:
-      ROW: "刪除帳號"
-      SHOT: 08_settings_delete_account
+    when:
+      visible: "刪除帳號"
+    commands:
+      - tapOn: "刪除帳號"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 08_settings_delete_account
+      - runFlow: ../subflows/back.yaml
 - takeScreenshot: 08_me_bottom

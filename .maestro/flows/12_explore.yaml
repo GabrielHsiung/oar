@@ -23,7 +23,6 @@ name: 12 探索
     id: "explore-search"
     optional: true
 - inputText: "run"
-- hideKeyboard
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: 12_explore_search
@@ -31,7 +30,6 @@ name: 12 探索
     id: "explore-search"
     optional: true
 - eraseText: 10
-- hideKeyboard
 - tapOn:
     id: "explore-room-.*"
     index: 0

@@ -78,7 +78,6 @@ name: 01 快門首頁（出發／計時／抵達）
     text: "寫一句話"
     optional: true
 - inputText: "Morning reading"
-- hideKeyboard
 - takeScreenshot: 01_text_mode_typed
 - tapOn:
     id: "camera-retake"
@@ -101,7 +100,6 @@ name: 01 快門首頁（出發／計時／抵達）
     text: "說一句話.*|出發前說一句.*"
     optional: true
 - inputText: "Lets go"
-- hideKeyboard
 - tapOn:
     id: "shutter"
 - waitForAnimationToEnd:

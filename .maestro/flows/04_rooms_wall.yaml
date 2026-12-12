@@ -25,11 +25,9 @@ name: 04 旅程頁
     timeout: 2500
 - takeScreenshot: 04_rooms_create
 - runFlow: ../subflows/back.yaml
-- runFlow:
-    when:
-      notVisible:
-        id: "tab-rooms"
-    file: ../subflows/back.yaml
+- tapOn:
+    id: "tab-rooms"
+    optional: true
 
 # 加入（邀請碼）
 - tapOn:
@@ -38,11 +36,9 @@ name: 04 旅程頁
     timeout: 2500
 - takeScreenshot: 04_rooms_join
 - runFlow: ../subflows/back.yaml
-- runFlow:
-    when:
-      notVisible:
-        id: "tab-rooms"
-    file: ../subflows/back.yaml
+- tapOn:
+    id: "tab-rooms"
+    optional: true
 
 # 找新夥伴（探索）
 - tapOn:
@@ -60,22 +56,20 @@ name: 04 旅程頁
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 04_room_exam
-- runFlow:
-    when:
-      notVisible:
-        id: "tab-rooms"
-    file: ../subflows/back.yaml
+- runFlow: ../subflows/back.yaml
+- tapOn:
+    id: "tab-rooms"
+    optional: true
 - tapOn:
     id: "rooms-room-room-run"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 04_room_run
-- runFlow:
-    when:
-      notVisible:
-        id: "tab-rooms"
-    file: ../subflows/back.yaml
+- runFlow: ../subflows/back.yaml
+- tapOn:
+    id: "tab-rooms"
+    optional: true
 
 # 已抵達的旅程（收合列）
 - scrollUntilVisible:
@@ -102,11 +96,10 @@ name: 04 旅程頁
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 04_room_web_ended
-- runFlow:
-    when:
-      notVisible:
-        id: "tab-rooms"
-    file: ../subflows/back.yaml
+- runFlow: ../subflows/back.yaml
+- tapOn:
+    id: "tab-rooms"
+    optional: true
 - scrollUntilVisible:
     element:
       id: "rooms-explore-footer"

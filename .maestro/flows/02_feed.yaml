@@ -82,7 +82,6 @@ name: 02 動態
       - inputText: "So nice!"
       - tapOn:
           id: "comments-send"
-      - hideKeyboard
       - takeScreenshot: 02_comments_sent
 - runFlow:
     when:

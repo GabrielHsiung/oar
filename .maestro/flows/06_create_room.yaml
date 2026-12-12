@@ -14,7 +14,6 @@ name: 06 建立旅程
     text: "例如：讀經小組|旅程名稱"
     optional: true
 - inputText: "Morning Run Club"
-- hideKeyboard
 - takeScreenshot: 06_create_step1_filled
 - tapOn:
     text: "下一步"
@@ -25,7 +24,6 @@ name: 06 建立旅程
     text: "例如：每日讀經|主要任務名稱"
     optional: true
 - inputText: "Run 3km"
-- hideKeyboard
 - takeScreenshot: 06_create_step2_filled
 - tapOn:
     text: "下一步"
