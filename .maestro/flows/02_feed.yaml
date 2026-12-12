@@ -80,6 +80,7 @@ name: 02 動態
       - tapOn:
           id: "comments-input"
       - inputText: "So nice!"
+      - hideKeyboard
       - tapOn:
           id: "comments-send"
       - takeScreenshot: 02_comments_sent

@@ -46,6 +46,7 @@ name: 05 房間
       - tapOn:
           text: "任務名稱"
       - inputText: "Stretching"
+      - hideKeyboard
       - takeScreenshot: 05_task_form_filled
       - scrollUntilVisible:
           element:
@@ -75,6 +76,7 @@ name: 05 房間
     text: "輸入訊息|說點什麼.*"
     optional: true
 - inputText: "Hello from the e2e test"
+- hideKeyboard
 - tapOn:
     text: "送出"
     optional: true

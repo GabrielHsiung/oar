@@ -42,6 +42,9 @@ name: 08 我（個人與設定）
           timeout: 2500
       - takeScreenshot: 08_me_stat_streak
       - runFlow: ../subflows/sheet-close.yaml
+- tapOn:
+    id: "tab-me"
+    optional: true
 - scrollUntilVisible:
     element:
       text: "照片 .*"
@@ -57,6 +60,9 @@ name: 08 我（個人與設定）
           timeout: 2500
       - takeScreenshot: 08_me_stat_photos
       - runFlow: ../subflows/back.yaml
+- tapOn:
+    id: "tab-me"
+    optional: true
 - scrollUntilVisible:
     element:
       text: "旅程 .*"
@@ -74,6 +80,9 @@ name: 08 我（個人與設定）
       - runFlow: ../subflows/back.yaml
 
 # 我的照片：點一張 → 全螢幕檢視（左右滑、⋯ 選單、關閉）
+- tapOn:
+    id: "tab-me"
+    optional: true
 - scrollUntilVisible:
     element:
       id: "me-photo-0"

@@ -23,6 +23,7 @@ name: 12 探索
     id: "explore-search"
     optional: true
 - inputText: "run"
+- hideKeyboard
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: 12_explore_search
