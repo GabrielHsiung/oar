@@ -113,9 +113,13 @@ name: 08 我（個人與設定）
       - waitForAnimationToEnd:
           timeout: 1500
       - takeScreenshot: 08_photo_viewer_next
-      - tapOn:
-          id: "viewer-swap"
-          optional: true
+      - runFlow:
+          when:
+            visible:
+              id: "viewer-swap"
+          commands:
+            - tapOn:
+                id: "viewer-swap"
       - tapOn:
           id: "viewer-more|viewer-menu"
           index: 0
@@ -143,22 +147,13 @@ name: 08 我（個人與設定）
       notVisible:
         id: "tab-me"
     file: ../subflows/back.yaml
+# 回到最上面（前面看照片時已經捲到下面了），設定的每一列從上往下找
 - scrollUntilVisible:
     element:
-      text: "看全部照片"
-    direction: DOWN
+      id: "me-photo-0"
+    direction: UP
     timeout: 8000
     optional: true
-- runFlow:
-    when:
-      visible: "看全部照片"
-    commands:
-      - tapOn: "看全部照片"
-      - waitForAnimationToEnd:
-          timeout: 2500
-      - takeScreenshot: 08_me_all_photos
-      - runFlow: ../subflows/back.yaml
-
 # 設定的每一列
 - scrollUntilVisible:
     element:
@@ -170,6 +165,7 @@ name: 08 我（個人與設定）
     when:
       visible: "拍拍 Plus.*"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "拍拍 Plus.*"
       - waitForAnimationToEnd:
           timeout: 2500
@@ -185,6 +181,7 @@ name: 08 我（個人與設定）
     when:
       visible: "通知與敲一下.*"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "通知與敲一下.*"
       - waitForAnimationToEnd:
           timeout: 2500
@@ -200,6 +197,7 @@ name: 08 我（個人與設定）
     when:
       visible: "我的相框.*"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "我的相框.*"
       - waitForAnimationToEnd:
           timeout: 2500
@@ -215,6 +213,7 @@ name: 08 我（個人與設定）
     when:
       visible: "每日一句.*"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "每日一句.*"
       - waitForAnimationToEnd:
           timeout: 2500
@@ -227,6 +226,7 @@ name: 08 我（個人與設定）
     direction: DOWN
     timeout: 6000
     optional: true
+- runFlow: ../subflows/nudge-up.yaml
 - tapOn:
     text: "觸感回饋.*"
     optional: true
@@ -244,6 +244,7 @@ name: 08 我（個人與設定）
     when:
       visible: "語言.*"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "語言.*"
       - waitForAnimationToEnd:
           timeout: 2500
@@ -259,6 +260,7 @@ name: 08 我（個人與設定）
     when:
       visible: "時區.*"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "時區.*"
       - waitForAnimationToEnd:
           timeout: 2500
@@ -274,6 +276,7 @@ name: 08 我（個人與設定）
     when:
       visible: "已封鎖的人.*"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "已封鎖的人.*"
       - waitForAnimationToEnd:
           timeout: 2500
@@ -289,6 +292,7 @@ name: 08 我（個人與設定）
     when:
       visible: "給拍拍評分.*"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "給拍拍評分.*"
       - waitForAnimationToEnd:
           timeout: 2500
@@ -304,6 +308,7 @@ name: 08 我（個人與設定）
     when:
       visible: "意見回饋／回報問題.*"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "意見回饋／回報問題.*"
       - waitForAnimationToEnd:
           timeout: 2500
@@ -319,6 +324,7 @@ name: 08 我（個人與設定）
     when:
       visible: "關於拍拍.*"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "關於拍拍.*"
       - waitForAnimationToEnd:
           timeout: 2500
@@ -334,6 +340,7 @@ name: 08 我（個人與設定）
     when:
       visible: "登入方式.*"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "登入方式.*"
       - waitForAnimationToEnd:
           timeout: 2500
@@ -349,6 +356,7 @@ name: 08 我（個人與設定）
     when:
       visible: "登出.*"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "登出.*"
       - waitForAnimationToEnd:
           timeout: 2500
@@ -364,6 +372,7 @@ name: 08 我（個人與設定）
     when:
       visible: "刪除帳號"
     commands:
+      - runFlow: ../subflows/nudge-up.yaml
       - tapOn: "刪除帳號"
       - waitForAnimationToEnd:
           timeout: 2500
