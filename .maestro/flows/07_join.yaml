@@ -10,8 +10,11 @@ name: 07 邀請碼加入
     id: "rooms-join"
 - extendedWaitUntil:
     visible:
-      id: "join-input"
+      id: "join-submit"
     timeout: 5000
+# 輸入框是藏起來的（6 個格子是畫出來的）；進來 0.35 秒後自動聚焦
+- waitForAnimationToEnd:
+    timeout: 1500
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 07_join_empty
@@ -54,8 +57,11 @@ name: 07 邀請碼加入
     id: "rooms-join"
 - extendedWaitUntil:
     visible:
-      id: "join-input"
+      id: "join-submit"
     timeout: 5000
+# 輸入框是藏起來的（6 個格子是畫出來的）；進來 0.35 秒後自動聚焦
+- waitForAnimationToEnd:
+    timeout: 1500
 - inputText: "ZZZZZZ"
 - waitForAnimationToEnd:
     timeout: 3000

@@ -10,6 +10,7 @@
  * 效能：只掛載「目前、前一個、下一個」人；下一張圖先在背景載入。手勢與動畫都在 UI 執行緒。
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DEMO } from "@/data/demo-flag";
 import { AppState, Keyboard, StyleSheet, TextInput, View, useWindowDimensions, type TextInputInstance } from "react-native";
 import { router } from "expo-router";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -51,8 +52,9 @@ import { LiveCard } from "./LiveCard";
 import { isSeen, markSeen, storyQueue, useFriends, type Friend } from "./useFriends";
 import { useLocale, useT } from "@/i18n";
 
-const PHOTO_MS = 5000;
-const LIVE_MS = 8000;
+// 示範建置（只給自動化測試／展示）每張停久一點：E2E 打開後要截圖、點愛心，5 秒內常常已經自動看完關掉了
+const PHOTO_MS = DEMO ? 20000 : 5000;
+const LIVE_MS = DEMO ? 20000 : 8000;
 const HEADER_ZONE = 110; // 頂部（進度條＋頭像列）不算點擊換張
 
 type Slide = { key: string; kind: "photo"; post: FeedPost } | { key: string; kind: "live"; session: TaskSession };

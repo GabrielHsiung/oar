@@ -241,7 +241,7 @@ function StepName({ d, set, accent }: StepProps) {
         {tr("roomCreate.pickANameEveryoneWill")}
       </Text>
       <View style={{ marginTop: 16 }}>
-        <Field value={d.name} onChangeText={(name) => set({ name })} placeholder={tr("roomCreate.eGBibleStudyGroup")} maxLength={NAME_MAX} counter={d.name.length} big autoFocus returnKeyType="done" accessibilityLabel={tr("roomCreate.journeyName")} testID="create-name" />
+        <Field value={d.name} onChangeText={(name) => set({ name })} placeholder={tr("roomCreate.eGBibleStudyGroup")} maxLength={NAME_MAX} counter={d.name.length} big autoFocus={!d.name} returnKeyType="done" accessibilityLabel={tr("roomCreate.journeyName")} testID="create-name" />
       </View>
       <SectionLabel style={{ marginTop: 28 }}>{tr("roomCreate.cover")}</SectionLabel>
       <View style={styles.covers}>

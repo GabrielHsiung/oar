@@ -54,7 +54,7 @@ name: 13 返回鍵
     id: "rooms-join"
 - extendedWaitUntil:
     visible:
-      id: "join-input"
+      id: "join-submit"
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 1500

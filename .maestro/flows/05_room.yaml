@@ -26,12 +26,11 @@ name: 05 房間
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 05_room_tasks
-- scrollUntilVisible:
-    element:
-      id: "tasks-add"
-    direction: DOWN
-    centerElement: true
-    timeout: 8000
+- swipe:
+    direction: UP
+    duration: 700
+- waitForAnimationToEnd:
+    timeout: 1500
 - tapOn:
     id: "tasks-add"
 - waitForAnimationToEnd:
@@ -91,12 +90,11 @@ name: 05 房間
     direction: UP
     duration: 600
 - takeScreenshot: 05_room_progress_scrolled
-- scrollUntilVisible:
-    element:
-      id: "progress-summary"
-    direction: DOWN
-    centerElement: true
-    timeout: 8000
+- swipe:
+    direction: UP
+    duration: 700
+- waitForAnimationToEnd:
+    timeout: 1500
 - tapOn:
     id: "progress-summary"
 - waitForAnimationToEnd:

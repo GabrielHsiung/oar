@@ -10,6 +10,7 @@ name: 11 介紹頁
       text: "關於拍拍.*"
     direction: DOWN
     timeout: 8000
+- runFlow: ../subflows/nudge-up.yaml
 - tapOn:
     text: "關於拍拍.*"
 - waitForAnimationToEnd:
