@@ -21,4 +21,8 @@ export const onboarding = {
   room1: "早起跑步",
   room2: "每天讀一點",
   knock: "叩叩！今天拍了嗎？",
+  cheerWho: "小華",
+  cheerFrom: "小明",
+  cheerCap: "跑完 5 公里了 🏃",
+  cheerComment: "太強了！明天一起 💪",
 };

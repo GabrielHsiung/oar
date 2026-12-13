@@ -95,3 +95,13 @@
 `me-photo-<i>`、`photos-photo-<i>`、`photos-back`、`viewer-page-<i>`、`viewer-close`、`viewer-more`、`viewer-swap`、`viewer-comments`、`viewer-menu`、`viewer-menu-comments|room|delete`、`own-post-sheet`、`own-post-cancel`、`own-post-delete`；
 `explore-search`、`explore-filter-<key>`、`explore-room-<id>`、`explore-create`。
 **拿掉的**：`moments-handle`（改點 `tab-feed`）、`room-picker`（改點 `camera-room-<id>`／`camera-room-add`）。`story-me`／`story-friend` 現在在動態分頁。
+
+## 10. E2E 回饋修正（2026-12-13，run 49067005723）
+- **返回鍵把 App 丟到背景**：`app.config.ts` 的 `android.predictiveBackGestureEnabled` 改回 `false`（打開時 Android 13+ 返回事件不進 `onBackPressed`，RN BackHandler／導覽收不到，系統直接把 App 移到背景）。建房精靈第 2、3 步返回＝上一步、第 1 步有輸入＝先問要不要離開；加入的預覽返回＝回到輸入邀請碼。新增 `13_back` 流程逐層按返回鍵驗證。
+- **旅程牆拍立得重疊**：拿掉 FlashList masonry（估計高度＋aspectRatio 量不準），改成兩個一般的直向 flex 欄；探索的欄位 `alignItems: flex-start`。
+- **動態頂列透出內容**：頂列改成疊在列表上面的不透明層（zIndex），捲動時大標題淡出、置中小標題淡入、下緣細線出現。
+- **建房封面空白**：封面格用螢幕寬算出像素寬高（百分比寬＋aspectRatio 在換行列裡算成 0 高）；房間設定的封面面板同樣修正。
+- **房間浮動「拍一張」**：內容底部留 FAB 高度＋間距；往下捲收起、往上捲／到頂／到底出現。
+- **介紹頁第 4 頁**：朋友的貼文拍立得（❤️ 💬 😊）＋飄起來的表情＋朋友留言泡泡＋「叩叩」＋拍手海豹。
+- **小螢幕**：快門列 104→120（快門下緣不再壓到分頁列）；Plus 捲過主視覺後狀態列後面補深色底。
+- 新 testID：`create-step-<n>`、`create-name`、`create-cover-<key>`、`create-cover-photo`、`create-next`、`create-back`、`create-close`、`create-submit`、`create-template-<id>`、`create-main-title`、`create-share`、`create-enter-room`；`join-input`、`join-submit`、`join-preview`、`join-confirm`、`join-change`、`join-success`、`join-go-room`、`join-snap`、`join-close`；`room-back`、`room-menu`、`room-members`、`room-snap`、`tasks-add`、`progress-summary`；`story-heart`；`reaction-emoji-<i>`；`room-preview`；`feed-header`；`rooms-wall`。

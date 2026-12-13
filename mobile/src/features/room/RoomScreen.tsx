@@ -64,6 +64,9 @@ const COVER = 180;
 const INFO = 108;
 const TABS_H = 60;
 const COLLAPSE_AT = 120;
+/** 浮動「拍一張」的高度與離底距離：內容底部要留這麼多空間（＋手勢列）才不會被它蓋住 */
+const FAB_H = 52;
+const FAB_GAP = 18;
 
 /** 回相機並預選這個房間（RN-UX §2.3：/(tabs)?room=<id>） */
 export function snapInRoom(roomId: string, taskId?: string) {
@@ -107,9 +110,32 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
   const chatSV = useSharedValue(initialTab === "chat" ? 1 : 0);
   const saved = useRef<Partial<Record<RoomTab, number>>>({});
 
+  // 浮動「拍一張」：往下捲（看內容）時收起、往上捲或回到頂端時出現（像 Gmail／IG 的浮動鈕），UI 執行緒
+  const fabShown = useSharedValue(1);
+  const lastY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
-    scrollY.value = e.contentOffset.y;
+    const y = e.contentOffset.y;
+    const dy = y - lastY.value;
+    const atEnd = y + e.layoutMeasurement.height >= e.contentSize.height - 24;
+    let want = fabShown.value;
+    if (y < 40 || atEnd) want = 1;
+    else if (dy > 6) want = 0;
+    else if (dy < -6) want = 1;
+    if (Math.abs(dy) > 6 || y < 40 || atEnd) lastY.value = y;
+    if (want !== fabShown.value) fabShown.value = want;
+    scrollY.value = y;
   });
+  const fabAnim = useSharedValue(1);
+  useAnimatedReaction(
+    () => fabShown.value,
+    (v, prev) => {
+      if (v !== prev) fabAnim.value = withTiming(v, { duration: dur.fast });
+    },
+  );
+  const fabStyle = useAnimatedStyle(() => ({
+    opacity: fabAnim.value,
+    transform: [{ translateY: (1 - fabAnim.value) * (FAB_H + 40) }, { scale: 0.9 + 0.1 * fabAnim.value }],
+  }));
 
   useAnimatedReaction(
     () => chatSV.value > 0.5 || scrollY.value > COLLAPSE_AT,
@@ -205,7 +231,7 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
         keyboardShouldPersistTaps="handled"
         style={scrollHide}
         pointerEvents={tab === "chat" ? "none" : "auto"}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + FAB_GAP + FAB_H + 24 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} progressViewOffset={barH} progressBackgroundColor={c.surface} />
         }
@@ -221,7 +247,7 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
               {room.name}
             </Text>
             <View style={styles.infoRow}>
-              <PressableScale haptic="light" onPress={goSettings} style={styles.stack} accessibilityLabel={tr("room.members", { count: members.length })}>
+              <PressableScale haptic="light" onPress={goSettings} style={styles.stack} testID="room-members" accessibilityLabel={tr("room.members", { count: members.length })}>
                 {members.slice(0, 5).map((m, i) => (
                   <Avatar key={m.userId} profile={m.profile} size={28} ring={colors.bg} style={i ? { marginLeft: -9 } : undefined} />
                 ))}
@@ -289,7 +315,7 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
       {/* 頂列（返回、房名、⋯） */}
       <View style={[styles.bar, { height: barH, paddingTop: insets.top }]} pointerEvents="box-none">
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }, barBg]} />
-        <RoundIcon onPress={goBack} label={tr("common.back")}>
+        <RoundIcon onPress={goBack} label={tr("common.back")} testID="room-back">
           <ChevronLeft size={24} color={c.text} strokeWidth={2.4} />
         </RoundIcon>
         <Animated.View style={[styles.barTitle, titleStyle]} pointerEvents="none">
@@ -297,15 +323,15 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
             {room.name}
           </Text>
         </Animated.View>
-        <RoundIcon onPress={() => setMoreOpen(true)} label={tr("room.roomMenu")}>
+        <RoundIcon onPress={() => setMoreOpen(true)} label={tr("room.roomMenu")} testID="room-menu">
           <Ellipsis size={22} color={c.text} strokeWidth={2.4} />
         </RoundIcon>
       </View>
 
       {/* 拍一張 */}
       {active && (tab === "home" || tab === "tasks") && (
-        <Animated.View entering={FadeIn.duration(dur.fast)} style={[styles.fab, { bottom: insets.bottom + 18 }]}>
-          <PressableScale haptic="medium" onPress={onSnap} accessibilityLabel={tr("room.snapOne")} style={[styles.fabBtn, { backgroundColor: colors.primary }, shadow("float", colors.primaryStrong)]}>
+        <Animated.View entering={FadeIn.duration(dur.fast)} style={[styles.fab, { bottom: insets.bottom + FAB_GAP }, fabStyle]}>
+          <PressableScale haptic="medium" onPress={onSnap} accessibilityLabel={tr("room.snapOne")} testID="room-snap" style={[styles.fabBtn, { backgroundColor: colors.primary }, shadow("float", colors.primaryStrong)]}>
             <Camera size={22} color="#fff" strokeWidth={2.4} />
             <Text variant="bodyStrong" style={{ color: "#fff" }}>
               {tr("room.snapOne")}
@@ -340,10 +366,10 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
   );
 }
 
-function RoundIcon({ onPress, label, children }: { onPress: () => void; label: string; children: ReactNode }) {
+function RoundIcon({ onPress, label, children, testID }: { onPress: () => void; label: string; children: ReactNode; testID?: string }) {
   const { c } = useTheme();
   return (
-    <PressableScale haptic="light" onPress={onPress} hitSlop={6} accessibilityLabel={label} style={[styles.roundIcon, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+    <PressableScale haptic="light" onPress={onPress} hitSlop={6} accessibilityLabel={label} testID={testID} style={[styles.roundIcon, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
       {children}
     </PressableScale>
   );
@@ -414,6 +440,6 @@ const styles = StyleSheet.create({
   barTitle: { position: "absolute", left: 64, right: 64, bottom: 0, height: 52, alignItems: "center", justifyContent: "center" },
   roundIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   fab: { position: "absolute", right: 18 },
-  fabBtn: { flexDirection: "row", alignItems: "center", gap: 8, height: 52, paddingHorizontal: 20, borderRadius: radii.pill },
+  fabBtn: { flexDirection: "row", alignItems: "center", gap: 8, height: FAB_H, paddingHorizontal: 20, borderRadius: radii.pill },
   menuRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 16, borderRadius: radii.lg },
 });

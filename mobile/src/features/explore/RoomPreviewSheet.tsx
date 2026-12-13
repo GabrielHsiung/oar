@@ -122,7 +122,7 @@ export const RoomPreviewSheet = memo(function RoomPreviewSheet({
   const sticker = room && status !== "open" ? STATUS_STICKER[status] : null;
 
   return (
-    <ScrollSheet open={open && !!room} onClose={onClose} footer={footer}>
+    <ScrollSheet open={open && !!room} onClose={onClose} footer={footer} testID="room-preview">
       {room && (
         <View>
           <View style={[styles.cover, shadow("card", c.shadow)]}>

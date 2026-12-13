@@ -239,7 +239,7 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
             <TaskCard key={t.id} m={model(t)} h={handlers} accent={accent} offsetMs={offsetMs} stateRef={itemDone} />
           ))}
           {!readOnly && (
-            <PressableScale haptic="light" scaleTo={0.98} onPress={() => setForm({ task: null })} style={[styles.add, { borderColor: accent }]} accessibilityLabel={tr("roomTasks.addTask")}>
+            <PressableScale haptic="light" scaleTo={0.98} onPress={() => setForm({ task: null })} style={[styles.add, { borderColor: accent }]} accessibilityLabel={tr("roomTasks.addTask")} testID="tasks-add">
               <Plus size={20} color={accent} strokeWidth={2.6} />
               <Text variant="bodyStrong" style={{ color: accent }}>
                 {tr("roomTasks.addTask")}

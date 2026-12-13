@@ -46,12 +46,13 @@ export const ReactionPickerSheet = memo(function ReactionPickerSheet({
         {tr("social.pickAnEmoji")}
       </Text>
       <View style={styles.grid}>
-        {ALL_EMOJIS.map((e) => (
+        {ALL_EMOJIS.map((e, i) => (
           <PressableScale
             key={e}
             haptic="light"
             scaleTo={0.8}
             onPress={() => pick(e)}
+            testID={`reaction-emoji-${i}`}
             accessibilityLabel={tr("social.reactWith2", { e })}
             style={[styles.cell, mine === e && { backgroundColor: palette.coral100 }]}
           >

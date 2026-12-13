@@ -61,11 +61,11 @@ name: 04 旅程頁
     id: "tab-rooms"
     optional: true
 - tapOn:
-    id: "rooms-room-room-run"
+    id: "rooms-room-room-web"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2500
-- takeScreenshot: 04_room_run
+- takeScreenshot: 04_room_web
 - runFlow: ../subflows/back.yaml
 - tapOn:
     id: "tab-rooms"
@@ -86,16 +86,16 @@ name: 04 旅程頁
 - takeScreenshot: 04_rooms_ended_expanded
 - scrollUntilVisible:
     element:
-      id: "rooms-room-room-web"
+      id: "rooms-room-room-run"
     direction: DOWN
     timeout: 6000
     optional: true
 - tapOn:
-    id: "rooms-room-room-web"
+    id: "rooms-room-room-run"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2500
-- takeScreenshot: 04_room_web_ended
+- takeScreenshot: 04_room_run_ended
 - runFlow: ../subflows/back.yaml
 - tapOn:
     id: "tab-rooms"

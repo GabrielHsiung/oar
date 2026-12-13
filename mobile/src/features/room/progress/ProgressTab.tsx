@@ -135,7 +135,7 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
   return (
     <View style={{ paddingTop: 12 }}>
       {room.status !== "active" && (
-        <PressableScale haptic="light" onPress={() => router.push({ pathname: "/room/[roomId]/summary", params: { roomId: room.id } } as Href)} style={[styles.card, { backgroundColor: palette.leaf50 }]} accessibilityLabel={tr("roomProgress.seeWhatTheJourneyAchieved")}>
+        <PressableScale haptic="light" onPress={() => router.push({ pathname: "/room/[roomId]/summary", params: { roomId: room.id } } as Href)} style={[styles.card, { backgroundColor: palette.leaf50 }]} accessibilityLabel={tr("roomProgress.seeWhatTheJourneyAchieved")} testID="progress-summary">
           <Text variant="bodyStrong" style={{ color: palette.leaf600 }}>
             {tr("roomProgress.journeyCompleteSeeTheResults")}
           </Text>

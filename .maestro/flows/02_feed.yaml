@@ -17,33 +17,36 @@ name: 02 動態
 - takeScreenshot: 02_feed_double_tap_like
 - waitForAnimationToEnd:
     timeout: 2000
-# 愛心鈕
+# 愛心鈕（小螢幕上第一篇的動作列在分頁列下面：先捲到畫面中間再點）
+- scrollUntilVisible:
+    element:
+      id: "feed-post-.*-like"
+    direction: DOWN
+    centerElement: true
+    timeout: 6000
 - tapOn:
     id: "feed-post-.*-like"
     index: 0
-    optional: true
 - takeScreenshot: 02_feed_like_button
 
 # 表情面板
 - tapOn:
     id: "feed-post-.*-emoji"
     index: 0
-    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "reaction-picker"
+    timeout: 4000
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 02_feed_emoji_picker
-- runFlow:
-    when:
-      visible:
-        id: "reaction-picker"
-    commands:
-      - tapOn:
-          text: "回應 .*"
-          index: 0
-          optional: true
-      - waitForAnimationToEnd:
-          timeout: 1500
-      - takeScreenshot: 02_feed_emoji_picked
+# 選一個表情（選完面板自己關）
+- tapOn:
+    id: "reaction-emoji-.*"
+    index: 1
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 02_feed_emoji_picked
 - runFlow:
     when:
       visible:
@@ -80,7 +83,6 @@ name: 02 動態
       - tapOn:
           id: "comments-input"
       - inputText: "So nice!"
-      - hideKeyboard
       - tapOn:
           id: "comments-send"
       - takeScreenshot: 02_comments_sent
@@ -104,17 +106,18 @@ name: 02 動態
         id: "tab-feed"
     file: ../subflows/sheet-close.yaml
 
-# 出發照／抵達照切換
+# 出發照／抵達照切換（計時紀錄的貼文左上角小圖）
 - scrollUntilVisible:
     element:
       id: "feed-post-.*-swap"
     direction: DOWN
-    timeout: 10000
-    optional: true
+    centerElement: true
+    timeout: 15000
 - tapOn:
     id: "feed-post-.*-swap"
     index: 0
-    optional: true
+- waitForAnimationToEnd:
+    timeout: 1500
 - takeScreenshot: 02_feed_swap_photo
 
 # 捲動

@@ -6,7 +6,7 @@
  * 每個開關按下就存（樂觀），Toast 說存了什麼。
  */
 import { useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router, type Href } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -125,6 +125,10 @@ function Toggle({ on, accent }: { on: boolean; accent: string }) {
 }
 
 function Body({ room, accent }: { room: Room; accent: string }) {
+  // 封面面板的 3 欄格子：寬度用螢幕寬算（百分比寬＋aspectRatio 在換行列裡會算成 0 高）
+  const { width: winW } = useWindowDimensions();
+  const coverW = Math.floor((winW - 44 - 20) / 3);
+  const coverH = Math.round(coverW / 1.5);
   const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
@@ -365,7 +369,7 @@ function Body({ room, accent }: { room: Room; accent: string }) {
                 }}
                 accessibilityLabel={COVER_LABEL[k]}
                 accessibilityState={{ selected: on }}
-                style={[styles.coverTile, { borderColor: on ? accent : "transparent" }]}
+                style={[styles.coverTile, { width: coverW, height: coverH, borderColor: on ? accent : "transparent" }]}
               >
                 <CoverIllustration cover={k} theme={room.theme} iconSize={28} style={{ borderRadius: 10 }} />
                 {on && (
@@ -519,7 +523,7 @@ const styles = StyleSheet.create({
   member: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 16 },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radii.pill },
   covers: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14 },
-  coverTile: { width: "31%", aspectRatio: 1.5, borderRadius: 12, borderWidth: 3, overflow: "hidden" },
+  coverTile: { borderRadius: 12, borderWidth: 3, overflow: "hidden" },
   coverCheck: { position: "absolute", right: 6, top: 6, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   theme: { width: 84, height: 96, borderRadius: radii.lg, borderWidth: 2, alignItems: "center", justifyContent: "center", gap: 6 },
   themeSwatch: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },

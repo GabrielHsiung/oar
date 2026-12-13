@@ -441,7 +441,7 @@ export function StoryViewer({ startUserId }: { startUserId: string }) {
                   <View style={{ flex: 1 }} />
                 )}
                 {post && (
-                  <PressableScale haptic={false} scaleTo={0.8} onPress={heart} hitSlop={6} style={styles.iconBtn} accessibilityLabel={mineHeart ? tr("stories.takeBackHeart") : tr("stories.sendAHeart")}>
+                  <PressableScale haptic={false} scaleTo={0.8} onPress={heart} hitSlop={6} style={styles.iconBtn} testID="story-heart" accessibilityLabel={mineHeart ? tr("stories.takeBackHeart") : tr("stories.sendAHeart")}>
                     <Heart size={26} strokeWidth={2.2} color={mineHeart ? palette.coral400 : palette.white} fill={mineHeart ? palette.coral400 : "transparent"} />
                   </PressableScale>
                 )}

@@ -6,11 +6,11 @@
  * 效能：卡片 memo＋穩定化資料（useFeedItems）；每頁 30 筆，onEndReachedThreshold 0.5；圖片 expo-image。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { router, useIsFocused, type Href } from "expo-router";
 import { FlashList } from "@shopify/flash-list";
 import { useNetInfo } from "@react-native-community/netinfo";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import Animated, { Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { CloudOff } from "lucide-react-native";
@@ -45,6 +45,8 @@ import { FEED_SEEN_KEY } from "./seen";
 import { useT } from "@/i18n";
 
 const PAGE = 30;
+/** 頂列（不含狀態列）高度：大標題在裡面，往上捲時收成置中的小標題（iOS large title 的樣子） */
+const BAR_H = 52;
 export { FEED_SEEN_KEY } from "./seen";
 
 /** initialRoomId：從房間「看全部 ›」進來時先篩選那個房間 */
@@ -140,34 +142,44 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
 
   const close = useCallback(() => router.navigate("/" as Href), []);
 
+  /* ───────── 頂列：不透明底、永遠在最上層；捲動時大標題往上淡出、置中小標題淡入、下緣細線出現 ───────── */
+  const headerH = insets.top + BAR_H;
+  const scrollY = useSharedValue(0);
+  const onListScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollY.value = e.nativeEvent.contentOffset.y;
+  }, [scrollY]);
+  const bigTitle = useAnimatedStyle(() => {
+    const y = scrollY.value;
+    return {
+      opacity: interpolate(y, [0, 30], [1, 0], Extrapolation.CLAMP),
+      transform: [
+        { translateY: interpolate(y, [-80, 0, 40], [6, 0, -10], Extrapolation.CLAMP) },
+        { scale: interpolate(y, [-80, 0], [1.08, 1], Extrapolation.CLAMP) },
+      ],
+    };
+  });
+  const smallTitle = useAnimatedStyle(() => {
+    const y = scrollY.value;
+    return {
+      opacity: interpolate(y, [22, 44], [0, 1], Extrapolation.CLAMP),
+      transform: [{ translateY: interpolate(y, [22, 44], [6, 0], Extrapolation.CLAMP) }],
+    };
+  });
+  const hairline = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [0, 24], [0, 1], Extrapolation.CLAMP) }));
+
   const offline = net.isConnected === false;
   const empty = !loading && items.length === 0;
   const moreAuthor = more ? (more.author?.displayName ?? tr("common.members")) : "";
 
   return (
-    <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top }]}>
+    <View style={[styles.root, { backgroundColor: c.bg }]}>
       <StatusBar style="dark" />
-      {/* 頂部 */}
-      <View style={styles.top}>
-        <Text variant="title" accessibilityRole="header">
-          {tr("nav.feed")}
-        </Text>
-      </View>
-      {offline && (
-        <Animated.View entering={FadeIn.duration(dur.fast)} exiting={FadeOut.duration(dur.fast)} style={[styles.offline, { backgroundColor: c.surfaceMuted }]}>
-          <CloudOff size={14} color={c.textMuted} />
-          <Text variant="caption" color="textMuted">
-            {tr("feed.offlineShowingPhotosFromLast")}
-          </Text>
-        </Animated.View>
-      )}
-
       {loading ? (
-        <View style={styles.pad}>
+        <View style={[styles.pad, { paddingTop: headerH + 8 }]}>
           <FeedSkeleton width={width - 32} />
         </View>
       ) : (
-        <PullToRefresh onRefresh={onRefresh}>
+        <PullToRefresh onRefresh={onRefresh} topInset={headerH} onScroll={onListScroll}>
           {(scroll) => (
             <FlashList
               {...scroll}
@@ -179,6 +191,16 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
               contentContainerStyle={{ paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 24 }}
               ListHeaderComponent={
                 <View>
+                  {/* 頂列底下的位置（頂列是疊在列表上面的不透明層） */}
+                  <View style={{ height: headerH }} />
+                  {offline && (
+                    <Animated.View entering={FadeIn.duration(dur.fast)} exiting={FadeOut.duration(dur.fast)} style={[styles.offline, { backgroundColor: c.surfaceMuted }]}>
+                      <CloudOff size={14} color={c.textMuted} />
+                      <Text variant="caption" color="textMuted">
+                        {tr("feed.offlineShowingPhotosFromLast")}
+                      </Text>
+                    </Animated.View>
+                  )}
                   <View style={[styles.stories, { borderBottomColor: c.line }]}>
                     <StoriesRow height={96} onPressMe={close} />
                   </View>
@@ -197,6 +219,19 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
           )}
         </PullToRefresh>
       )}
+
+      {/* 頂列：在列表上面（zIndex／elevation），底色不透明，捲上去的內容不會透出來 */}
+      <View style={[styles.bar, { height: headerH, paddingTop: insets.top, backgroundColor: c.bg }]} testID="feed-header">
+        <Animated.View style={[styles.bigTitle, bigTitle]}>
+          <Text variant="title" accessibilityRole="header">
+            {tr("nav.feed")}
+          </Text>
+        </Animated.View>
+        <Animated.View style={[styles.smallTitle, { top: insets.top }, smallTitle]} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <Text variant="bodyStrong">{tr("nav.feed")}</Text>
+        </Animated.View>
+        <Animated.View style={[styles.hairline, { backgroundColor: c.line }, hairline]} />
+      </View>
 
       <UndoBar />
 
@@ -251,7 +286,10 @@ function End({ onShoot }: { onShoot: () => void }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  top: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 6 },
+  bar: { position: "absolute", left: 0, right: 0, top: 0, zIndex: 10, overflow: "hidden" },
+  bigTitle: { flex: 1, justifyContent: "center", paddingHorizontal: 18, transformOrigin: "left center" },
+  smallTitle: { position: "absolute", left: 0, right: 0, height: BAR_H, alignItems: "center", justifyContent: "center" },
+  hairline: { position: "absolute", left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
   stories: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 4 },
   offline: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 28, marginHorizontal: 16, borderRadius: radii.pill, marginBottom: 4 },
   pad: { paddingHorizontal: 16, paddingTop: 8 },

@@ -284,8 +284,8 @@ const styles = StyleSheet.create({
   chip: { height: 36, paddingHorizontal: 14, borderRadius: radii.pill, alignItems: "center", justifyContent: "center" },
   limit: { marginHorizontal: space.md, marginTop: 12, padding: 12, borderRadius: radii.lg, flexDirection: "row", alignItems: "center", gap: 10 },
   count: { paddingHorizontal: space.page, marginTop: 14 },
-  cols: { flexDirection: "row", paddingHorizontal: space.md, marginTop: 4 },
-  col: { flex: 1 },
+  cols: { flexDirection: "row", alignItems: "flex-start", paddingHorizontal: space.md, marginTop: 4 },
+  col: { flex: 1, minWidth: 0 },
   own: { marginHorizontal: space.md + 8, marginTop: 8, padding: 14, borderRadius: radii.card, flexDirection: "row", alignItems: "center", gap: 12 },
   empty: { alignItems: "center", paddingTop: 40, paddingHorizontal: space.xl },
 });

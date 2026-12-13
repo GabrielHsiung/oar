@@ -63,6 +63,9 @@ export default function PlusScreen() {
     ],
   }));
 
+  // 捲過主視覺後，狀態列後面補一條深色底（內容不會從時間／電量圖示底下透出來）
+  const statusScrim = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [HERO_H - 60, HERO_H - 10], [0, 1], Extrapolation.CLAMP) }));
+
   const buy = async () => {
     setBusy(true);
     const r = await purchasePlus(period);
@@ -233,6 +236,8 @@ export default function PlusScreen() {
         </View>
       </Animated.ScrollView>
 
+      <Animated.View pointerEvents="none" style={[styles.statusScrim, { height: insets.top }, statusScrim]} />
+
       {/* 關閉 */}
       <PressableScale onPress={close} haptic="select" hitSlop={8} accessibilityLabel={tr("common.off")} style={[styles.close, { top: insets.top + 10 }]}>
         <X size={20} color="#fff" strokeWidth={2.6} />
@@ -320,6 +325,7 @@ function Cell({ v, strong }: { v: string | boolean; strong?: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  statusScrim: { position: "absolute", left: 0, right: 0, top: 0, backgroundColor: palette.ink900 },
   root: { flex: 1 },
   hero: { overflow: "hidden", borderBottomLeftRadius: 36, borderBottomRightRadius: 36 },
   heroInner: { flex: 1, alignItems: "center", justifyContent: "flex-end", paddingBottom: 26, paddingHorizontal: 24 },

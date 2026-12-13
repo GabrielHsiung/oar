@@ -28,13 +28,12 @@ name: 05 房間
 - takeScreenshot: 05_room_tasks
 - scrollUntilVisible:
     element:
-      text: "加任務"
+      id: "tasks-add"
     direction: DOWN
-    timeout: 6000
-    optional: true
+    centerElement: true
+    timeout: 8000
 - tapOn:
-    text: "加任務"
-    optional: true
+    id: "tasks-add"
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 05_task_form
@@ -46,7 +45,6 @@ name: 05 房間
       - tapOn:
           text: "任務名稱"
       - inputText: "Stretching"
-      - hideKeyboard
       - takeScreenshot: 05_task_form_filled
       - scrollUntilVisible:
           element:
@@ -76,7 +74,6 @@ name: 05 房間
     text: "輸入訊息|說點什麼.*"
     optional: true
 - inputText: "Hello from the e2e test"
-- hideKeyboard
 - tapOn:
     text: "送出"
     optional: true
@@ -94,9 +91,14 @@ name: 05 房間
     direction: UP
     duration: 600
 - takeScreenshot: 05_room_progress_scrolled
+- scrollUntilVisible:
+    element:
+      id: "progress-summary"
+    direction: DOWN
+    centerElement: true
+    timeout: 8000
 - tapOn:
-    text: "看旅程成果"
-    optional: true
+    id: "progress-summary"
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 05_room_summary
@@ -111,7 +113,7 @@ name: 05 房間
 
 # 房間選單 → 設定
 - tapOn:
-    text: "房間選單"
+    id: "room-menu"
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 05_room_menu
@@ -133,8 +135,7 @@ name: 05 房間
 
 # 房間選單 → 我們的初衷
 - tapOn:
-    text: "房間選單"
-    optional: true
+    id: "room-menu"
 - tapOn:
     text: "我們的初衷"
     optional: true
@@ -145,29 +146,55 @@ name: 05 房間
 
 # 房間選單 → 邀請朋友
 - tapOn:
-    text: "房間選單"
-    optional: true
+    id: "room-menu"
 - tapOn:
     text: "邀請朋友"
     optional: true
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 05_room_invite
-- runFlow: ../subflows/back.yaml
+# 系統分享面板（另一個 App 的畫面）：點上面空白處關掉
+- runFlow:
+    when:
+      notVisible:
+        id: "room-menu"
+    commands:
+      - tapOn:
+          point: "50%,12%"
+      - waitForAnimationToEnd:
+          timeout: 2000
 
-# 成員（頭像列）、連續天數
+# 成員（頭像列）、連續天數：回到最上面（頭像列在封面下）
+- scrollUntilVisible:
+    element:
+      id: "room-members"
+    direction: UP
+    timeout: 6000
 - tapOn:
-    text: ".* 位成員"
-    optional: true
+    id: "room-members"
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 05_room_members
 - runFlow: ../subflows/back.yaml
 
+# 往下捲時浮動「拍一張」收起、往上捲出現
+- tapOn:
+    id: "tab-home"
+- swipe:
+    direction: UP
+    duration: 700
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 05_room_fab_hidden
+- swipe:
+    direction: DOWN
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 05_room_fab_shown
 # 拍一張（回相機並選好這個房間）
 - tapOn:
-    text: "拍一張"
-    optional: true
+    id: "room-snap"
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 05_room_snap_to_camera

@@ -72,7 +72,9 @@ export const OptionCard = memo(function OptionCard({
   accent,
   locked,
   style,
+  testID,
 }: {
+  testID?: string;
   title: string;
   hint?: string;
   emoji?: string;
@@ -93,6 +95,7 @@ export const OptionCard = memo(function OptionCard({
       accessibilityRole="radio"
       accessibilityState={{ selected: on }}
       accessibilityLabel={`${title}${hint ? tr("room.commaHint", { hint }) : ""}${locked ? tr("room.plus") : ""}`}
+      testID={testID}
       style={[
         styles.option,
         { backgroundColor: on ? a : c.surface, borderColor: on ? a : c.line },

@@ -14,25 +14,36 @@ name: 03 限時動態
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 03_story_open
+# 先送愛心、再關（朋友的限時動態可能只有一張：點右邊就看完自己關了）
 - tapOn:
-    point: "88%,45%"
-- takeScreenshot: 03_story_next
-- tapOn:
-    point: "88%,45%"
-- takeScreenshot: 03_story_next2
-- tapOn:
-    point: "12%,45%"
-- takeScreenshot: 03_story_prev
-- tapOn:
-    text: "送一顆愛心|收回愛心"
-    optional: true
+    id: "story-heart"
 - takeScreenshot: 03_story_heart
 - tapOn:
     id: "story-close"
-    optional: true
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 03_story_closed
+# 再打開一次：點右邊下一張（看完會自己關回動態）
+- tapOn:
+    id: "story-friend"
+    index: 0
+- waitForAnimationToEnd:
+    timeout: 2500
+- tapOn:
+    point: "88%,45%"
+- takeScreenshot: 03_story_next
+- runFlow:
+    when:
+      visible:
+        id: "story-close"
+    commands:
+      - tapOn:
+          point: "12%,45%"
+      - takeScreenshot: 03_story_prev
+      - tapOn:
+          id: "story-close"
+- waitForAnimationToEnd:
+    timeout: 2000
 
 # 第二位朋友
 - tapOn:
@@ -42,9 +53,15 @@ name: 03 限時動態
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 03_story_friend2
-- tapOn:
-    id: "story-close"
-    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "story-close"
+    commands:
+      - tapOn:
+          id: "story-close"
+      - waitForAnimationToEnd:
+          timeout: 2000
 
 # 自己
 - tapOn:
@@ -55,6 +72,8 @@ name: 03 限時動態
 - takeScreenshot: 03_story_me
 - runFlow:
     when:
-      notVisible:
-        id: "tab-feed"
-    file: ../subflows/back.yaml
+      visible:
+        id: "story-close"
+    commands:
+      - tapOn:
+          id: "story-close"

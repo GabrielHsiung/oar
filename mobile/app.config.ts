@@ -58,7 +58,10 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
         backgroundImage: "./assets/adaptive-background.png",
         monochromeImage: "./assets/adaptive-monochrome.png",
       },
-      predictiveBackGestureEnabled: true,
+      // 預測返回（enableOnBackInvokedCallback）關掉：打開時 Android 13+ 的返回鍵不會進到 Activity.onBackPressed，
+      // RN 的 BackHandler／react-navigation 收不到 → 系統預設把整個 App 丟到背景（E2E 實測：關鍵盤、離開建房／加入 modal 都會跳回桌面）。
+      // 關掉後返回鍵照原生順序：鍵盤 → 面板（Modal onRequestClose）→ 畫面自己的 BackHandler（精靈上一步）→ 導覽 pop → 根分頁才離開。
+      predictiveBackGestureEnabled: false,
       ...(googleServicesFile ? { googleServicesFile } : {}),
       // 邀請連結 https://<網頁>/join?code=… 用 App 打開（app.paipai.social://join?code=… 由 scheme 處理）。
       // 沒有 autoVerify（網站還沒放 assetlinks.json）：第一次會問要用 App 還是瀏覽器開。

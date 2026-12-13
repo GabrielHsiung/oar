@@ -177,31 +177,79 @@ export const RoomsArt = memo(function RoomsArt({ width }: { width: number }) {
   );
 });
 
-/** 4：朋友的限時動態環＋表情＋「叩叩」 */
+/** 小頭像（字＋底色；有限時動態時外面一圈黃環） */
+function Face({ who, tone, size, ring }: { who: string; tone: string; size: number; ring?: boolean }) {
+  const inner = (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: tone, alignItems: "center", justifyContent: "center" }}>
+      <RNText style={{ fontSize: size * 0.45, fontWeight: "800", color: palette.ink700 }}>{Array.from(who)[0]}</RNText>
+    </View>
+  );
+  if (!ring) return inner;
+  return <View style={{ padding: 2, borderRadius: size, borderWidth: 2, borderColor: palette.sun400, backgroundColor: palette.white }}>{inner}</View>;
+}
+
+/** 4：朋友的貼文拍立得（愛心＋留言）＋飄起來的表情＋「叩叩」泡泡＋拍手的海豹 */
 export const CheerArt = memo(function CheerArt({ width }: { width: number }) {
   const { tr } = useT();
   const w = Math.min(width, 360);
-  const ring = w * 0.19;
-  const people = [palette.sun400, palette.coral400, palette.leaf500, palette.sea400];
+  const card = w * 0.6;
+  const photo = card - 16;
   return (
-    <View style={{ width: w, height: w * 0.9, alignItems: "center" }}>
-      <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
-        {people.map((bg, i) => (
-          <Float key={i} delay={i * 250} amp={4}>
-            <View style={[styles.storyRing, { width: ring, height: ring, borderRadius: ring, borderColor: i === 3 ? palette.ink300 : palette.sun400, borderStyle: i === 3 ? "dashed" : "solid" }]}>
-              <View style={{ width: ring - 12, height: ring - 12, borderRadius: ring, backgroundColor: bg, opacity: i === 3 ? 0.5 : 1 }} />
+    <View style={{ width: w, height: w * 0.95 }}>
+      {/* 朋友的貼文：頭列 → 照片 → ❤️ 💬 😊 */}
+      <Float delay={0} amp={5} style={{ position: "absolute", left: w * 0.04, top: 10 }}>
+        <View style={[styles.post, { width: card, transform: [{ rotate: "-5deg" }] }, shadow("float", palette.sea700)]}>
+          <View style={styles.postHead}>
+            <Face who={tr("onboarding.cheerWho")} tone={palette.leaf100} size={22} ring />
+            <Text variant="micro" numberOfLines={1} style={{ color: palette.ink900, fontWeight: "800", flex: 1 }}>
+              {tr("onboarding.cheerWho")}
+            </Text>
+          </View>
+          <View style={[styles.photo, { height: photo * 0.86 }]}>
+            <CoverIllustration cover="run" iconSize={photo * 0.26} />
+            <View style={styles.caption}>
+              <Text variant="micro" numberOfLines={1} align="center" style={{ color: palette.white, fontWeight: "800", fontSize: 12 }}>
+                {tr("onboarding.cheerCap")}
+              </Text>
             </View>
-          </Float>
-        ))}
-      </View>
-      <Float delay={400} amp={7} style={{ position: "absolute", left: w * 0.04, top: w * 0.32 }}>
+          </View>
+          <View style={styles.postActions}>
+            <RNText style={styles.postIcon}>❤️</RNText>
+            <RNText style={styles.postIcon}>💬</RNText>
+            <RNText style={styles.postIcon}>😊</RNText>
+            <View style={{ flex: 1 }} />
+            <Text variant="micro" tabular style={{ color: palette.coral700, fontWeight: "800" }}>
+              ❤️ 12
+            </Text>
+          </View>
+        </View>
+      </Float>
+
+      {/* 表情一顆顆飄起來 */}
+      <Float delay={300} amp={9} style={{ position: "absolute", right: w * 0.05, top: 0 }}>
         <Bubble>❤️ 🔥 👏</Bubble>
       </Float>
-      <Float delay={900} amp={7} style={{ position: "absolute", right: w * 0.04, top: w * 0.4 }}>
+      <Float delay={700} amp={12} style={{ position: "absolute", right: w * 0.3, top: w * 0.13 }}>
+        <RNText style={{ fontSize: 26 }}>❤️</RNText>
+      </Float>
+
+      {/* 朋友的留言 */}
+      <Float delay={500} amp={6} style={{ position: "absolute", right: 0, top: w * 0.27, maxWidth: w * 0.5 }}>
+        <View style={[styles.comment, shadow("float", palette.sea700)]}>
+          <Face who={tr("onboarding.cheerFrom")} tone={palette.coral100} size={24} />
+          <Text variant="caption" numberOfLines={2} style={{ color: palette.ink900, fontWeight: "700", flexShrink: 1 }}>
+            {tr("onboarding.cheerComment")}
+          </Text>
+        </View>
+        <View style={styles.commentTail} />
+      </Float>
+
+      {/* 叩叩：海豹敲一下還沒拍的朋友 */}
+      <Float delay={1000} amp={6} style={{ position: "absolute", left: w * 0.08, bottom: w * 0.06 }}>
         <Bubble tone="sun">{tr("onboarding.knock")}</Bubble>
       </Float>
-      <View style={{ position: "absolute", bottom: -4 }}>
-        <Mascot mood="happy" size={w * 0.34} />
+      <View style={{ position: "absolute", right: w * 0.06, bottom: -6 }}>
+        <Mascot mood="clap" size={w * 0.3} />
       </View>
     </View>
   );
@@ -224,5 +272,10 @@ const styles = StyleSheet.create({
   streak: { position: "absolute", right: 8, top: 8, backgroundColor: palette.sun100, borderRadius: radii.pill, paddingHorizontal: 8, paddingVertical: 3 },
   tape: { position: "absolute", top: -8, alignSelf: "center", left: "35%", width: "30%", height: 18, backgroundColor: "rgba(255,214,90,0.7)", transform: [{ rotate: "-3deg" }] },
   av: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: "#fffdf8" },
-  storyRing: { borderWidth: 3, alignItems: "center", justifyContent: "center", backgroundColor: palette.white },
+  post: { backgroundColor: "#fffdf8", borderRadius: 22, padding: 8 },
+  postHead: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 2, paddingBottom: 6 },
+  postActions: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4, paddingTop: 8, paddingBottom: 2 },
+  postIcon: { fontSize: 16 },
+  comment: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: palette.white, borderRadius: 18, paddingVertical: 8, paddingLeft: 8, paddingRight: 12 },
+  commentTail: { position: "absolute", left: 18, bottom: -5, width: 12, height: 12, backgroundColor: palette.white, transform: [{ rotate: "45deg" }] },
 });

@@ -8,7 +8,7 @@
  * 超過免費方案房間數：第 4 步前跳 RoomLimitSheet。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { BackHandler, Keyboard, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router, type Href } from "expo-router";
 import { Image } from "expo-image";
 import Animated, { FadeIn, FadeInRight, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
@@ -90,6 +90,29 @@ export function CreateRoomWizard() {
     setStep((s) => s - 1);
   };
 
+  // Android 返回鍵（鍵盤開著時系統會先收鍵盤，不會進到這裡）：第 2、3 步＝上一步；第 1 步有輸入＝先問要不要離開；
+  // 面板開著時由面板自己的 Modal 處理；其他交給導覽（關掉這個 modal，回到底下的分頁）
+  const backRef = useRef<() => boolean>(() => false);
+  backRef.current = () => {
+    if (quit || limit) return false;
+    if (step === 1 || step === 2) {
+      Keyboard.dismiss();
+      haptics.select();
+      setStep((s) => s - 1);
+      return true;
+    }
+    if (step === 0 && hasInput(d)) {
+      Keyboard.dismiss();
+      setQuit(true);
+      return true;
+    }
+    return false;
+  };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => backRef.current());
+    return () => sub.remove();
+  }, []);
+
   const create = async () => {
     if (!state) return;
     if (!canJoinAnotherRoom(state).ok) {
@@ -136,9 +159,9 @@ export function CreateRoomWizard() {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 4 }]}>
+    <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 4 }]} testID={`create-step-${step + 1}`}>
       <View style={styles.top}>
-        <PressableScale haptic="light" onPress={back} accessibilityLabel={step === 0 || step === 3 ? tr("common.off") : tr("roomCreate.back")} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+        <PressableScale haptic="light" onPress={back} testID={step === 0 || step === 3 ? "create-close" : "create-back"} accessibilityLabel={step === 0 || step === 3 ? tr("common.off") : tr("roomCreate.back")} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
           {step === 0 || step === 3 ? <X size={22} color={c.text} /> : <ChevronLeft size={24} color={c.text} />}
         </PressableScale>
         <View style={styles.dots} accessibilityLabel={tr("roomCreate.stepOf4", { v: step + 1 })}>
@@ -147,7 +170,7 @@ export function CreateRoomWizard() {
           ))}
         </View>
         {step > 0 && step < 3 ? (
-          <PressableScale haptic="light" onPress={tryClose} accessibilityLabel={tr("common.off")} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+          <PressableScale haptic="light" onPress={tryClose} testID="create-close" accessibilityLabel={tr("common.off")} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
             <X size={22} color={c.text} />
           </PressableScale>
         ) : (
@@ -168,7 +191,7 @@ export function CreateRoomWizard() {
             </Animated.View>
           </KeyboardAwareScrollView>
           <KeyboardStickyView offset={{ opened: insets.bottom }} style={[styles.footer, { paddingBottom: insets.bottom + 12, backgroundColor: c.bg }]}>
-            <Button title={step === 2 ? tr("roomCreate.createJourney") : tr("roomCreate.next")} onPress={next} busy={busy} />
+            <Button title={step === 2 ? tr("roomCreate.createJourney") : tr("roomCreate.next")} onPress={next} busy={busy} testID={step === 2 ? "create-submit" : "create-next"} />
           </KeyboardStickyView>
         </>
       ) : (
@@ -194,9 +217,17 @@ export function CreateRoomWizard() {
 
 type StepProps = { d: RoomDraft; set: (p: Partial<RoomDraft>) => void; accent: string };
 
+// 封面格：3 欄，寬度用螢幕寬算好（百分比寬＋aspectRatio 在 Fabric 的換行列裡會算成 0 高，只剩框線）
+const COVER_COLS = 3;
+const COVER_GAP = 10;
+const PAGE_PAD = 20;
+
 function StepName({ d, set, accent }: StepProps) {
   const { tr } = useT();
   const { c } = useTheme();
+  const { width } = useWindowDimensions();
+  const tileW = Math.floor((width - PAGE_PAD * 2 - COVER_GAP * (COVER_COLS - 1)) / COVER_COLS);
+  const tileH = Math.round(tileW / 1.4);
   const pick = async () => {
     const uri = await pickCoverPhoto();
     if (uri) {
@@ -210,15 +241,15 @@ function StepName({ d, set, accent }: StepProps) {
         {tr("roomCreate.pickANameEveryoneWill")}
       </Text>
       <View style={{ marginTop: 16 }}>
-        <Field value={d.name} onChangeText={(name) => set({ name })} placeholder={tr("roomCreate.eGBibleStudyGroup")} maxLength={NAME_MAX} counter={d.name.length} big autoFocus returnKeyType="done" accessibilityLabel={tr("roomCreate.journeyName")} />
+        <Field value={d.name} onChangeText={(name) => set({ name })} placeholder={tr("roomCreate.eGBibleStudyGroup")} maxLength={NAME_MAX} counter={d.name.length} big autoFocus returnKeyType="done" accessibilityLabel={tr("roomCreate.journeyName")} testID="create-name" />
       </View>
       <SectionLabel style={{ marginTop: 28 }}>{tr("roomCreate.cover")}</SectionLabel>
       <View style={styles.covers}>
         {COVER_KEYS.map((k: CoverKey) => {
           const on = !d.coverUri && d.cover === k;
           return (
-            <PressableScale key={k} haptic="select" onPress={() => set({ cover: k, coverUri: null })} accessibilityLabel={COVER_LABEL[k]} accessibilityState={{ selected: on }} style={[styles.coverTile, { borderColor: on ? accent : "transparent" }]}>
-              <CoverIllustration cover={k} iconSize={28} />
+            <PressableScale key={k} haptic="select" onPress={() => set({ cover: k, coverUri: null })} accessibilityLabel={COVER_LABEL[k]} accessibilityState={{ selected: on }} style={[styles.coverTile, { width: tileW, height: tileH, borderColor: on ? accent : "transparent" }]} testID={`create-cover-${k}`}>
+              <CoverIllustration cover={k} iconSize={Math.round(tileH * 0.4)} />
               {on && (
                 <View style={[styles.coverCheck, { backgroundColor: accent }]}>
                   <Check size={14} color="#fff" strokeWidth={3} />
@@ -228,7 +259,7 @@ function StepName({ d, set, accent }: StepProps) {
           );
         })}
       </View>
-      <PressableScale haptic="light" onPress={pick} scaleTo={0.98} style={[styles.photoPick, { backgroundColor: c.surface, borderColor: d.coverUri ? accent : c.line }]} accessibilityLabel={tr("roomCreate.chooseACoverFromYour")}>
+      <PressableScale haptic="light" onPress={pick} scaleTo={0.98} style={[styles.photoPick, { backgroundColor: c.surface, borderColor: d.coverUri ? accent : c.line }]} accessibilityLabel={tr("roomCreate.chooseACoverFromYour")} testID="create-cover-photo">
         {d.coverUri ? <Image source={{ uri: d.coverUri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
         {!d.coverUri && (
           <>
@@ -261,6 +292,7 @@ function StepWhat({ d, set, accent }: StepProps) {
             on={d.template === t.id}
             accent={accent}
             onPress={() => set({ template: t.id, ...t.apply, cover: d.coverUri ? d.cover : (t.apply.cover ?? d.cover) })}
+            testID={`create-template-${t.id}`}
             style={t.id === "custom" ? { width: "100%" } : styles.half}
           />
         ))}
@@ -268,7 +300,7 @@ function StepWhat({ d, set, accent }: StepProps) {
       {d.template && (
         <Animated.View entering={FadeIn.duration(200)}>
           <SectionLabel style={{ marginTop: 26 }}>{tr("roomCreate.mainTask")}</SectionLabel>
-          <Field value={d.mainTitle} onChangeText={(mainTitle) => set({ mainTitle })} placeholder={tr("roomCreate.eGDailyBibleReading")} maxLength={60} accessibilityLabel={tr("roomCreate.mainTaskName")} />
+          <Field value={d.mainTitle} onChangeText={(mainTitle) => set({ mainTitle })} placeholder={tr("roomCreate.eGDailyBibleReading")} maxLength={60} accessibilityLabel={tr("roomCreate.mainTaskName")} testID="create-main-title" />
           <SectionLabel>{tr("roomCreate.howItsCounted")}</SectionLabel>
           <View style={styles.templates}>
             {MAIN_KINDS.map((k) => (
@@ -445,8 +477,8 @@ function StepDone({ roomName, code, cover, photo, onShare, onEnter }: { roomName
       </View>
       <View style={{ flex: 1 }} />
       <View style={{ gap: 10, alignSelf: "stretch" }}>
-        <Button title={tr("roomCreate.shareInviteLink")} onPress={onShare} />
-        <Button title={tr("common.goToRoom")} variant="secondary" onPress={onEnter} />
+        <Button title={tr("roomCreate.shareInviteLink")} onPress={onShare} testID="create-share" />
+        <Button title={tr("common.goToRoom")} variant="secondary" onPress={onEnter} testID="create-enter-room" />
       </View>
       <Confetti key={confettiKey} />
     </View>
@@ -459,8 +491,8 @@ const styles = StyleSheet.create({
   round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   dots: { flexDirection: "row", gap: 6, alignItems: "center" },
   dot: { height: 8, borderRadius: 4 },
-  covers: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  coverTile: { width: "31%", aspectRatio: 1.4, borderRadius: 14, borderWidth: 3, overflow: "hidden" },
+  covers: { flexDirection: "row", flexWrap: "wrap", gap: COVER_GAP },
+  coverTile: { borderRadius: 14, borderWidth: 3, overflow: "hidden" },
   coverCheck: { position: "absolute", right: 6, top: 6, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   photoPick: { marginTop: 12, height: 96, borderRadius: radii.lg, borderWidth: 1.5, borderStyle: "dashed", alignItems: "center", justifyContent: "center", gap: 4, overflow: "hidden" },
   templates: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14 },

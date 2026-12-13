@@ -124,19 +124,13 @@ export const PostCard = memo(function PostCard({ item, width, h, canStory }: { i
         </PressableScale>
       </View>
 
-      {/* 照片（滿版） */}
+      {/* 照片（滿版）；出發照小圖是照片外面的兄弟層（不在雙擊手勢裡，Maestro／無障礙也找得到） */}
+      <View style={{ width: photoSize, height: photoSize }}>
       <GestureDetector gesture={doubleTap}>
         <View style={{ width: photoSize, height: photoSize, backgroundColor: c.surfaceMuted }} collapsable={false} accessibilityHint={tr("feed.doubleTapToSendA")} testID="post-photo">
           <PhotoImage key={big} photoRef={big} recyclingKey={`${post.id}:${swapped ? "s" : "a"}`} tone={author?.avatarTone} style={StyleSheet.absoluteFill} />
           <PhotoFrame frame={item.frame} date={formatDateShort(post.date)} />
 
-          {small && (
-            <PressableScale haptic={false} scaleTo={0.92} onPress={swap} style={styles.thumbHit} accessibilityLabel={swapped ? tr("feed.backToArrivalPhoto") : tr("feed.seeDeparturePhoto")} testID={`feed-post-${post.id}-swap`}>
-              <Animated.View style={[styles.thumb, shadow("float", "#000"), thumbStyle]}>
-                <PhotoImage photoRef={small} tone={author?.avatarTone} style={styles.thumbImg} />
-              </Animated.View>
-            </PressableScale>
-          )}
 
           {post.minutes != null && (
             <View style={[styles.duration, { bottom: (item.frame ? photoSize * 0.18 : 0) + 12 }]} pointerEvents="none">
@@ -160,6 +154,14 @@ export const PostCard = memo(function PostCard({ item, width, h, canStory }: { i
           ))}
         </View>
       </GestureDetector>
+        {small && (
+          <PressableScale haptic={false} scaleTo={0.92} onPress={swap} style={styles.thumbHit} accessibilityLabel={swapped ? tr("feed.backToArrivalPhoto") : tr("feed.seeDeparturePhoto")} testID={`feed-post-${post.id}-swap`}>
+            <Animated.View style={[styles.thumb, shadow("float", "#000"), thumbStyle]}>
+              <PhotoImage photoRef={small} tone={author?.avatarTone} style={styles.thumbImg} />
+            </Animated.View>
+          </PressableScale>
+        )}
+      </View>
 
       {/* 動作列 */}
       <View style={styles.actions}>

@@ -23,4 +23,8 @@ export const onboarding: Messages["onboarding"] = {
   room1: "Morning runs",
   room2: "A little reading",
   knock: "Knock knock! Snapped today?",
+  cheerWho: "Hua",
+  cheerFrom: "Ming",
+  cheerCap: "Ran 5 km today 🏃",
+  cheerComment: "Amazing! Tomorrow together 💪",
 };

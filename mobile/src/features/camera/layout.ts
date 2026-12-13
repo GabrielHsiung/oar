@@ -8,7 +8,8 @@ import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
  */
 export const TOP = 48;
 export const DIAL = 44;
-export const SHUTTER_ROW = 104;
+/** 快門列：模式標籤 22＋間距 6＋快門 84＋上下各留一點（之前 104 會讓快門下緣壓到分頁列） */
+export const SHUTTER_ROW = 120;
 /** （舊）「大家的瞬間」把手的高度；2026-12-10 動態改成分頁後拿掉了，保留常數給舊程式 */
 export const HANDLE = 0;
 export const FRAME_RADIUS = 36;

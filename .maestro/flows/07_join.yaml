@@ -1,4 +1,5 @@
-# 用邀請碼加入（示範資料的公開房間「晨讀 15 分鐘俱樂部」：ORNING）
+# 用邀請碼加入（示範資料的公開房間「晨讀 15 分鐘俱樂部」：ORNING）：輸入 → 預覽 → 加入 → 成功 → 進房間
+# 6 碼打完會自動送出變成預覽（鍵盤自己收起來），所以不用收鍵盤。全部用 testID。
 appId: app.paipai.social
 name: 07 邀請碼加入
 ---
@@ -7,28 +8,43 @@ name: 07 邀請碼加入
     id: "tab-rooms"
 - tapOn:
     id: "rooms-join"
+- extendedWaitUntil:
+    visible:
+      id: "join-input"
+    timeout: 5000
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 07_join_empty
-- tapOn:
-    text: "邀請碼.*"
-    index: 0
-    optional: true
 - inputText: "ORNING"
-- hideKeyboard
-- takeScreenshot: 07_join_code_typed
-- tapOn:
-    text: "加入"
-    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "join-preview"
+    timeout: 8000
 - waitForAnimationToEnd:
-    timeout: 3000
+    timeout: 2500
+- takeScreenshot: 07_join_preview
+- tapOn:
+    id: "join-confirm"
+- extendedWaitUntil:
+    visible:
+      id: "join-success"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 2500
 - takeScreenshot: 07_join_result
 - tapOn:
-    text: "進房間|去打個招呼.*"
-    optional: true
+    id: "join-go-room"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 07_joined_room
+# 房間頁的返回 → 回到分頁（加入的 modal 已經被房間頁取代）
+- tapOn:
+    text: "返回"
+- waitForAnimationToEnd:
+    timeout: 2000
+- assertVisible:
+    id: "tab-rooms"
+- takeScreenshot: 07_back_to_tabs
 
 # 錯的邀請碼
 - runFlow: ../subflows/launch.yaml
@@ -36,15 +52,11 @@ name: 07 邀請碼加入
     id: "tab-rooms"
 - tapOn:
     id: "rooms-join"
-- tapOn:
-    text: "邀請碼.*"
-    index: 0
-    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "join-input"
+    timeout: 5000
 - inputText: "ZZZZZZ"
-- hideKeyboard
-- tapOn:
-    text: "加入"
-    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 07_join_wrong_code

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshControl, StyleSheet, View } from "react-native";
-import { FlashList } from "@shopify/flash-list";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight, Compass, Plus, Ticket, type LucideIcon } from "lucide-react-native";
@@ -21,7 +20,9 @@ import { Text } from "@/ui/Text";
 import { useT } from "@/i18n";
 
 /**
- * 旅程牆：兩欄錯落的拍立得（FlashList v2 masonry）。資料來自 core selectors。
+ * 旅程牆：兩欄錯落的拍立得。資料來自 core selectors。
+ * 兩欄是兩個一般的直向 flex 欄（不用 FlashList masonry：它先用估計高度擺位置，拍立得的照片用 aspectRatio
+ * 撐高，量到的高度不準 → 下一張的膠帶蓋住上一張的房名）。旅程通常只有幾張到十幾張，直接 render 就好。
  * 點房間 → 原生房間頁；建立／邀請碼 → 原生建房精靈與加入；公開房間 → 原生探索頁（/explore）。
  */
 export default function RoomsScreen() {
@@ -54,15 +55,12 @@ export default function RoomsScreen() {
 
   const openRoom = useCallback((id: string) => router.push({ pathname: "/room/[roomId]", params: { roomId: id } } as Href), []);
 
-  const renderItem = useCallback(
-    ({ item, index }: { item: RoomCard; index: number }) => (
-      // 右欄第一張往下錯開，像隨手貼在牆上
-      <Animated.View entering={intro.current && index < 6 ? FadeInDown.delay(index * 30).springify().damping(18) : undefined} style={index === 1 ? { marginTop: 28 } : undefined}>
-        <RoomPolaroid card={item} onPress={openRoom} />
-      </Animated.View>
-    ),
-    [openRoom],
-  );
+  // 依序放進左右兩欄（左、右、左…，閱讀順序不變）；右欄整欄往下錯開，像隨手貼在牆上
+  const columns = useMemo(() => {
+    const cols: { item: RoomCard; index: number }[][] = [[], []];
+    data.forEach((item, index) => cols[index % 2].push({ item, index }));
+    return cols;
+  }, [data]);
 
   // 別人正在計時（標題下的小字，和網頁一樣）
   const running = useMemo(() => {
@@ -139,19 +137,30 @@ export default function RoomsScreen() {
           </Text>
         </View>
       ) : (
-        <FlashList
-          data={data}
-          masonry
-          numColumns={2}
-          keyExtractor={(r) => r.room.id}
-          renderItem={renderItem}
-          ListHeaderComponent={header}
-          ListFooterComponent={footer}
-          ListEmptyComponent={<Empty onCreate={() => router.push("/room/new" as Href)} onJoin={() => router.push("/join" as Href)} />}
+        <ScrollView
           contentContainerStyle={{ paddingHorizontal: space.md, paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 32 }}
           refreshControl={<RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={palette.sea500} colors={[palette.sea500]} progressBackgroundColor={c.surface} />}
           showsVerticalScrollIndicator={false}
-        />
+          testID="rooms-wall"
+        >
+          {header}
+          {data.length === 0 ? (
+            <Empty onCreate={() => router.push("/room/new" as Href)} onJoin={() => router.push("/join" as Href)} />
+          ) : (
+            <View style={styles.grid}>
+              {columns.map((col, ci) => (
+                <View key={ci} style={[styles.col, ci === 1 && { paddingTop: 28 }]}>
+                  {col.map(({ item, index }) => (
+                    <Animated.View key={item.room.id} entering={intro.current && index < 6 ? FadeInDown.delay(index * 30).springify().damping(18) : undefined}>
+                      <RoomPolaroid card={item} onPress={openRoom} />
+                    </Animated.View>
+                  ))}
+                </View>
+              ))}
+            </View>
+          )}
+          {footer}
+        </ScrollView>
       )}
       {status === "error" && state && (
         <Animated.View entering={FadeIn} style={[styles.offline, { top: insets.top + 6, backgroundColor: c.surface }]} pointerEvents="none">
@@ -231,6 +240,8 @@ const styles = StyleSheet.create({
   chip: { height: 40, paddingHorizontal: 14, borderRadius: radii.pill, flexDirection: "row", alignItems: "center", gap: 6 },
   skeletonGrid: { flexDirection: "row", paddingHorizontal: space.md },
   skeletonCol: { flex: 1 },
+  grid: { flexDirection: "row", alignItems: "flex-start" },
+  col: { flex: 1, minWidth: 0 },
   footer: { paddingHorizontal: space.sm, paddingTop: 8, gap: 12 },
   endedRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, height: 48, borderRadius: radii.lg },
   empty: { alignItems: "center", paddingTop: 48, paddingHorizontal: space.xl },

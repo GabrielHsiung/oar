@@ -1,0 +1,109 @@
+# Android 實體／手勢返回鍵：每一層都要像原生 App 一樣一層一層退，不能把 App 丟到背景
+#   鍵盤開著 → 收鍵盤；精靈第 2 步 → 第 1 步；有輸入 → 先問要不要離開；modal → 關掉回分頁；
+#   推進來的頁 → pop；面板 → 關掉；根分頁沒東西可退 → 才離開 App
+# （這支流程故意用返回鍵；其他流程收鍵盤一律用 hideKeyboard 或點空白處）
+appId: app.paipai.social
+name: 13 返回鍵
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: "tab-rooms"
+
+# 建房精靈
+- tapOn:
+    id: "rooms-create"
+- extendedWaitUntil:
+    visible:
+      id: "create-step-1"
+    timeout: 5000
+- tapOn:
+    id: "create-name"
+- inputText: "Back test"
+- pressKey: back
+- waitForAnimationToEnd:
+    timeout: 1500
+- assertVisible:
+    id: "create-step-1"
+- takeScreenshot: 13_back_keyboard_closed
+- tapOn:
+    id: "create-next"
+- extendedWaitUntil:
+    visible:
+      id: "create-step-2"
+    timeout: 5000
+- pressKey: back
+- waitForAnimationToEnd:
+    timeout: 1500
+- assertVisible:
+    id: "create-step-1"
+- takeScreenshot: 13_back_wizard_prev_step
+- pressKey: back
+- waitForAnimationToEnd:
+    timeout: 1500
+- assertVisible: "先離開"
+- takeScreenshot: 13_back_wizard_confirm_leave
+- tapOn: "先離開"
+- waitForAnimationToEnd:
+    timeout: 2000
+- assertVisible:
+    id: "rooms-create"
+- takeScreenshot: 13_back_wizard_closed
+
+# 加入（邀請碼）modal：第一下收鍵盤、第二下關掉 modal
+- tapOn:
+    id: "rooms-join"
+- extendedWaitUntil:
+    visible:
+      id: "join-input"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 1500
+- pressKey: back
+- waitForAnimationToEnd:
+    timeout: 1500
+- assertVisible:
+    id: "join-close"
+- takeScreenshot: 13_back_join_keyboard_closed
+- pressKey: back
+- waitForAnimationToEnd:
+    timeout: 2000
+- assertVisible:
+    id: "rooms-create"
+- takeScreenshot: 13_back_join_closed
+
+# 推進來的房間頁 → pop 回旅程牆
+- tapOn:
+    id: "rooms-room-room-bible"
+- waitForAnimationToEnd:
+    timeout: 2500
+- assertVisible:
+    id: "room-menu"
+- pressKey: back
+- waitForAnimationToEnd:
+    timeout: 2000
+- assertVisible:
+    id: "rooms-create"
+- takeScreenshot: 13_back_room_popped
+
+# 面板（相機頁的連續天數）→ 關掉，還在相機頁
+- tapOn:
+    id: "tab-camera"
+- tapOn:
+    id: "camera-streak"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 13_back_sheet_open
+- pressKey: back
+- waitForAnimationToEnd:
+    timeout: 2000
+- assertVisible:
+    id: "shutter"
+- takeScreenshot: 13_back_sheet_closed
+
+# 根分頁、沒有東西可以退 → 系統預設（離開 App）
+- pressKey: back
+- waitForAnimationToEnd:
+    timeout: 2000
+- assertNotVisible:
+    id: "tab-camera"
+- takeScreenshot: 13_back_root_exit
