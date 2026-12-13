@@ -231,9 +231,43 @@ jobs:
     needs: e2e
     if: always()
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/upload-artifact/merge@v4
         with:
           name: e2e-screenshots
           pattern: e2e-part-*
           retention-days: 14
+
+      # 開發環境下載不了 artifact（blob 主機被擋）→ 另外把縮小的截圖＋摘要推到 e2e-shots 分支（每次一個資料夾、只留最新 3 次）
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: shots-src
+      - name: Push screenshots to e2e-shots branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          sudo apt-get install -y -qq imagemagick > /dev/null
+          RUN=${{ github.run_id }}
+          git config --global user.name "e2e-bot"
+          git config --global user.email "e2e-bot@users.noreply.github.com"
+          git clone --quiet --branch e2e-shots "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" shots 2>/dev/null || {
+            mkdir shots && cd shots && git init -q && git checkout -q --orphan e2e-shots && cd ..
+            git -C shots remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          }
+          mkdir -p "shots/$RUN"
+          cd shots-src
+          find . -type f \( -name '*.md' -o -name 'logcat*.txt' \) -exec cp --parents {} "../shots/$RUN/" \;
+          find . -type f -name '*.png' | while read -r f; do
+            d="../shots/$RUN/$(dirname "$f")"; mkdir -p "$d"
+            convert "$f" -resize '720x>' -quality 75 "$d/$(basename "${f%.png}").jpg"
+          done
+          cd ../shots
+          ls -1d */ 2>/dev/null | sed 's#/##' | sort -n | head -n -3 | xargs -r git rm -rq --
+          echo "$RUN ${{ github.sha }}" > LATEST
+          git add -A
+          git commit -qm "e2e $RUN (${{ github.sha }})" || true
+          git push -q origin HEAD:e2e-shots --force
