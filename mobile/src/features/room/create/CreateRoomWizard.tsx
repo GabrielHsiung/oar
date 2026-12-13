@@ -12,7 +12,7 @@ import { BackHandler, Keyboard, StyleSheet, View, useWindowDimensions } from "re
 import { router, type Href } from "expo-router";
 import { Image } from "expo-image";
 import Animated, { FadeIn, FadeInRight, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
-import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
+import { KeyboardAwareScrollView, KeyboardStickyView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, ChevronLeft, ImagePlus, X } from "lucide-react-native";
 import { addDays, todayKey } from "@paipai/core/dates";
@@ -71,6 +71,12 @@ export function CreateRoomWizard() {
   useEffect(() => {
     if (!roomId) saveDraft(d);
   }, [d, roomId]);
+
+  // 換步驟時回到最上面（上一步捲到下面、這一步內容比較短時，會停在空白處看不到標題）
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [step]);
 
   const set = (patch: Partial<RoomDraft>) => setD((x) => ({ ...x, ...patch }));
   const problem = stepProblem(step, d);
@@ -180,7 +186,7 @@ export function CreateRoomWizard() {
 
       {step < 3 ? (
         <>
-          <KeyboardAwareScrollView bottomOffset={96} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+          <KeyboardAwareScrollView ref={scrollRef} bottomOffset={96} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
             <Animated.View key={step} entering={FadeInRight.duration(240)}>
               <Text variant="title" style={{ marginTop: 8 }} accessibilityRole="header">
                 {STEP_TITLES[step]}
