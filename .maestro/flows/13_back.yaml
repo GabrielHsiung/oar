@@ -85,6 +85,14 @@ name: 13 返回鍵
     id: "rooms-create"
 - takeScreenshot: 13_back_room_popped
 
+# 旅程分頁（不是第一頁）→ 返回先回到相機分頁
+- pressKey: back
+- waitForAnimationToEnd:
+    timeout: 2000
+- assertVisible:
+    id: "shutter"
+- takeScreenshot: 13_back_tab_to_camera
+
 # 面板（相機頁的連續天數）→ 關掉，還在相機頁
 - tapOn:
     id: "tab-camera"

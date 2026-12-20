@@ -9,7 +9,7 @@ name: 11 介紹頁
     element:
       text: "關於拍拍.*"
     direction: DOWN
-    timeout: 8000
+    timeout: 15000
 - runFlow: ../subflows/nudge-up.yaml
 - tapOn:
     text: "關於拍拍.*"

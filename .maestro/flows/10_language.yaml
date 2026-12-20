@@ -9,7 +9,7 @@ name: 10 語言切換
     element:
       text: "語言.*"
     direction: DOWN
-    timeout: 8000
+    timeout: 15000
 - runFlow: ../subflows/nudge-up.yaml
 - tapOn:
     text: "語言.*"

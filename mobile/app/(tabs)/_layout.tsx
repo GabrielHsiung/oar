@@ -15,6 +15,8 @@ export default function TabsLayout() {
   return (
     <Tabs
       tabBar={(props) => <TabBar {...props} />}
+      // 返回鍵：在其他分頁先回到相機（打開 App 的第一頁），在相機頁才離開 App（和 IG／YouTube 一樣）
+      backBehavior="initialRoute"
       screenOptions={{ headerShown: false, animation: "none", sceneStyle: { backgroundColor: c.bg }, lazy: true }}
     >
       <Tabs.Screen name="feed" options={{ title: tr("nav.feed") }} />

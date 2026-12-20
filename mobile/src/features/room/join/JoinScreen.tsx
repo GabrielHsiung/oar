@@ -243,7 +243,9 @@ export function JoinScreen({ initialCode, publicRoomId }: { initialCode?: string
 
   return (
     // 鍵盤開著時整頁往上讓：「加入」鈕留在鍵盤上面（之前被鍵盤蓋住，只能先收鍵盤才按得到）
-    <KeyboardAvoidingView behavior="padding" style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16 }]}>
+    // （KeyboardAvoidingView 會自己設 paddingBottom，所以安全區留白放在裡面那層）
+    <KeyboardAvoidingView behavior="padding" style={[styles.root, { backgroundColor: c.bg }]}>
+    <View style={[styles.root, { paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16 }]}>
       <View style={styles.top}>
         <PressableScale haptic="light" onPress={close} testID="join-close" accessibilityLabel={tr("common.off")} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
           <X size={22} color={c.text} />
@@ -308,6 +310,7 @@ export function JoinScreen({ initialCode, publicRoomId }: { initialCode?: string
         </View>
       )}
       <RoomLimitSheet open={limit} onClose={() => setLimit(false)} onArchive={() => router.dismissTo("/rooms" as Href)} />
+    </View>
     </KeyboardAvoidingView>
   );
 }

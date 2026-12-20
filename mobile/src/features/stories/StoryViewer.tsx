@@ -54,8 +54,8 @@ import { isSeen, markSeen, storyQueue, useFriends, type Friend } from "./useFrie
 import { useLocale, useT } from "@/i18n";
 
 // 示範建置（只給自動化測試／展示）每張停久一點：E2E 打開後要截圖、點愛心，5 秒內常常已經自動看完關掉了
-const PHOTO_MS = DEMO ? 20000 : 5000;
-const LIVE_MS = DEMO ? 20000 : 8000;
+const PHOTO_MS = DEMO ? 60000 : 5000;
+const LIVE_MS = DEMO ? 60000 : 8000;
 const HEADER_ZONE = 110; // 頂部（進度條＋頭像列）不算點擊換張
 
 type Slide = { key: string; kind: "photo"; post: FeedPost } | { key: string; kind: "live"; session: TaskSession };

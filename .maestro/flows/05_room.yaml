@@ -27,6 +27,15 @@ name: 05 房間
     timeout: 2000
 - takeScreenshot: 05_room_tasks
 # 「加任務」在任務清單最下面（任務多時要捲）；往下捲時浮動「拍一張」會收起，不會擋到
+# 從畫面下方往上滑（畫面中間是橫向的日期列，從那裡滑在小螢幕上捲不動）
+- swipe:
+    start: "50%,85%"
+    end: "50%,35%"
+    duration: 600
+- swipe:
+    start: "50%,85%"
+    end: "50%,35%"
+    duration: 600
 - scrollUntilVisible:
     element:
       id: "tasks-add"
@@ -92,17 +101,17 @@ name: 05 房間
     direction: UP
     duration: 600
 - takeScreenshot: 05_room_progress_scrolled
-- scrollUntilVisible:
-    element:
-      id: "progress-summary"
-    direction: DOWN
-    timeout: 10000
-- runFlow: ../subflows/nudge-up.yaml
-- tapOn:
-    id: "progress-summary"
-- waitForAnimationToEnd:
-    timeout: 2500
-- takeScreenshot: 05_room_summary
+# 「看旅程成果」只有已抵達的旅程才有（這間還在進行中）：有才點
+- runFlow:
+    when:
+      visible:
+        id: "progress-summary"
+    commands:
+      - tapOn:
+          id: "progress-summary"
+      - waitForAnimationToEnd:
+          timeout: 2500
+      - takeScreenshot: 05_room_summary
 - runFlow:
     when:
       notVisible:
