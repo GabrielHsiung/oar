@@ -1,0 +1,10 @@
+# 模擬器剛開機時系統 App 常跳「isn't responding」：按「等待」
+appId: app.paipai.social
+---
+- runFlow:
+    when:
+      visible: ".*isn.t responding|.*沒有回應"
+    commands:
+      - tapOn:
+          text: "Wait|等待"
+          optional: true

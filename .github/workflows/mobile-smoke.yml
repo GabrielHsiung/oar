@@ -52,12 +52,13 @@ jobs:
             adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml smoke/ui.xml || true
             # 沒登入的路徑：介紹頁點完 → 登入頁 → 再冷開機直接到登入頁（Maestro；takeScreenshot 存在 ./smoke/）
             # （emulator-runner 的 script 每一行是分開的 shell，所以變數寫在同一行）
+            adb shell settings put global hide_error_dialogs 1 || true
             adb shell pm clear app.paipai.social || true
             MAESTRO_CLI_NO_ANALYTICS=1 timeout 600 $HOME/.maestro/bin/maestro test --format junit --output smoke/maestro-junit.xml .maestro/smoke/intro_login.yaml > smoke/maestro.txt 2>&1 || echo "MAESTRO_FAILED" >> smoke/maestro.txt
             adb exec-out screencap -p > smoke/90_after_maestro.png || true
             timeout 90 $HOME/.maestro/bin/maestro hierarchy > smoke/hierarchy.json 2>/dev/null || true
             python3 .maestro/scripts/flatten-hierarchy.py smoke/hierarchy.json > smoke/hierarchy.txt 2>&1 || true
-            find . ~/.maestro -name '1[0-3]_intro_*.png' -o -name '2[01]_login*.png' 2>/dev/null | while read -r f; do cp "$f" smoke/; done
+            find . ~/.maestro -name '1[0-9]_*.png' -o -name '2[01]_login*.png' 2>/dev/null | while read -r f; do cp "$f" smoke/; done
             adb logcat -d -v time > smoke/logcat-all.txt || true
             grep -E "ReactNativeJS|AndroidRuntime|FATAL|ReactNative|Expo|app.paipai" smoke/logcat-all.txt > smoke/logcat-app.txt || true
       - name: Push to e2e-shots branch

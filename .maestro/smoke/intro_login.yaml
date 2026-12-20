@@ -6,10 +6,15 @@ name: smoke 介紹頁 → 登入
 - launchApp:
     permissions:
       all: allow
+- runFlow: anr.yaml
 - extendedWaitUntil:
     visible:
       id: "onboarding"
     timeout: 30000
+    optional: true
+- runFlow: anr.yaml
+- assertVisible:
+    id: "onboarding"
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 10_intro_1
@@ -28,8 +33,13 @@ name: smoke 介紹頁 → 登入
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: 13_intro_4
+- runFlow: anr.yaml
 - tapOn:
     id: "onboarding-start"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 19_after_start
+- runFlow: anr.yaml
 - extendedWaitUntil:
     visible:
       id: "login-email"
@@ -40,6 +50,7 @@ name: smoke 介紹頁 → 登入
 # 再冷開機一次：介紹看過了 → 直接到登入頁（不能是白畫面）
 - stopApp
 - launchApp
+- runFlow: anr.yaml
 - extendedWaitUntil:
     visible:
       id: "login-email"
