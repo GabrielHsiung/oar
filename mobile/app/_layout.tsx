@@ -1,7 +1,7 @@
 import "@/lib/core-platform";
 import { useEffect } from "react";
 import { StyleSheet } from "react-native";
-import { Stack } from "expo-router";
+import { Stack, useRootNavigationState, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -62,6 +62,24 @@ function RootStack() {
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync().catch(() => undefined);
   }, [ready]);
+
+  // 沒登入時一打開的網址是「/」（相機，受保護）→ Stack.Protected 不會自己轉走，畫面會整片空白。
+  // 所以自己導：還沒看過介紹 → /intro；看過 → 登入頁。登入後如果還停在介紹／登入頁 → 回相機。
+  const segments = useSegments();
+  const router = useRouter();
+  const navReady = !!useRootNavigationState()?.key;
+  useEffect(() => {
+    if (!ready || !navReady) return;
+    const top = segments[0] as string | undefined;
+    if (top === "auth") return; // Google 登入回 App 的深連結自己處理
+    const inPublic = top === "intro" || top === "(auth)";
+    if (!session) {
+      const want = introSeen ? "(auth)" : "intro";
+      if (top !== want) router.replace(introSeen ? "/login" : "/intro");
+    } else if (inPublic) {
+      router.replace("/");
+    }
+  }, [ready, navReady, session, introSeen, segments, router]);
 
   if (!ready) return null;
 
