@@ -61,7 +61,7 @@ function Header({ title, subtitle }: { title: string; subtitle?: string }) {
   const { c } = useTheme();
   return (
     <View style={styles.header}>
-      <PressableScale haptic="light" onPress={() => (router.canGoBack() ? router.back() : router.replace("/rooms"))} accessibilityLabel={tr("common.back")} style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+      <PressableScale haptic="light" onPress={() => (router.canGoBack() ? router.back() : router.replace("/rooms"))} testID="page-back" accessibilityLabel={tr("common.back")} style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
         <ChevronLeft size={24} color={c.text} strokeWidth={2.4} />
       </PressableScale>
       <View style={{ flex: 1, alignItems: "center", marginRight: 44 }}>

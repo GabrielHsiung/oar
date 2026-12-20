@@ -51,6 +51,7 @@ export const PageHeader = memo(function PageHeader({
           onPress={back}
           haptic="select"
           hitSlop={8}
+          testID="page-back"
           accessibilityLabel={tr("common.back")}
           style={[styles.back, { backgroundColor: tone === "onImage" ? "rgba(255,255,255,0.9)" : c.surface }, shadow("press", c.shadow)]}
         >

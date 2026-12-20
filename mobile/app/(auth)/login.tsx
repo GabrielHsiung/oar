@@ -135,6 +135,7 @@ export default function Login() {
               returnKeyType="send"
               onSubmitEditing={submit}
               accessibilityLabel="Email"
+              testID="login-email"
             />
           </Animated.View>
           {emailError && (
@@ -142,7 +143,7 @@ export default function Login() {
               {emailError}
             </Text>
           )}
-          <Button title={sending ? tr("auth.sending") : tr("auth.sendCode")} icon={<Send size={20} color="#fff" />} busy={sending} onPress={submit} />
+          <Button title={sending ? tr("auth.sending") : tr("auth.sendCode")} icon={<Send size={20} color="#fff" />} busy={sending} onPress={submit} testID="login-send" />
         </Animated.View>
 
         <View style={styles.footer}>

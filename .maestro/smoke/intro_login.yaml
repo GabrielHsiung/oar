@@ -1,0 +1,47 @@
+# 正式版（非示範）冷開機：沒登入 → 介紹頁 4 頁（下一步 ×3、開始使用）→ 登入頁。
+# 示範版 E2E 會自動登入，測不到沒登入的路徑；這支由 .github/workflows/mobile-smoke.yml 跑。
+appId: app.paipai.social
+name: smoke 介紹頁 → 登入
+---
+- launchApp:
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible:
+      id: "onboarding"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: smoke/10_intro_1
+- tapOn:
+    id: "onboarding-next"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: smoke/11_intro_2
+- tapOn:
+    id: "onboarding-next"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: smoke/12_intro_3
+- tapOn:
+    id: "onboarding-next"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: smoke/13_intro_4
+- tapOn:
+    id: "onboarding-start"
+- extendedWaitUntil:
+    visible:
+      id: "login-email"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: smoke/20_login
+# 再冷開機一次：介紹看過了 → 直接到登入頁（不能是白畫面）
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "login-email"
+    timeout: 30000
+- takeScreenshot: smoke/21_login_relaunch

@@ -55,7 +55,7 @@ export function MissionScreen({ roomId }: { roomId: string }) {
   return (
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <PressableScale haptic="light" onPress={() => (router.canGoBack() ? router.back() : router.replace("/rooms"))} accessibilityLabel={tr("common.back")} style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+        <PressableScale haptic="light" onPress={() => (router.canGoBack() ? router.back() : router.replace("/rooms"))} testID="page-back" accessibilityLabel={tr("common.back")} style={[styles.back, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
           <ChevronLeft size={24} color={c.text} strokeWidth={2.4} />
         </PressableScale>
         <Text variant="bodyStrong" style={{ flex: 1, textAlign: "center", marginRight: 40 }}>

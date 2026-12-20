@@ -105,3 +105,7 @@
 - **介紹頁第 4 頁**：朋友的貼文拍立得（❤️ 💬 😊）＋飄起來的表情＋朋友留言泡泡＋「叩叩」＋拍手海豹。
 - **小螢幕**：快門列 104→120（快門下緣不再壓到分頁列）；Plus 捲過主視覺後狀態列後面補深色底。
 - 新 testID：`create-step-<n>`、`create-name`、`create-cover-<key>`、`create-cover-photo`、`create-next`、`create-back`、`create-close`、`create-submit`、`create-template-<id>`、`create-main-title`、`create-share`、`create-enter-room`；`join-input`、`join-submit`、`join-preview`、`join-confirm`、`join-change`、`join-success`、`join-go-room`、`join-snap`、`join-close`；`room-back`、`room-menu`、`room-members`、`room-snap`、`tasks-add`、`progress-summary`；`story-heart`；`reaction-emoji-<i>`；`room-preview`；`feed-header`；`rooms-wall`。
+- **限時動態打開就自己關**（E2E 抓到的 App 問題）：進度條的 `withTiming` 在系統「移除動畫」（動畫速度 0，CI 模擬器就是這樣）時被 Reanimated 瞬間做完 → 一打開就跳下一張、看完關掉。進度條改 `ReduceMotion.Never`（它是計時器）。示範建置每張 60 秒（只為了自動測試）。
+- **加入頁「加入」鈕被鍵盤蓋住**：外層改 KeyboardAvoidingView（安全區留白放裡層，不然收鍵盤後鈕貼底）。示範模式邀請碼預覽改用本機資料；成功頁主按鈕「進房間」。
+- **返回鍵在分頁上**：`backBehavior="initialRoute"`——其他分頁先回相機，相機頁才離開 App。
+- E2E 流程沒過時，`run-e2e.sh` 會把當下的 `maestro hierarchy` 攤平成 `hierarchy-fail-<flow>.txt` 一起推到 e2e-shots（看得出元素是不存在、在畫面外，還是選擇器寫錯）。小螢幕上 scrollUntilVisible 找到的列可能還在分頁列後面，流程用 `subflows/nudge-up.yaml` 推上來再點。

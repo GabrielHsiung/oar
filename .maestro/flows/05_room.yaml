@@ -163,7 +163,15 @@ name: 05 房間
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 05_room_invite
-# 系統分享面板（另一個 App 的畫面）：點上面空白處關掉
+# 系統分享面板（另一個 App 的畫面）或還開著的房間選單：點上面空白處關掉
+- runFlow:
+    when:
+      visible: "邀請朋友|Sharing.*|分享.*"
+    commands:
+      - tapOn:
+          point: "50%,12%"
+      - waitForAnimationToEnd:
+          timeout: 2000
 - runFlow:
     when:
       notVisible:
@@ -185,7 +193,16 @@ name: 05 房間
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 05_room_members
-- runFlow: ../subflows/back.yaml
+# 成員頭像 → 房間設定（成員在那裡）；只按設定頁自己的返回（不要連房間頁的返回也按到）
+- runFlow:
+    when:
+      visible:
+        id: "page-back"
+    commands:
+      - tapOn:
+          id: "page-back"
+      - waitForAnimationToEnd:
+          timeout: 2000
 
 # 往下捲時浮動「拍一張」收起、往上捲出現
 - tapOn:
