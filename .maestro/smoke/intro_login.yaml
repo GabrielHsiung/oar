@@ -12,22 +12,22 @@ name: smoke 介紹頁 → 登入
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 2000
-- takeScreenshot: smoke/10_intro_1
+- takeScreenshot: 10_intro_1
 - tapOn:
     id: "onboarding-next"
 - waitForAnimationToEnd:
     timeout: 1500
-- takeScreenshot: smoke/11_intro_2
+- takeScreenshot: 11_intro_2
 - tapOn:
     id: "onboarding-next"
 - waitForAnimationToEnd:
     timeout: 1500
-- takeScreenshot: smoke/12_intro_3
+- takeScreenshot: 12_intro_3
 - tapOn:
     id: "onboarding-next"
 - waitForAnimationToEnd:
     timeout: 1500
-- takeScreenshot: smoke/13_intro_4
+- takeScreenshot: 13_intro_4
 - tapOn:
     id: "onboarding-start"
 - extendedWaitUntil:
@@ -36,7 +36,7 @@ name: smoke 介紹頁 → 登入
     timeout: 10000
 - waitForAnimationToEnd:
     timeout: 2000
-- takeScreenshot: smoke/20_login
+- takeScreenshot: 20_login
 # 再冷開機一次：介紹看過了 → 直接到登入頁（不能是白畫面）
 - stopApp
 - launchApp
@@ -44,4 +44,4 @@ name: smoke 介紹頁 → 登入
     visible:
       id: "login-email"
     timeout: 30000
-- takeScreenshot: smoke/21_login_relaunch
+- takeScreenshot: 21_login_relaunch
