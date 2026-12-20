@@ -1,0 +1,106 @@
+12-20 10:17:06.178 D/CarrierSvcBindHelper( 1052): onPackageAdded: app.paipai.social
+12-20 10:17:06.193 I/SdkSandboxManager(  522): No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10192, mPackageName='app.paipai.social, mAppProcessToken='null'}
+12-20 10:17:06.221 D/ImsResolver( 1052): maybeAddedImsService, packageName: app.paipai.social
+12-20 10:17:06.504 D/AndroidRuntime( 3433): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-20 10:17:06.508 I/AndroidRuntime( 3433): Using default boot image
+12-20 10:17:06.508 I/AndroidRuntime( 3433): Leaving lock profiling enabled
+12-20 10:17:06.729 D/AndroidRuntime( 3433): Calling main entry com.android.commands.monkey.Monkey
+12-20 10:17:06.730 W/Monkey  ( 3433): args: [-p, app.paipai.social, -c, android.intent.category.LAUNCHER, 1]
+12-20 10:17:06.731 W/Monkey  ( 3433):  arg: "app.paipai.social"
+12-20 10:17:06.731 W/Monkey  ( 3433): data="app.paipai.social"
+12-20 10:17:07.163 V/WindowManagerShell(  838): Transition requested: android.os.BinderProxy@797ca94 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=app.paipai.social/.MainActivity } baseActivity=ComponentInfo{app.paipai.social/app.paipai.social.MainActivity} topActivity=ComponentInfo{app.paipai.social/app.paipai.social.MainActivity} origActivity=null realActivity=ComponentInfo{app.paipai.social/app.paipai.social.MainActivity} numActivities=1 lastActiveTime=53990 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@dd2893d} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 128 - 0, 0) topActivityInfo=ActivityInfo{aa33532 app.paipai.social.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-20 10:17:07.163 I/ActivityTaskManager(  522): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=app.paipai.social/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-20 10:17:07.301 D/CoreBackPreview(  522): Window{f0cd493 u0 Splash Screen app.paipai.social}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@ae40883, mPriority=0, mIsAnimationCallback=false}
+12-20 10:17:07.699 D/CarrierSvcBindHelper( 1052): onPackageModified: app.paipai.social
+12-20 10:17:07.718 D/ImsResolver( 1052): maybeAddedImsService, packageName: app.paipai.social
+12-20 10:17:08.132 V/WindowManager(  522): Sent Transition #7 createdAt=12-20 10:17:06.868 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=app.paipai.social/.MainActivity } baseActivity=ComponentInfo{app.paipai.social/app.paipai.social.MainActivity} topActivity=ComponentInfo{app.paipai.social/app.paipai.social.MainActivity} origActivity=null realActivity=ComponentInfo{app.paipai.social/app.paipai.social.MainActivity} numActivities=1 lastActiveTime=53990 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{ffb1b91 Task{9ff36b0 #8 type=standard A=10192:app.paipai.social}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 128 - 0, 0) topActivityInfo=ActivityInfo{3771af6 app.paipai.social.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-20 10:17:08.133 V/WindowManager(  522):     info={id=7 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{ffb1b91 Task{9ff36b0 #8 type=standard A=10192:app.paipai.social}}} m=OPEN f=NONE leash=Surface(name=Task=8)/@0x803068a sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0},{WCT{RemoteToken{4319ef7 Task{c03dac0 #1 type=home}}} m=TO_BACK f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0xdce783d sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0}]}
+12-20 10:17:08.276 I/AndroidRuntime( 3433): VM exiting with result code 0.
+12-20 10:17:08.297 D/AppWidgetServiceImpl(  522): Provider info from ComponentInfo{app.paipai.social/app.paipai.social.widget.PaipaiFriend} won't be persisted.
+12-20 10:17:08.300 D/AppWidgetServiceImpl(  522): Provider info from ComponentInfo{app.paipai.social/app.paipai.social.widget.PaipaiToday} won't be persisted.
+12-20 10:17:08.302 I/ActivityManager(  522): Start proc 3523:app.paipai.social/u0a192 for next-top-activity {app.paipai.social/app.paipai.social.MainActivity}
+12-20 10:17:08.413 I/IntentFilterIntentOp( 1505): Verifying IntentFilter. verificationId:2 scheme:"https" hosts:"oar-hazel.vercel.app" package:"app.paipai.social". [CONTEXT service_id=244 ]
+12-20 10:17:08.943 D/nativeloader( 3523): Configuring clns-6 for other apk /data/app/~~eDHAfjcrz5QI4CQeKGAUvw==/app.paipai.social-bVH4NgRw3jlirNYmh9cQXw==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~eDHAfjcrz5QI4CQeKGAUvw==/app.paipai.social-bVH4NgRw3jlirNYmh9cQXw==/lib/x86_64:/data/app/~~eDHAfjcrz5QI4CQeKGAUvw==/app.paipai.social-bVH4NgRw3jlirNYmh9cQXw==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/app.paipai.social
+12-20 10:17:08.968 V/GraphicsEnvironment( 3523): ANGLE GameManagerService for app.paipai.social: false
+12-20 10:17:08.968 V/GraphicsEnvironment( 3523): app.paipai.social is not listed in per-application setting
+12-20 10:17:09.012 W/SoLoader( 3523): Recording new base apk path: /data/app/~~eDHAfjcrz5QI4CQeKGAUvw==/app.paipai.social-bVH4NgRw3jlirNYmh9cQXw==/base.apk
+12-20 10:17:09.013 I/SoLoader( 3523): Preparing SO source: DirectApkSoSource[root = [/data/app/~~eDHAfjcrz5QI4CQeKGAUvw==/app.paipai.social-bVH4NgRw3jlirNYmh9cQXw==/base.apk!/lib/x86_64]]
+12-20 10:17:09.019 I/SoLoader( 3523): Preparing SO source: ApplicationSoSource[DirectorySoSource[root = /data/app/~~eDHAfjcrz5QI4CQeKGAUvw==/app.paipai.social-bVH4NgRw3jlirNYmh9cQXw==/lib/x86_64 flags = 0]]
+12-20 10:17:09.276 I/ExpoModulesCore( 3523): ✅ AppContext was initialized
+12-20 10:17:09.344 I/ExpoModulesCore( 3523): ✅ JSI interop was installed
+12-20 10:17:09.354 W/ExpoModulesV2( 3523): qq3 does not implement io.github.expo.modules.v2.Enumerable. It crosses to JavaScript here, but R8 keeps an enum's entries and its property only when it does, so a release build may fail on it or send its entry names instead
+12-20 10:17:09.354 D/CoreBackPreview(  522): Window{d2a716e u0 app.paipai.social/app.paipai.social.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@e93e207, mPriority=0, mIsAnimationCallback=false}
+12-20 10:17:09.359 W/ExpoModulesV2( 3523): zl2 does not implement io.github.expo.modules.v2.Enumerable. It crosses to JavaScript here, but R8 keeps an enum's entries and its property only when it does, so a release build may fail on it or send its entry names instead
+12-20 10:17:09.359 W/ExpoModulesV2( 3523): zb2 does not implement io.github.expo.modules.v2.Enumerable. It crosses to JavaScript here, but R8 keeps an enum's entries and its property only when it does, so a release build may fail on it or send its entry names instead
+12-20 10:17:09.360 I/ExpoModulesCore( 3523): ✅ Expo Modules v2 installed 3 module(s) on globalThis.expo.modules
+12-20 10:17:09.525 I/ExpoModulesCore( 3523): ✅ Constants were exported
+12-20 10:17:09.708 V/AsyncStorageExpoMigration( 3523): No scoped database found
+12-20 10:17:09.717 I/ReactNativeJS( 3523): Running "main"
+12-20 10:17:09.903 D/ConnectivityService(  522): requestNetwork for uid/pid:10192/3523 activeRequest: null callbackRequest: 90 [NetworkRequest [ REQUEST id=91, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: app.paipai.social UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-20 10:17:09.908 D/WifiNetworkFactory(  522): got request NetworkRequest [ REQUEST id=91, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: app.paipai.social UnderlyingNetworks: Null] ]
+12-20 10:17:09.908 D/UntrustedWifiNetworkFactory(  522): got request NetworkRequest [ REQUEST id=91, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: app.paipai.social UnderlyingNetworks: Null] ]
+12-20 10:17:09.908 D/OemPaidWifiNetworkFactory(  522): got request NetworkRequest [ REQUEST id=91, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: app.paipai.social UnderlyingNetworks: Null] ]
+12-20 10:17:09.908 D/MultiInternetWifiNetworkFactory(  522): got request NetworkRequest [ REQUEST id=91, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: app.paipai.social UnderlyingNetworks: Null] ]
+12-20 10:17:10.087 I/ReactNative( 3523): [GESTURE HANDLER] Initialize gesture handler for root view pi4{c947b0f V.E...... ......ID 0,0-1080,2400 #1}
+12-20 10:17:10.249 I/ActivityTaskManager(  522): Displayed app.paipai.social/.MainActivity for user 0: +3s401ms
+12-20 10:17:10.429 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:10.526 I/ImeTracker(  522): app.paipai.social:28326a0e: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-20 10:17:10.526 I/ImeTracker(  522): app.paipai.social:28326a0e: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-20 10:17:10.640 I/GoogleInputMethodService( 1581): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=app.paipai.social fieldId=0 fieldName=null extras=null}, false)
+12-20 10:17:10.909 W/InputManager-JNI(  522): Input channel object 'f0cd493 Splash Screen app.paipai.social (client)' was disposed without first being removed with the input manager!
+12-20 10:17:11.142 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:11.887 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:12.338 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:12.677 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topWillAppear will be dropped
+12-20 10:17:13.076 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:13.490 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:14.230 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topHeaderHeightChange will be dropped
+12-20 10:17:14.368 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:15.243 D/ProfileInstaller( 3523): Installing profile for app.paipai.social
+12-20 10:17:15.318 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topHeaderHeightChange will be dropped
+12-20 10:17:15.783 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topDetached will be dropped
+12-20 10:17:15.957 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topDetached will be dropped
+12-20 10:17:16.219 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:16.494 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:17.119 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:17.401 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topWillAppear will be dropped
+12-20 10:17:17.759 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:18.012 I/SafetyLabelChangedBroadcastReceiver(  840): received broadcast packageName: app.paipai.social, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-20 10:17:18.118 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:18.552 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topWillAppear will be dropped
+12-20 10:17:19.787 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topWillAppear will be dropped
+12-20 10:17:20.298 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topHeaderHeightChange will be dropped
+12-20 10:17:20.818 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:21.158 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:21.538 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topHeaderHeightChange will be dropped
+12-20 10:17:22.186 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topDetached will be dropped
+12-20 10:17:22.302 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:22.804 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:23.052 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:23.427 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:23.902 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topHeaderHeightChange will be dropped
+12-20 10:17:24.209 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topHeaderHeightChange will be dropped
+12-20 10:17:24.678 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topWillAppear will be dropped
+12-20 10:17:24.832 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:25.161 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topWillAppear will be dropped
+12-20 10:17:25.616 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topWillAppear will be dropped
+12-20 10:17:26.017 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:26.386 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:26.437 I/IntentFilterIntentOp( 1505): Verifying IntentFilter. verificationId:5 scheme:"https" hosts:"oar-hazel.vercel.app" package:"app.paipai.social". [CONTEXT service_id=244 ]
+12-20 10:17:26.798 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:27.435 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topWillAppear will be dropped
+12-20 10:17:27.916 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:28.369 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:28.680 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:28.946 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
+12-20 10:17:29.120 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:29.736 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topWillAppear will be dropped
+12-20 10:17:29.960 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:30.493 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:30.943 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:31.283 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topWillAppear will be dropped
+12-20 10:17:31.530 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topHeaderHeightChange will be dropped
+12-20 10:17:31.747 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:32.539 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:33.091 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topTransitionProgress will be dropped
+12-20 10:17:33.494 I/ReactNativeJNI( 3523): instanceHandle is null, event of type topAttached will be dropped
