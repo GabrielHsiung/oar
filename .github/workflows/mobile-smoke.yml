@@ -1,0 +1,65 @@
+# 正式版 APK 開機煙霧測試：下載 release 上的 paipai-android.apk（不是示範版），
+# 在模擬器上全新安裝→打開→每隔幾秒截圖＋抓 logcat，推到 e2e-shots 分支的 smoke/ 資料夾。
+# 用來抓「正式版一打開就白畫面／閃退」這種示範版測不到的問題。
+name: Mobile smoke (release APK cold start)
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Mobile Android APK (React Native)"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+jobs:
+  smoke:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download mobile-android-latest -p paipai-android.apk -D dist -R ${{ github.repository }}
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Cold start on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: |
+            mkdir -p smoke
+            adb install -r dist/paipai-android.apk
+            adb logcat -c
+            adb shell monkey -p app.paipai.social -c android.intent.category.LAUNCHER 1
+            sleep 4;  adb exec-out screencap -p > smoke/01_4s.png
+            sleep 6;  adb exec-out screencap -p > smoke/02_10s.png
+            sleep 10; adb exec-out screencap -p > smoke/03_20s.png
+            adb logcat -d -v time > smoke/logcat-all.txt || true
+            grep -E "ReactNativeJS|AndroidRuntime|FATAL|ReactNative|Expo|app.paipai" smoke/logcat-all.txt > smoke/logcat-app.txt || true
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml smoke/ui.xml || true
+      - name: Push to e2e-shots branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          sudo apt-get install -y -qq imagemagick > /dev/null
+          git config --global user.name "e2e-bot"
+          git config --global user.email "e2e-bot@users.noreply.github.com"
+          git clone --quiet --branch e2e-shots "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" shots
+          rm -rf shots/smoke && mkdir -p shots/smoke
+          for f in smoke/*.png; do convert "$f" -resize '720x>' -quality 75 "shots/smoke/$(basename "${f%.png}").jpg"; done
+          cp smoke/logcat-app.txt smoke/ui.xml shots/smoke/ 2>/dev/null || true
+          tail -c 400000 smoke/logcat-all.txt > shots/smoke/logcat-tail.txt || true
+          echo "${{ github.run_id }} ${{ github.sha }}" > shots/smoke/RUN
+          cd shots && git add -A && (git commit -qm "smoke ${{ github.run_id }}" || true) && git push -q origin HEAD:e2e-shots
