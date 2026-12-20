@@ -24,6 +24,7 @@ import Animated, {
   cancelAnimation,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { X } from "lucide-react-native";
 import { canJoinAnotherRoom } from "@paipai/core/plans";
 import { getRoom, getRoomMembers, myJoinRequests } from "@paipai/core/selectors";
@@ -241,7 +242,8 @@ export function JoinScreen({ initialCode, publicRoomId }: { initialCode?: string
   const showPreview = !publicRoomId && !!preview && (phase === "preview" || phase === "checking");
 
   return (
-    <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16 }]}>
+    // 鍵盤開著時整頁往上讓：「加入」鈕留在鍵盤上面（之前被鍵盤蓋住，只能先收鍵盤才按得到）
+    <KeyboardAvoidingView behavior="padding" style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16 }]}>
       <View style={styles.top}>
         <PressableScale haptic="light" onPress={close} testID="join-close" accessibilityLabel={tr("common.off")} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
           <X size={22} color={c.text} />
@@ -306,7 +308,7 @@ export function JoinScreen({ initialCode, publicRoomId }: { initialCode?: string
         </View>
       )}
       <RoomLimitSheet open={limit} onClose={() => setLimit(false)} onArchive={() => router.dismissTo("/rooms" as Href)} />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

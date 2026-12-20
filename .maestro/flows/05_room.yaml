@@ -26,11 +26,13 @@ name: 05 房間
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 05_room_tasks
-- swipe:
-    direction: UP
-    duration: 700
-- waitForAnimationToEnd:
-    timeout: 1500
+# 「加任務」在任務清單最下面（任務多時要捲）；往下捲時浮動「拍一張」會收起，不會擋到
+- scrollUntilVisible:
+    element:
+      id: "tasks-add"
+    direction: DOWN
+    timeout: 10000
+- runFlow: ../subflows/nudge-up.yaml
 - tapOn:
     id: "tasks-add"
 - waitForAnimationToEnd:
@@ -90,11 +92,12 @@ name: 05 房間
     direction: UP
     duration: 600
 - takeScreenshot: 05_room_progress_scrolled
-- swipe:
-    direction: UP
-    duration: 700
-- waitForAnimationToEnd:
-    timeout: 1500
+- scrollUntilVisible:
+    element:
+      id: "progress-summary"
+    direction: DOWN
+    timeout: 10000
+- runFlow: ../subflows/nudge-up.yaml
 - tapOn:
     id: "progress-summary"
 - waitForAnimationToEnd:

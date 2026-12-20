@@ -89,6 +89,12 @@ for flow in "$FLOWS_DIR"/*.yaml; do
   # 有些 Maestro 版本把 takeScreenshot 存在流程檔旁邊或 repo 根目錄：一起收進來
   find "$ROOT/.maestro" "$ROOT" -maxdepth 2 -newer "$work/.start" -name '*.png' -not -path "$OUT/*" 2>/dev/null | while read -r f; do mv "$f" "$work/"; done
   echo "$code" > "$work/exit_code"
+  # 流程沒過：把當下畫面結構（testID／文字／位置／深度）存成文字檔，看得出是「元素不存在」還是「選擇器寫錯」
+  if [ "$code" != "0" ]; then
+    timeout 90 maestro hierarchy > "$work/hierarchy.json" 2>/dev/null || true
+    python3 "$ROOT/.maestro/scripts/flatten-hierarchy.py" "$work/hierarchy.json" > "$OUT/hierarchy-fail-$name.txt" 2>&1 || true
+    rm -f "$work/hierarchy.json"
+  fi
   echo "$(( $(date +%s) - t0 ))" > "$work/seconds"
   tail -n 60 "$work/stdout.txt"
   echo "::endgroup::"

@@ -18,6 +18,7 @@ import Animated, {
   cancelAnimation,
   Easing,
   interpolate,
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -221,7 +222,9 @@ export function StoryViewer({ startUserId }: { startUserId: string }) {
     }
     const total = slide.kind === "live" ? LIVE_MS : PHOTO_MS;
     const left = Math.max(0, total * (1 - prog.value));
-    prog.value = withTiming(1, { duration: left, easing: Easing.linear }, (fin) => {
+    // 進度條是計時器不是裝飾：系統「移除動畫」（動畫速度 0）時 Reanimated 預設會把動畫瞬間做完 → 每張一打開就跳下一張、
+    // 看完自己關掉。計時一律照實際秒數走（ReduceMotion.Never）
+    prog.value = withTiming(1, { duration: left, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (fin) => {
       if (fin) scheduleOnRN(callNext);
     });
     return () => cancelAnimation(prog);

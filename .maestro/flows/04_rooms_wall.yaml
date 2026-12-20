@@ -78,6 +78,7 @@ name: 04 旅程頁
     direction: DOWN
     timeout: 8000
     optional: true
+- runFlow: ../subflows/nudge-up.yaml
 - tapOn:
     id: "rooms-toggle-ended"
     optional: true
@@ -90,6 +91,7 @@ name: 04 旅程頁
     direction: DOWN
     timeout: 6000
     optional: true
+- runFlow: ../subflows/nudge-up.yaml
 - tapOn:
     id: "rooms-room-room-run"
     optional: true
@@ -106,6 +108,7 @@ name: 04 旅程頁
     direction: DOWN
     timeout: 6000
     optional: true
+- runFlow: ../subflows/nudge-up.yaml
 - takeScreenshot: 04_rooms_bottom
 - tapOn:
     id: "rooms-explore-footer"

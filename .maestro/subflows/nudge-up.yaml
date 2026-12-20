@@ -4,7 +4,7 @@ appId: app.paipai.social
 ---
 - swipe:
     start: "50%,62%"
-    end: "50%,42%"
+    end: "50%,50%"
     duration: 500
 - waitForAnimationToEnd:
     timeout: 1200

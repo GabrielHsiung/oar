@@ -260,7 +260,7 @@ jobs:
           }
           mkdir -p "shots/$RUN"
           cd shots-src
-          find . -type f \( -name '*.md' -o -name 'logcat*.txt' \) -exec cp --parents {} "../shots/$RUN/" \;
+          find . -type f \( -name '*.md' -o -name 'logcat*.txt' -o -name 'hierarchy-fail-*.txt' \) -exec cp --parents {} "../shots/$RUN/" \;
           find . -type f -name '*.png' | while read -r f; do
             d="../shots/$RUN/$(dirname "$f")"; mkdir -p "$d"
             convert "$f" -resize '720x>' -quality 75 "$d/$(basename "${f%.png}").jpg"
