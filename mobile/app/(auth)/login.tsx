@@ -2,7 +2,13 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View, type TextInputInstance } from "react-native";
 import { router } from "expo-router";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, useReducedMotion } from "react-native-reanimated";
+
+/**
+ * 冷開機直接落在登入頁時不做進場動畫：Reanimated 的 entering 在 Splash 還蓋著、或系統關掉動畫時有機會停在起點（透明），
+ * 整頁只剩底部一行字（煙霧測試實測）。從介紹頁點進來（App 已經開了一陣子）才淡入。
+ */
+const JS_STARTED_AT = Date.now();
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Mail, Send, UserPlus } from "lucide-react-native";
 import { EMAIL_RE } from "@paipai/core/auth/email";
@@ -21,6 +27,8 @@ import { useT } from "@/i18n";
 
 /** 登入：Google（系統瀏覽器）或 Email 6 位數驗證碼。第一次使用自動建立帳號。 */
 export default function Login() {
+  const reduce = useReducedMotion();
+  const [animateIn] = useState(() => !reduce && Date.now() - JS_STARTED_AT > 2500);
   const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
@@ -73,7 +81,7 @@ export default function Login() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
       >
-        <Animated.View entering={FadeIn.duration(360)} style={styles.hero}>
+        <Animated.View entering={animateIn ? FadeIn.duration(360) : undefined} style={styles.hero}>
           <Mascot mood="wave" size={132} />
           <Text variant="title" align="center" style={{ marginTop: 18 }}>
             {tr("auth.signInToPaipai")}
@@ -83,7 +91,7 @@ export default function Login() {
           </Text>
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(60).springify().damping(20)} style={{ gap: 10 }}>
+        <Animated.View entering={animateIn ? FadeInDown.delay(60).springify().damping(20) : undefined} style={{ gap: 10 }}>
           <PressableScale
             onPress={google}
             disabled={googleBusy}
@@ -104,7 +112,7 @@ export default function Login() {
           )}
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(120).springify().damping(20)} style={styles.divider} accessibilityLabel={tr("auth.orUseEmail")}>
+        <Animated.View entering={animateIn ? FadeInDown.delay(120).springify().damping(20) : undefined} style={styles.divider} accessibilityLabel={tr("auth.orUseEmail")}>
           <View style={[styles.line, { backgroundColor: c.line }]} />
           <View style={styles.dividerLabel}>
             <Mail size={15} color={c.textMuted} />
@@ -115,7 +123,7 @@ export default function Login() {
           <View style={[styles.line, { backgroundColor: c.line }]} />
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(180).springify().damping(20)} style={{ gap: 12 }}>
+        <Animated.View entering={animateIn ? FadeInDown.delay(180).springify().damping(20) : undefined} style={{ gap: 12 }}>
           <Animated.View style={shakeStyle}>
             <TextField
               ref={inputRef}

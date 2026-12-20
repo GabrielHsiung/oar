@@ -214,8 +214,9 @@ name: 05 房間
     timeout: 1500
 - takeScreenshot: 05_room_fab_hidden
 - swipe:
-    direction: DOWN
-    duration: 400
+    start: "50%,45%"
+    end: "50%,80%"
+    duration: 500
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: 05_room_fab_shown
