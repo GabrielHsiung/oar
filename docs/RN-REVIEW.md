@@ -109,3 +109,13 @@
 - **加入頁「加入」鈕被鍵盤蓋住**：外層改 KeyboardAvoidingView（安全區留白放裡層，不然收鍵盤後鈕貼底）。示範模式邀請碼預覽改用本機資料；成功頁主按鈕「進房間」。
 - **返回鍵在分頁上**：`backBehavior="initialRoute"`——其他分頁先回相機，相機頁才離開 App。
 - E2E 流程沒過時，`run-e2e.sh` 會把當下的 `maestro hierarchy` 攤平成 `hierarchy-fail-<flow>.txt` 一起推到 e2e-shots（看得出元素是不存在、在畫面外，還是選擇器寫錯）。小螢幕上 scrollUntilVisible 找到的列可能還在分頁列後面，流程用 `subflows/nudge-up.yaml` 推上來再點。
+
+## 11. 實機回饋修正（2026-12-24，Samsung 實機）
+- **相機權限**：`expo-image-picker` 外掛的 `cameraPermission: false` 會把 `android.permission.CAMERA` 加進封鎖清單（`tools:node="remove"`），連 expo-camera 宣告的也一起拿掉 → App 問不到、系統設定裡沒有相機。改成字串（只給 iOS 用）。另外擋掉 `READ/WRITE_EXTERNAL_STORAGE`、`READ_MEDIA_*`：選照片走系統照片挑選器，不需要儲存權限（Android 不再呼叫 `requestMediaLibraryPermissionsAsync`）。相機方框：沒問過＝說明＋「打開相機」（系統對話框）；拒絕且不再詢問＝「去設定打開」＋步驟說明；從設定回來（AppState active）自動重讀權限。APK 建置會檢查 manifest 一定有 CAMERA；煙霧測試把 `dumpsys package` 的權限存成 `smoke/permissions.txt`（`CAMERA_DECLARED`）。
+- **返回時文字殘留**：每個 Stack 用 `screenLayout` 包 `LayoutAnimationConfig skipExiting`（畫面關掉時裡面的 Reanimated `exiting` 不跑，不會在上一頁上面淡出）；推入頁改 `ios_from_right`（Android：新頁蓋上、舊頁退 30%，200ms，不淡入淡出；iOS 照原生）。`src/features/nav/screenLayout.tsx`。
+- **旅程牆**：拿掉最下面的「找新夥伴」卡（探索是分頁＋頂部膠囊）；已結束的旅程自成一區（標題列一直在、點開才排拍立得）。拍立得左下角徽章：已結束 ✓／已到期／目標達成／最後一天／剩 N 天（≤7）／N 天後出發（`journeyPhase.ts`）。
+- **到期詢問**：結束日過了但還是進行中（資料庫不會自己結束）→ 房間頂部橫幅；房主打開房間時跳面板「延長 3／7／14／30 天」或「結束旅程」（再按一次確定）＋「之後再說」（一天最多問一次）。目標達成但不是「達標自動結束」→ 問一次「繼續一起走／結束」。結束後接著開 M4 的最後感想＋回顧（`openJourneyReview`）。已結束＝綠色旗子橫幅＋「看回顧」。示範資料把「30 天完成個人網站」改成前天到期、我也是管理員（只在 App 示範建置）。
+- **封面**：6 個封面改成插畫場景（`CoverScenes.tsx`，react-native-svg）：帆船海景、窗邊書桌、晨跑跑道、夜裡寫程式、讀書角、雲海山峰；寬的地方看整景，方的地方（拍立得）以主角為中心裁切並補上方的天空細節。新增封面種類需要放寬資料庫 `rooms.cover` 的 check，這次沒做。
+- **介紹頁**：第 1 頁是三欄慢慢捲的照片格子牆（出發／抵達標籤、表情、誰拍的），海豹從牆後面探頭；照片在 `mobile/assets/onboarding/photo-1…8.jpg`，同檔名覆蓋就能換成真照片（README 在同一個資料夾）；現在的圖是 `mobile/scripts/gen-onboarding-photos.py` 畫的。第 3、4 頁海豹移到不壓卡片的位置；第 2、4 頁小拍立得用照片。
+- **我 › 我的照片**：一列三格、每格 flex:1＋正方形（原本 flexWrap＋算出來的寬度在 Pixel 6 上加總超過一點點，變成兩欄靠左）。
+- 新 testID：`journey-banner-<ended|due|goal|last|ending>`、`journey-decide`、`journey-review`、`journey-due-sheet`、`journey-extend-<n>`、`journey-extend`、`journey-end`、`journey-keep-going`、`journey-due-later`、`me-photo-grid`。拿掉 `rooms-explore-footer`。
