@@ -8,6 +8,7 @@
  * - 重設：app.paipai.social://demo（app/demo.tsx）或「登出」都會回到全新的示範資料。
  */
 import { Image } from "react-native";
+import { addDays, todayKey } from "@paipai/core/dates";
 import { createSeed, SEED_VERSION } from "@paipai/core/mock/seed";
 import { buildBaseActions, demoBuildOptions, type PrototypeActions } from "@paipai/core/store/actions";
 import type { PrototypeState } from "@paipai/core/types";
@@ -50,7 +51,23 @@ function withDemoPhotos(state: PrototypeState): PrototypeState {
   return JSON.parse(json) as PrototypeState;
 }
 
-export const freshDemoState = () => withDemoPhotos(createSeed());
+/**
+ * 示範資料的小調整（只在 App 的示範建置；網頁版的 seed 不動）：
+ * 「30 天完成個人網站」的結束日改成前天、我也是管理員 → 看得到「已到期」徽章、房間橫幅、延長／結束面板（E2E 04）。
+ */
+function withDemoTweaks(state: PrototypeState): PrototypeState {
+  const room = state.rooms.find((r) => r.id === "room-web");
+  if (!room) return state;
+  const end = addDays(todayKey(), -2);
+  const start = room.startDate > end ? addDays(end, -29) : room.startDate;
+  return {
+    ...state,
+    rooms: state.rooms.map((r) => (r.id === room.id ? { ...r, startDate: start, endDate: end } : r)),
+    members: state.members.map((m) => (m.roomId === room.id && m.userId === state.currentUserId ? { ...m, role: "admin" } : m)),
+  };
+}
+
+export const freshDemoState = () => withDemoTweaks(withDemoPhotos(createSeed()));
 
 function load(): PrototypeState {
   try {

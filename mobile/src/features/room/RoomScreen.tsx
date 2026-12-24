@@ -27,7 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { Camera, ChevronLeft, Compass, Ellipsis, Settings, Share2 } from "lucide-react-native";
 import { daysLeft, daysUntilStart, journeyDay } from "@paipai/core/dates";
-import { getRoom, getRoomMembers, isMember, roomStreak, unreadCount } from "@paipai/core/selectors";
+import { getRoom, getRoomMembers, isAdmin, isMember, roomStreak, unreadCount } from "@paipai/core/selectors";
 import type { Room } from "@paipai/core/types";
 import { selectState, useData, useRefresh } from "@/data/store";
 import { StreakSheet } from "@/features/social/StreakSheet";
@@ -45,6 +45,8 @@ import { Text } from "@/ui/Text";
 import { ChatTab } from "./chat/ChatTab";
 import { CoverArt } from "./CoverArt";
 import { HomeTab } from "./home/HomeTab";
+import { journeyPhase } from "./journeyPhase";
+import { JourneyBanner } from "./JourneyStatus";
 import { shareInvite } from "./invite";
 import { ProgressTab } from "./progress/ProgressTab";
 import { SegmentedTabs } from "./SegmentedTabs";
@@ -201,9 +203,13 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
   const active = room.status === "active";
   const left = daysLeft(room.endDate);
   const notYet = daysUntilStart(room.startDate);
+  const phase = journeyPhase(state, room);
+  const admin = isAdmin(state, room.id);
   const dayLine = !active
     ? tr("room.journeyComplete")
-    : notYet > 0
+    : phase.kind === "due"
+      ? tr("room.dueDayLine", { overdue: phase.overdue })
+      : notYet > 0
       ? tr("room.setsOffInDays", { notYet })
       : tr("room.day", { journeyDay: journeyDay(room.startDate, room.endDate), v: left !== null ? tr("room.daysLeft", { left }) : "" });
 
@@ -274,13 +280,7 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
         </View>
         <View style={{ height: TABS_H }} />
 
-        {!active && (
-          <View style={[styles.ended, { backgroundColor: palette.leaf50 }]}>
-            <Text variant="bodyStrong" style={{ color: palette.leaf600 }}>
-              {tr("room.journeyCompleteGreatWorkEveryone")}
-            </Text>
-          </View>
-        )}
+        <JourneyBanner room={room} phase={phase} admin={admin} />
 
         <View style={{ minHeight: contentMin }}>
           {scrollTabs.map((k) =>
@@ -432,7 +432,6 @@ const styles = StyleSheet.create({
   stack: { flexDirection: "row", alignItems: "center" },
   more: { width: 28, height: 28, borderRadius: 14, marginLeft: -9, alignItems: "center", justifyContent: "center", borderWidth: 2 },
   streak: { height: 30, paddingHorizontal: 12, borderRadius: radii.pill, justifyContent: "center" },
-  ended: { marginHorizontal: 16, marginTop: 4, padding: 14, borderRadius: radii.lg },
   hidden: { display: "none" },
   chat: { position: "absolute", left: 0, right: 0, bottom: 0 },
   tabs: { position: "absolute", top: 0, left: 0, right: 0, height: TABS_H, paddingHorizontal: 16, paddingVertical: 8 },

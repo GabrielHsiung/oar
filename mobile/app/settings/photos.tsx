@@ -31,7 +31,7 @@ export default function MyPhotosScreen() {
   const [open, setOpen] = useState<number | null>(null);
   const hidden = usePendingHidden();
   const photos = useMemo(() => (state ? snapFeed(state).filter((p) => p.userId === state.currentUserId && !hidden.has(p.id)) : null), [state, hidden]);
-  const cell = (width - GAP * 2) / 3;
+  const cell = Math.floor((width - GAP * 2) / 3);
 
   const renderItem = useCallback(
     ({ item, index }: { item: FeedPost; index: number }) => (

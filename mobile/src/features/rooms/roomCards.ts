@@ -1,5 +1,6 @@
 import { getMyRooms, getProfile, getRoomMembers, getRoomSessions, roomStreak, snapFeed, teamToday } from "@paipai/core/selectors";
 import type { MemberDayStatus, PrototypeState, Profile, Room } from "@paipai/core/types";
+import { journeyPhase, type JourneyPhase } from "@/features/room/journeyPhase";
 
 /** 旅程牆一張卡需要的全部資料（一次算好，卡片本身不碰 state） */
 export interface RoomCard {
@@ -12,6 +13,8 @@ export interface RoomCard {
   streak: number;
   memberCount: number;
   team: MemberDayStatus[];
+  /** 旅程走到哪：已結束／已到期／剩 N 天…（拍立得角落的小徽章） */
+  phase: JourneyPhase;
 }
 
 const FRESH_MS = 24 * 60 * 60 * 1000;
@@ -34,6 +37,7 @@ export function buildRoomCards(s: PrototypeState, now = Date.now()): { active: R
       streak: room.status === "active" ? roomStreak(s, room.id) : 0,
       memberCount: getRoomMembers(s, room.id).length,
       team: room.status === "active" ? teamToday(s, room.id).map((t) => t.status) : [],
+      phase: journeyPhase(s, room),
     };
   });
   return { active: cards.filter((c) => c.room.status === "active"), ended: cards.filter((c) => c.room.status !== "active") };

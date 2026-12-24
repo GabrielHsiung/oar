@@ -2,6 +2,7 @@ import "@/lib/core-platform";
 import { useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { Stack, useRootNavigationState, useRouter, useSegments } from "expo-router";
+import { PUSH_ANIMATION, screenLayout } from "@/features/nav/screenLayout";
 import * as SplashScreen from "expo-splash-screen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
@@ -91,7 +92,7 @@ function RootStack() {
   if (!ready) return null;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "fade" }}>
+    <Stack screenLayout={screenLayout} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "fade" }}>
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="(tabs)" />
         {/* 限時動態是透明 modal（下滑跟手關閉時看得到後面的畫面）；動態、探索是底部分頁（app/(tabs)） */}
@@ -100,10 +101,10 @@ function RootStack() {
           options={{ presentation: "transparentModal", animation: "fade", animationDuration: 160, contentStyle: { backgroundColor: "transparent" }, gestureEnabled: false }}
         />
         {/* 我 › 設定子頁（原生 push、右滑返回；子頁的轉場在 app/settings/_layout.tsx）；Plus 是 modal（RN-UX §6.8／§6.9） */}
-        <Stack.Screen name="settings" options={{ animation: "slide_from_right", gestureEnabled: true }} />
+        <Stack.Screen name="settings" options={{ animation: PUSH_ANIMATION, gestureEnabled: true }} />
         <Stack.Screen name="plus" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
         {/* 房間（RN-UX §6.2，原生 push；裡面的設定／初衷在 app/room/[roomId]/_layout.tsx）；建房與加入是 modal（§6.6／§6.7） */}
-        <Stack.Screen name="room/[roomId]" options={{ animation: "slide_from_right", gestureEnabled: true }} />
+        <Stack.Screen name="room/[roomId]" options={{ animation: PUSH_ANIMATION, gestureEnabled: true }} />
         <Stack.Screen name="room/new" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
         <Stack.Screen name="join" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
         <Stack.Screen name="join/[code]" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />

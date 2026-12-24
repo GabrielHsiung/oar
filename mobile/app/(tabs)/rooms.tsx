@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronRight, Compass, Plus, Ticket, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, Compass, Flag, Plus, Ticket, type LucideIcon } from "lucide-react-native";
 import { selectState, selectStatus, useData, useRefresh } from "@/data/store";
 import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
 import { buildRoomCards, type RoomCard } from "@/features/rooms/roomCards";
@@ -12,7 +12,6 @@ import { router, type Href } from "expo-router";
 import { palette, radii, shadow, space, useTheme } from "@/theme";
 import { LinearGradient } from "expo-linear-gradient";
 import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
 import { Mascot } from "@/ui/Mascot";
 import { PressableScale } from "@/ui/PressableScale";
 import { Screen } from "@/ui/Screen";
@@ -36,7 +35,7 @@ export default function RoomsScreen() {
   const [showEnded, setShowEnded] = useState(false);
 
   const cards = useMemo(() => (state ? buildRoomCards(state) : null), [state]);
-  const data = useMemo(() => (cards ? [...cards.active, ...(showEnded ? cards.ended : [])] : []), [cards, showEnded]);
+  const data = useMemo(() => cards?.active ?? [], [cards]);
 
   const onRefresh = useCallback(async () => {
     setPulling(true);
@@ -56,11 +55,8 @@ export default function RoomsScreen() {
   const openRoom = useCallback((id: string) => router.push({ pathname: "/room/[roomId]", params: { roomId: id } } as Href), []);
 
   // 依序放進左右兩欄（左、右、左…，閱讀順序不變）；右欄整欄往下錯開，像隨手貼在牆上
-  const columns = useMemo(() => {
-    const cols: { item: RoomCard; index: number }[][] = [[], []];
-    data.forEach((item, index) => cols[index % 2].push({ item, index }));
-    return cols;
-  }, [data]);
+  const columns = useMemo(() => splitColumns(data), [data]);
+  const endedColumns = useMemo(() => splitColumns(cards?.ended ?? []), [cards]);
 
   // 別人正在計時（標題下的小字，和網頁一樣）
   const running = useMemo(() => {
@@ -99,25 +95,43 @@ export default function RoomsScreen() {
     </View>
   );
 
-  const footer = cards ? (
-    <View style={styles.footer}>
-      {cards.ended.length > 0 && (
+  // 已結束的旅程：自己一區（標題一直看得到，點一下展開拍立得）。探索已經是分頁＋上面的膠囊，這裡不再放一張卡
+  const footer =
+    cards && cards.ended.length > 0 ? (
+      <View style={styles.footer}>
         <PressableScale
           onPress={() => setShowEnded((v) => !v)}
           testID="rooms-toggle-ended"
           haptic="select"
+          scaleTo={0.98}
           accessibilityLabel={showEnded ? tr("rooms.hideFinishedJourneys") : tr("rooms.finishedJourneys", { count: cards.ended.length })}
-          style={[styles.endedRow, { backgroundColor: c.surface }]}
+          accessibilityState={{ expanded: showEnded }}
+          style={[styles.endedRow, { backgroundColor: c.surface }, shadow("press", c.shadow)]}
         >
-          <Text variant="callout" color="textMuted">
-            {showEnded ? tr("rooms.hideFinishedJourneys") : tr("rooms.finishedJourneys", { count: cards.ended.length })}
-          </Text>
-          <ChevronRight size={18} color={c.textMuted} style={{ transform: [{ rotate: showEnded ? "-90deg" : "90deg" }] }} />
+          <View style={[styles.endedIcon, { backgroundColor: palette.leaf50 }]}>
+            <Flag size={18} color={palette.leaf600} strokeWidth={2.4} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong">{tr("rooms.finishedJourneys", { count: cards.ended.length })}</Text>
+            <Text variant="caption" color="textMuted" numberOfLines={1}>
+              {tr("rooms.endedSectionHint")}
+            </Text>
+          </View>
+          <ChevronRight size={20} color={c.textMuted} style={{ transform: [{ rotate: showEnded ? "-90deg" : "90deg" }] }} />
         </PressableScale>
-      )}
-      <ActionRow icon={Compass} tone="leaf" title={tr("rooms.findNewBuddies")} line={tr("rooms.browsePublicRooms")} onPress={() => router.navigate("/explore" as Href)} testID="rooms-explore-footer" />
-    </View>
-  ) : null;
+        {showEnded && (
+          <Animated.View entering={FadeIn.duration(180)} style={[styles.grid, { marginTop: 4 }]}>
+            {endedColumns.map((col, ci) => (
+              <View key={ci} style={[styles.col, ci === 1 && { paddingTop: 28 }]}>
+                {col.map(({ item }) => (
+                  <RoomPolaroid key={item.room.id} card={item} onPress={openRoom} />
+                ))}
+              </View>
+            ))}
+          </Animated.View>
+        )}
+      </View>
+    ) : null;
 
   return (
     <Screen>
@@ -174,6 +188,12 @@ export default function RoomsScreen() {
   );
 }
 
+function splitColumns(list: RoomCard[]) {
+  const cols: { item: RoomCard; index: number }[][] = [[], []];
+  list.forEach((item, index) => cols[index % 2].push({ item, index }));
+  return cols;
+}
+
 function Empty({ onCreate, onJoin }: { onCreate: () => void; onJoin: () => void }) {
   const { tr } = useT();
   return (
@@ -211,27 +231,6 @@ function QuickChip({ icon: Icon, tone, label, onPress, testID }: { icon: LucideI
   );
 }
 
-function ActionRow({ icon: Icon, tone, title, line, onPress, testID }: { icon: LucideIcon; tone: keyof typeof TONES; title: string; line: string; onPress: () => void; testID?: string }) {
-  const { c } = useTheme();
-  const t = TONES[tone];
-  return (
-    <PressableScale onPress={onPress} accessibilityLabel={title} scaleTo={0.98} testID={testID}>
-      <Card style={styles.action}>
-        <View style={[styles.actionIcon, { backgroundColor: t.bg }]}>
-          <Icon size={22} color={t.fg} strokeWidth={2.4} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong">{title}</Text>
-          <Text variant="caption" color="textMuted">
-            {line}
-          </Text>
-        </View>
-        <ChevronRight size={20} color={c.textFaint} />
-      </Card>
-    </PressableScale>
-  );
-}
-
 const styles = StyleSheet.create({
   headerWrap: { paddingHorizontal: space.sm, paddingTop: 10, paddingBottom: 14 },
   header: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -242,11 +241,10 @@ const styles = StyleSheet.create({
   skeletonCol: { flex: 1 },
   grid: { flexDirection: "row", alignItems: "flex-start" },
   col: { flex: 1, minWidth: 0 },
-  footer: { paddingHorizontal: space.sm, paddingTop: 8, gap: 12 },
-  endedRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, height: 48, borderRadius: radii.lg },
+  footer: { paddingTop: 8, gap: 12 },
+  endedRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, marginHorizontal: space.sm, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radii.lg },
+  endedIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   empty: { alignItems: "center", paddingTop: 48, paddingHorizontal: space.xl },
   emptyButtons: { flexDirection: "row", gap: 10, marginTop: 24, alignSelf: "stretch" },
-  action: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14 },
-  actionIcon: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   offline: { position: "absolute", alignSelf: "center", paddingHorizontal: 14, paddingVertical: 6, borderRadius: radii.pill },
 });

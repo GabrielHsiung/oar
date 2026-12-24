@@ -1,9 +1,10 @@
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
-import { BookOpen, Code2, Footprints, Mountain, PenLine, Sailboat, type LucideIcon } from "lucide-react-native";
-import type { CoverKey, MemberDayStatus } from "@paipai/core/types";
+import { AlarmClock, CalendarClock, CheckCircle2, Hourglass, Trophy, type LucideIcon } from "lucide-react-native";
+import type { MemberDayStatus } from "@paipai/core/types";
+import { CoverIllustration } from "@/features/room/CoverArt";
+import type { JourneyPhase } from "@/features/room/journeyPhase";
 import { usePhotoSource } from "@/lib/photos";
 import { palette, radii, shadow, tapes, useTheme } from "@/theme";
 import { PressableScale } from "@/ui/PressableScale";
@@ -20,39 +21,10 @@ export function seeded(id: string, salt = 0): number {
   return ((h >>> 0) % 2000) / 1000 - 1;
 }
 
-const COVER_ICON: Record<CoverKey, LucideIcon> = {
-  boat: Sailboat,
-  book: BookOpen,
-  run: Footprints,
-  code: Code2,
-  pen: PenLine,
-  mountain: Mountain,
-};
-
-const COVER_SKY: Record<CoverKey, [string, string]> = {
-  boat: [palette.sea100, palette.sea300],
-  book: [palette.sun100, palette.sea100],
-  run: [palette.leaf100, palette.sea100],
-  code: [palette.sea50, palette.sea200],
-  pen: [palette.sun100, "#ffe9c2"],
-  mountain: [palette.sea100, palette.leaf100],
-};
-
-/** 沒有照片時的封面：依主題的天空漸層＋大圖示 */
-function CoverFallback({ cover }: { cover: CoverKey }) {
-  const Icon = COVER_ICON[cover] ?? Sailboat;
-  const sky = COVER_SKY[cover] ?? COVER_SKY.boat;
-  return (
-    <LinearGradient colors={sky} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, styles.center]}>
-      <Icon size={44} color={palette.sea600} strokeWidth={1.8} opacity={0.55} />
-    </LinearGradient>
-  );
-}
-
 function TileImage({ card }: { card: RoomCard }) {
   const ref = card.room.coverPhoto || card.latestPhoto;
   const src = usePhotoSource(ref);
-  if (!ref) return <CoverFallback cover={card.room.cover} />;
+  if (!ref) return <CoverIllustration cover={card.room.cover} theme={card.room.theme} />;
   if (!src) return <Skeleton width="100%" height="100%" radius={0} />;
   return (
     <Image
@@ -133,13 +105,8 @@ export const RoomPolaroid = memo(function RoomPolaroid({ card, onPress }: { card
               ))}
             </View>
           )}
-          {ended && (
-            <View style={[styles.endedBadge, { backgroundColor: c.surface }]}>
-              <Text variant="micro" color="success">
-                {tr("rooms.arrived")}
-              </Text>
-            </View>
-          )}
+          {ended && <View pointerEvents="none" style={styles.endedVeil} />}
+          <PhaseBadge phase={card.phase} />
         </View>
         <View style={styles.caption}>
           <Text variant="bodyStrong" numberOfLines={1} style={{ fontSize: 15 }}>
@@ -162,6 +129,45 @@ export const RoomPolaroid = memo(function RoomPolaroid({ card, onPress }: { card
     </PressableScale>
   );
 });
+
+const BADGE: Partial<Record<JourneyPhase["kind"], { icon: LucideIcon; bg: string; fg: string }>> = {
+  ended: { icon: CheckCircle2, bg: "rgba(255,255,255,0.94)", fg: palette.leaf600 },
+  due: { icon: AlarmClock, bg: palette.coral400, fg: "#fff" },
+  goal: { icon: Trophy, bg: palette.sun400, fg: palette.ink900 },
+  last: { icon: Hourglass, bg: palette.coral400, fg: "#fff" },
+  ending: { icon: Hourglass, bg: "rgba(255,255,255,0.94)", fg: palette.sun700 },
+  upcoming: { icon: CalendarClock, bg: "rgba(255,255,255,0.94)", fg: palette.sea600 },
+};
+
+/** 照片左下角的小徽章：已結束 ✓／已到期／目標達成／最後一天／剩 N 天／N 天後出發（進行中且還很久就不顯示） */
+export function PhaseBadge({ phase }: { phase: JourneyPhase }) {
+  const { tr } = useT();
+  const b = BADGE[phase.kind];
+  if (!b) return null;
+  const label =
+    phase.kind === "ended"
+      ? tr("rooms.badgeEnded")
+      : phase.kind === "due"
+        ? tr("rooms.badgeDue")
+        : phase.kind === "goal"
+          ? tr("rooms.badgeGoal")
+          : phase.kind === "last"
+            ? tr("rooms.badgeLast")
+            : phase.kind === "ending"
+              ? tr("rooms.badgeLeft", { left: phase.left })
+              : phase.kind === "upcoming"
+                ? tr("rooms.badgeUpcoming", { n: phase.in })
+                : "";
+  const Icon = b.icon;
+  return (
+    <View style={[styles.badge, { backgroundColor: b.bg }, shadow("press", "#0b2a4a")]} accessibilityLabel={label}>
+      <Icon size={13} color={b.fg} strokeWidth={2.6} />
+      <Text variant="micro" style={{ color: b.fg, fontWeight: "800" }} numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
+  );
+}
 
 /** 載入中的拍立得骨架（也是歪的，形狀和真的一樣） */
 export function RoomPolaroidSkeleton({ seed }: { seed: string }) {
@@ -187,7 +193,6 @@ const styles = StyleSheet.create({
   caption: { paddingHorizontal: 2, paddingTop: 10, paddingBottom: 8, gap: 4 },
   metaRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 },
   hearts: { flexDirection: "row", alignItems: "center", gap: 1 },
-  center: { alignItems: "center", justifyContent: "center" },
   newSticker: {
     position: "absolute",
     top: 8,
@@ -200,6 +205,7 @@ const styles = StyleSheet.create({
     transform: [{ rotate: "-10deg" }],
   },
   runners: { position: "absolute", top: 8, right: 8, flexDirection: "row" },
-  endedBadge: { position: "absolute", bottom: 8, left: 8, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radii.pill },
+  endedVeil: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(255,255,255,0.28)" },
+  badge: { position: "absolute", bottom: 8, left: 8, maxWidth: "88%", flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 7, paddingRight: 9, height: 24, borderRadius: radii.pill },
   tape: { position: "absolute", top: 2, alignSelf: "center", width: 64, height: 20, borderRadius: 2 },
 });

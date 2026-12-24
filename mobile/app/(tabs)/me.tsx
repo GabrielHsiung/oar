@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import Constants from "expo-constants";
 import { router, type Href } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -51,6 +51,12 @@ import { Text } from "@/ui/Text";
 import { LOCALES, useLanguagePref, useLocale, useT } from "@/i18n";
 
 const GRID_GAP = 6;
+
+function chunk<T>(list: T[], n: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n));
+  return out;
+}
 const go = (href: string) => router.push(href as Href);
 
 /**
@@ -61,7 +67,6 @@ export default function MeScreen() {
   const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const reduce = useReducedMotion();
   const { session } = useAuth();
   const state = useData(selectState);
@@ -92,7 +97,6 @@ export default function MeScreen() {
     };
   }, [state, hidden]);
 
-  const cell = (width - space.page * 2 - GRID_GAP * 2) / 3;
   const me = view?.me ?? null;
   const name = me?.displayName || session?.user.email?.split("@")[0] || tr("common.me");
   const frame = getFrame(me?.frame);
@@ -209,18 +213,26 @@ export default function MeScreen() {
             </Text>
           </Card>
         ) : (
-          <View style={styles.grid}>
-            {(view?.photos ?? Array.from({ length: 6 }, () => null)).map((p, i) =>
-              p ? (
-                <Animated.View key={p.id} entering={reduce ? undefined : FadeIn.duration(dur.base).delay(Math.min(i, 5) * 30)}>
-                  <PressableScale onPress={() => setViewing(i)} scaleTo={0.95} haptic="light" accessibilityLabel={p.caption || tr("me.myPhotos")} style={[styles.tile, { width: cell, height: cell }]} testID={`me-photo-${i}`}>
-                    <PhotoImage photoRef={p.photo} recyclingKey={p.id} style={StyleSheet.absoluteFill} />
-                  </PressableScale>
-                </Animated.View>
-              ) : (
-                <Skeleton key={i} width={cell} height={cell} radius={radii.md} />
-              ),
-            )}
+          // 三欄正方格、填滿整個寬度（新的在前）。一列一列排、每格 flex:1＋正方形：
+          // 不用 flexWrap＋算出來的寬度（小數點加總超過一點點就會被擠到下一列，Pixel 6 上變成兩欄靠左）
+          <View style={styles.grid} testID="me-photo-grid">
+            {chunk(view?.photos ?? Array.from({ length: 6 }, () => null), 3).map((row, r) => (
+              <View key={r} style={styles.gridRow}>
+                {[0, 1, 2].map((col) => {
+                  const i = r * 3 + col;
+                  const p = row[col];
+                  if (p === undefined) return <View key={`e${col}`} style={styles.cell} />;
+                  if (p === null) return <Skeleton key={`s${col}`} width="100%" height={undefined} radius={radii.md} style={[styles.cell, { aspectRatio: 1 }]} />;
+                  return (
+                    <Animated.View key={p.id} style={styles.cell} entering={reduce ? undefined : FadeIn.duration(dur.base).delay(Math.min(i, 5) * 30)}>
+                      <PressableScale onPress={() => setViewing(i)} scaleTo={0.96} haptic="light" accessibilityLabel={p.caption || tr("me.myPhotos")} style={[styles.tile, { backgroundColor: c.surfaceMuted }]} testID={`me-photo-${i}`}>
+                        <PhotoImage photoRef={p.photo} recyclingKey={p.id} style={StyleSheet.absoluteFill} />
+                      </PressableScale>
+                    </Animated.View>
+                  );
+                })}
+              </View>
+            ))}
           </View>
         )}
 
@@ -365,8 +377,10 @@ const styles = StyleSheet.create({
   pending: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radii.lg, paddingHorizontal: 16, minHeight: 60, paddingVertical: 10 },
   sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 26, marginBottom: 10, marginHorizontal: 4 },
   seeAll: { flexDirection: "row", alignItems: "center", gap: 2 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: GRID_GAP },
-  tile: { borderRadius: radii.md, overflow: "hidden" },
+  grid: { gap: GRID_GAP },
+  gridRow: { flexDirection: "row", gap: GRID_GAP },
+  cell: { flex: 1, minWidth: 0 },
+  tile: { width: "100%", aspectRatio: 1, borderRadius: radii.md, overflow: "hidden" },
   noPhotos: { flexDirection: "row", alignItems: "center", gap: 14 },
   plusChip: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: palette.sun400, paddingHorizontal: 8, height: 20, borderRadius: 10 },
   plusCard: { marginTop: 22, borderRadius: radii.card, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14 },

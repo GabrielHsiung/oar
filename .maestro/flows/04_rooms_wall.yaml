@@ -1,4 +1,4 @@
-# 旅程頁：上方的加入／找新夥伴／＋新房間、每張拍立得、已抵達的旅程、下拉重整、最下面的探索
+# 旅程頁：上方的加入／找新夥伴／＋新房間、每張拍立得（已到期房間的延長面板）、已結束的旅程、下拉重整
 appId: app.paipai.social
 name: 04 旅程頁
 ---
@@ -66,6 +66,35 @@ name: 04 旅程頁
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 04_room_web
+# 示範資料裡這個房間已經過了結束日、我是管理員：打開時問「延長幾天／結束旅程」
+- extendedWaitUntil:
+    visible:
+      id: "journey-due-later"
+    timeout: 5000
+    optional: true
+- takeScreenshot: 04_room_web_due_sheet
+- tapOn:
+    id: "journey-due-later"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 04_room_web_due_banner
+# 橫幅上的「決定」→ 延長 14 天
+- tapOn:
+    id: "journey-decide"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: "journey-extend-14"
+    optional: true
+- takeScreenshot: 04_room_web_extend_pick
+- tapOn:
+    id: "journey-extend"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 04_room_web_extended
 - runFlow: ../subflows/back.yaml
 - tapOn:
     id: "tab-rooms"
@@ -102,17 +131,12 @@ name: 04 旅程頁
 - tapOn:
     id: "tab-rooms"
     optional: true
+# 最下面：已結束的旅程一區（探索不再另外放一張卡）
 - scrollUntilVisible:
     element:
-      id: "rooms-explore-footer"
+      id: "rooms-toggle-ended"
     direction: DOWN
     timeout: 6000
     optional: true
 - runFlow: ../subflows/nudge-up.yaml
 - takeScreenshot: 04_rooms_bottom
-- tapOn:
-    id: "rooms-explore-footer"
-    optional: true
-- waitForAnimationToEnd:
-    timeout: 2500
-- takeScreenshot: 04_rooms_explore_footer

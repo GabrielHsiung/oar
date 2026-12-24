@@ -56,7 +56,7 @@ export default function FrameScreen() {
   const info = getFrame(preview);
   const inUse = isPlus && preview === saved;
   const big = Math.min(width - space.page * 2 - 24, 380);
-  const cell = (width - space.page * 2 - 12 * 2) / 3;
+  const cell = Math.floor((width - space.page * 2 - 12 * 2) / 3);
   const date = formatDateShort(todayKey());
 
   const choose = (id: FrameId | null) => {
