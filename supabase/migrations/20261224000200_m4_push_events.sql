@@ -67,7 +67,8 @@ declare
   room_name text;
   m record;
 begin
-  if current_user in ('authenticated', 'anon') then raise exception '不能直接呼叫'; end if;
+  -- security definer 裡 current_user 永遠是擁有者：改用「只能從 trigger 裡呼叫」擋掉使用者直接 RPC
+  if pg_trigger_depth() = 0 then raise exception '不能直接呼叫'; end if;
   select name into room_name from rooms where id = p_room and status = 'active';
   if room_name is null then return; end if;
   select display_name into who from profiles where id = p_sender;
