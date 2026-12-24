@@ -208,7 +208,16 @@ export function personalRecap(s: PrototypeState, range: RecapRange, userId: ID =
   const minutes = days.reduce((a, d) => a + d.minutes, 0);
 
   const len = diffDays(range.start, range.end) + 1;
-  const prev = { start: addDays(range.start, -len), end: addDays(range.start, -1) };
+  // 和上一段「同樣的那幾天」比（這週一～今天 vs 上週一～上週的今天；這個月 1 號～今天 vs 上個月 1 號起同樣天數）
+  const prev = range.period === "week"
+    ? { start: addDays(range.start, -7), end: addDays(range.end, -7) }
+    : (() => {
+        const d = fromDateKey(range.start);
+        const first = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+        const start = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}-01`;
+        const end = addDays(start, len - 1);
+        return { start, end: end >= range.start ? addDays(range.start, -1) : end };
+      })();
   const time = timeTaskIds(s);
   const prevMinutes = myRecords(s, userId, prev).reduce((a, r) => a + (time.has(r.taskId) ? r.value : 0), 0);
 
@@ -354,7 +363,8 @@ export function journeyReview(s: PrototypeState, roomId: ID, userId: ID = s.curr
     const crossed = MINUTE_MARKS.filter((m) => before < m && cum >= m);
     if (crossed.length) milestones.push({ kind: "minutes", date: d.date, value: crossed[crossed.length - 1] });
     run = active.has(d.date) ? run + 1 : 0;
-    if (RUN_MARKS.includes(run)) milestones.push({ kind: "streak", date: d.date, value: run });
+    // 每個連續門檻只記第一次達到（斷掉重來再到 3 天不重記）
+    if (RUN_MARKS.includes(run) && !milestones.some((m) => m.kind === "streak" && m.value === run)) milestones.push({ kind: "streak", date: d.date, value: run });
   }
   let best: DayValue | null = null;
   for (const d of days) if (d.minutes > 0 && (!best || d.minutes > best.minutes)) best = d;
@@ -362,7 +372,8 @@ export function journeyReview(s: PrototypeState, roomId: ID, userId: ID = s.curr
   const lastRec = recs[recs.length - 1];
   if (lastRec && recs.length > 1) milestones.push({ kind: "last_check_in", date: lastRec.recordDate, value: recs.length });
   // 同一種的門檻只留最高的、依日期排、最多 6 個
-  const keep = milestones.filter((m, i) => !(m.kind === "minutes" || m.kind === "streak") || !milestones.some((o, j) => j > i && o.kind === m.kind));
+  const top = (k: MilestoneKind) => Math.max(0, ...milestones.filter((m) => m.kind === k).map((m) => m.value));
+  const keep = milestones.filter((m) => !(m.kind === "minutes" || m.kind === "streak") || m.value === top(m.kind));
   keep.sort((a, b) => a.date.localeCompare(b.date) || order(a.kind) - order(b.kind));
 
   // 句子：第一則、中間、最後一則（自己的心得與打卡時寫的話，依日期）

@@ -41,7 +41,7 @@ export function NotifySettingsGroups() {
     if (msg) toast(msg);
   };
 
-  const quietValue = prefs.quietEnabled ? `${clockLabel(prefs.quietStart)} – ${clockLabel(prefs.quietEnd)}` : tr("common.off");
+  const quietValue = prefs.quietEnabled ? `${prefs.quietStart}–${prefs.quietEnd}` : tr("common.off");
 
   return (
     <>

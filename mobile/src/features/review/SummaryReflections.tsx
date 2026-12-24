@@ -32,7 +32,7 @@ export function SummaryReflections({ room }: { room: Room }) {
   const over = journeyIsOver(room);
 
   return (
-    <Animated.View entering={FadeInDown.delay(120).duration(360)}>
+    <Animated.View entering={FadeInDown.delay(120).duration(360)} style={{ marginHorizontal: space.md }}>
       {over && !mine ? (
         <View style={[styles.cta, { backgroundColor: palette.sea500 }, shadow("float", c.shadow)]} testID="summary-review-cta">
           <View style={{ flex: 1 }}>
@@ -66,7 +66,7 @@ export function SummaryReflections({ room }: { room: Room }) {
           <Text variant="section" style={{ marginBottom: 10, marginHorizontal: 2 }}>
             {tr("review.reflectionsTitle")}
           </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 8 }} style={{ marginHorizontal: -2 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: space.md, paddingBottom: 6 }} style={{ marginHorizontal: -space.md }}>
             {list.map((r) => (
               <ReflectionCard key={r.id} r={r} />
             ))}
