@@ -14,6 +14,11 @@ do $$ begin
   assert (select count(*) from public.profiles) = 3, '註冊後應自動建立 profile';
   assert (select display_name from public.profiles where id = 'bbbbbbbb-0000-0000-0000-000000000002') = 'b', '沒填名字時用 email 前綴';
 end $$;
+-- 推播的勿擾時段與每日上限照「現在的時間」判斷：測試帳號先關掉，免得半夜跑測試時結果不同（M4 的測試另外指定時間）
+insert into public.push_prefs (user_id, quiet_enabled, daily_cap) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', false, 10),
+  ('bbbbbbbb-0000-0000-0000-000000000002', false, 10),
+  ('cccccccc-0000-0000-0000-000000000003', false, 10);
 
 -- 以某人身分執行
 create function pg_temp.login(u uuid) returns void language sql as $$
@@ -1052,3 +1057,273 @@ begin
 end $$;
 reset role;
 select 'v18 ok';
+
+-- ── 26. M4：推播分類、勿擾、上限、合併、互動／旅程／提醒推播、最後感想
+\set M '''d4d4d4d4-0000-0000-0000-000000000014'''
+\set N '''e5e5e5e5-0000-0000-0000-000000000015'''
+\set O '''f6f6f6f6-0000-0000-0000-000000000016'''
+insert into auth.users (id, email, raw_user_meta_data) values
+  (:M, 'm4d@example.com', '{"display_name":"小丁"}'),
+  (:N, 'm4e@example.com', '{"display_name":"小鄂"}'),
+  (:O, 'm4f@example.com', '{"display_name":"小方"}');
+-- 一般使用者叫不到內部函式（schema 沒有開放）
+select pg_temp.login(:M);
+set role authenticated;
+select pg_temp.expect_error($$select paipai_private.enqueue_push('d4d4d4d4-0000-0000-0000-000000000014'::uuid, 'recap', 'weekly_recap')$$, '使用者不能自己排推播');
+do $$ begin
+  assert (select count(*) from public.push_queue) = 0, '推播佇列讀不到任何一列';
+end $$;
+-- 偏好：只能用 RPC、會檢查分類
+select public.set_push_prefs('{"categories": {"friends": false}, "quiet_enabled": false, "daily_cap": 5, "locale": "en"}');
+select pg_temp.expect_error($$select public.set_push_prefs('{"categories": {"spam": true}}')$$, '不認得的分類');
+select pg_temp.expect_error($$select public.set_push_prefs('{"daily_cap": 99}')$$, '上限超過範圍');
+select pg_temp.expect_error($$insert into public.push_prefs (user_id) values ('e5e5e5e5-0000-0000-0000-000000000015')$$, '不能直接寫別人的偏好');
+select public.set_push_prefs('{"categories": {"friends": true}}');
+do $$ begin
+  assert (select count(*) from public.push_prefs) = 1, '只看得到自己的偏好';
+  assert (select categories ->> 'friends' from public.push_prefs) = 'true', '分類開關合併';
+  assert (select daily_cap from public.push_prefs) = 5 and (select locale from public.push_prefs) = 'en', '其他欄位保留';
+end $$;
+select public.register_push_token('fcm-token-m4d-1234567890', 'android', '1.0.0');
+insert into pg_temp.ctx values ('mroom', public.create_room(jsonb_build_object('name', '同行房', 'mission', 'm', 'motivation', 'x',
+  'startDate', (current_date - 5)::text, 'endDate', (current_date + 20)::text, 'goalType', 'time', 'goalUnit', '分鐘', 'goalTarget', 1000,
+  'tasks', jsonb_build_array(jsonb_build_object('title', '專注', 'trackingType', 'time', 'targetValue', 30, 'countsTowardRoom', true)))
+)::text);
+insert into pg_temp.ctx select 'mcode', invite_code from public.rooms where name = '同行房';
+insert into pg_temp.ctx select 'mtask', id::text from public.tasks where title = '專注';
+reset role;
+select pg_temp.login(:N);
+set role authenticated;
+select public.set_push_prefs('{"quiet_enabled": false}');
+select public.register_push_token('fcm-token-m4e-1234567890', 'android', '1.0.0');
+select public.join_room((select v from pg_temp.ctx where k = 'mcode'));
+reset role;
+do $$ begin
+  assert (select count(*) from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'joined' and status = 'pending') = 1, '有人加入 → D 收到（先等 2 分鐘合併）';
+  assert (select params -> 'actors' ->> 0 from public.push_queue where topic = 'joined') = '小鄂', '記下名字';
+end $$;
+select pg_temp.login(:O);
+set role authenticated;
+select public.set_push_prefs('{"quiet_enabled": false}');
+select public.register_push_token('fcm-token-m4f-1234567890', 'android', '1.0.0');
+select public.join_room((select v from pg_temp.ctx where k = 'mcode'));
+reset role;
+do $$ begin
+  assert (select count(*) from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'joined') = 1, '兩個人加入併成一則';
+  assert (select count from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'joined') = 2, '合併的數量';
+  assert (select count(*) from public.push_queue where user_id = 'e5e5e5e5-0000-0000-0000-000000000015' and topic = 'joined') = 1, 'E 也知道 F 加入';
+end $$;
+-- 時間到了才送；送出後 status = sent
+do $$ begin
+  assert paipai_private.push_tick(now() + interval '3 minutes') >= 2, 'tick 送出到期的';
+  assert (select status from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'joined') = 'sent', '送出了';
+end $$;
+
+-- D 發照片 → E、F 按表情（併成一則）、E 留言、F 回覆
+select pg_temp.login(:M);
+set role authenticated;
+do $$ begin
+  insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source, photo)
+    values ((select v::uuid from pg_temp.ctx where k = 'mroom'), (select v::uuid from pg_temp.ctx where k = 'mtask'), auth.uid(), 30, current_date, 'manual', 'sb:x/d/1.jpg');
+end $$;
+insert into pg_temp.ctx select 'mrec', id::text from public.task_records where user_id = 'd4d4d4d4-0000-0000-0000-000000000014';
+reset role;
+select pg_temp.login(:N);
+set role authenticated;
+insert into public.post_likes (room_id, user_id, target_kind, target_id, emoji)
+  values ((select v::uuid from pg_temp.ctx where k = 'mroom'), auth.uid(), 'record', (select v::uuid from pg_temp.ctx where k = 'mrec'), '🔥');
+insert into public.post_comments (room_id, user_id, target_kind, target_id, content)
+  values ((select v::uuid from pg_temp.ctx where k = 'mroom'), auth.uid(), 'record', (select v::uuid from pg_temp.ctx where k = 'mrec'), '好棒！');
+reset role;
+select pg_temp.login(:O);
+set role authenticated;
+insert into public.post_likes (room_id, user_id, target_kind, target_id, emoji)
+  values ((select v::uuid from pg_temp.ctx where k = 'mroom'), auth.uid(), 'record', (select v::uuid from pg_temp.ctx where k = 'mrec'), '❤️');
+insert into public.post_comments (room_id, user_id, target_kind, target_id, content)
+  values ((select v::uuid from pg_temp.ctx where k = 'mroom'), auth.uid(), 'record', (select v::uuid from pg_temp.ctx where k = 'mrec'), '我也覺得');
+reset role;
+do $$ begin
+  assert (select count(*) from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'reaction') = 1, '兩個表情併成一則';
+  assert (select count from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'reaction') = 2, '表情數量';
+  assert (select scheduled_for > now() + interval '60 seconds' from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'reaction'), '互動先等一下';
+  assert (select count(*) from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'comment') = 1, '留言給作者（併成一則）';
+  assert (select count from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'comment') = 2, '兩則留言';
+  assert (select count(*) from public.push_queue where user_id = 'e5e5e5e5-0000-0000-0000-000000000015' and topic = 'comment_reply') = 1, '留言過的人收到回覆';
+  assert (select count(*) from public.push_queue where user_id = 'f6f6f6f6-0000-0000-0000-000000000016' and topic = 'comment_reply') = 0, '自己留言不會通知自己';
+end $$;
+-- 同一個人對同一則再按一次（取消再按）不再推
+select pg_temp.login(:N);
+set role authenticated;
+delete from public.post_likes where user_id = auth.uid();
+insert into public.post_likes (room_id, user_id, target_kind, target_id, emoji)
+  values ((select v::uuid from pg_temp.ctx where k = 'mroom'), auth.uid(), 'record', (select v::uuid from pg_temp.ctx where k = 'mrec'), '👏');
+reset role;
+do $$ begin
+  assert paipai_private.push_tick(now() + interval '3 minutes') >= 1, '送出互動';
+  assert (select count(*) from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'reaction') = 1, '同一個人同一則不再推';
+end $$;
+-- 封鎖：D 封鎖 F → F 的表情不推給 D
+insert into public.blocks (blocker_id, blocked_id) values (:M, :O);
+select pg_temp.login(:O);
+set role authenticated;
+insert into public.post_comments (room_id, user_id, target_kind, target_id, content)
+  values ((select v::uuid from pg_temp.ctx where k = 'mroom'), auth.uid(), 'record', (select v::uuid from pg_temp.ctx where k = 'mrec'), '再一則');
+reset role;
+do $$ begin
+  assert (select count(*) from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'comment' and status = 'pending') = 0, '封鎖的人不推';
+end $$;
+delete from public.blocks where blocker_id = :M;
+-- 分類關掉：D 關掉互動 → 留言不推；聊天通知只留在 App 裡
+select pg_temp.login(:M);
+set role authenticated;
+select public.set_push_prefs('{"categories": {"interact": false}}');
+reset role;
+select pg_temp.login(:N);
+set role authenticated;
+insert into public.post_comments (room_id, user_id, target_kind, target_id, content)
+  values ((select v::uuid from pg_temp.ctx where k = 'mroom'), auth.uid(), 'record', (select v::uuid from pg_temp.ctx where k = 'mrec'), '關掉了嗎');
+insert into public.messages (room_id, user_id, content) values ((select v::uuid from pg_temp.ctx where k = 'mroom'), auth.uid(), '@小丁 早安');
+reset role;
+do $$ begin
+  assert (select count(*) from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'comment' and status = 'pending') = 0, '互動關掉就不推';
+  assert (select count(*) from public.notifications where target_user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and kind = 'chat') = 1, '聊天通知照樣在 App 裡';
+end $$;
+select pg_temp.login(:M);
+set role authenticated;
+select public.set_push_prefs('{"categories": {"interact": true}, "quiet_enabled": true, "quiet_start": "22:00", "quiet_end": "08:00"}');
+reset role;
+-- 勿擾時段（台北時間；D 沒設時區）
+do $$
+declare
+  night timestamptz := ((current_date + 1)::timestamp + time '23:30') at time zone 'Asia/Taipei';
+  morning timestamptz := ((current_date + 2)::timestamp + time '08:00') at time zone 'Asia/Taipei';
+  noon timestamptz := ((current_date + 1)::timestamp + time '12:00') at time zone 'Asia/Taipei';
+  id1 uuid;
+  id2 uuid;
+begin
+  assert paipai_private.in_quiet_hours('d4d4d4d4-0000-0000-0000-000000000014', night), '23:30 在勿擾時段';
+  assert not paipai_private.in_quiet_hours('d4d4d4d4-0000-0000-0000-000000000014', noon), '中午不在勿擾時段';
+  assert paipai_private.quiet_ends_at('d4d4d4d4-0000-0000-0000-000000000014', night) between morning and morning + interval '15 minutes', '勿擾 08:00 結束';
+  id1 := paipai_private.enqueue_push('d4d4d4d4-0000-0000-0000-000000000014', 'journey', 'ending_soon', (select v::uuid from pg_temp.ctx where k = 'mroom'), null, '{}', 'test-night', null, interval '0', null, night);
+  assert (select scheduled_for >= morning from public.push_queue where id = id1), '旅程類延到勿擾結束';
+  id2 := paipai_private.enqueue_push('d4d4d4d4-0000-0000-0000-000000000014', 'friends', 'joined', null, null, '{}', 'test-night-2', null, interval '0', null, night);
+  assert id2 is null, '朋友動態在勿擾時段直接略過';
+  assert paipai_private.dispatch_push(id1, night) = 'deferred', '時間還沒到又在勿擾 → 再延';
+  assert paipai_private.dispatch_push(id1, morning + interval '20 minutes') = 'sent', '早上送出';
+  assert paipai_private.enqueue_push('d4d4d4d4-0000-0000-0000-000000000014', 'journey', 'ending_soon', null, null, '{}', 'test-night', null, interval '0', null, noon) is null, '同一個 dedupe_key 不送第二次';
+end $$;
+-- 每日上限（互動不算）
+do $$
+declare
+  noon timestamptz := ((current_date + 3)::timestamp + time '12:00') at time zone 'Asia/Taipei';
+  i int;
+begin
+  update public.push_prefs set daily_cap = 2 where user_id = 'e5e5e5e5-0000-0000-0000-000000000015';
+  for i in 1..3 loop
+    perform paipai_private.enqueue_push('e5e5e5e5-0000-0000-0000-000000000015', 'recap', 'weekly_recap', null, null, '{}', 'cap-' || i, null, interval '0', null, noon + make_interval(mins => i));
+  end loop;
+  perform paipai_private.enqueue_push('e5e5e5e5-0000-0000-0000-000000000015', 'interact', 'cheer', null, null, '{}', 'cap-int', null, interval '0', null, noon + interval '5 minutes');
+  assert (select count(*) from public.push_queue where dedupe_key like 'cap-%' and status = 'sent') = 3, '上限 2 則＋互動 1 則';
+  assert (select skip_reason from public.push_queue where dedupe_key = 'cap-3') = 'cap', '第 3 則因為上限略過';
+  -- 過期
+  assert paipai_private.dispatch_push(paipai_private.enqueue_push('e5e5e5e5-0000-0000-0000-000000000015', 'streak', 'streak_risk', null, null, '{}', 'exp-1', null, interval '1 hour', interval '30 minutes', noon + interval '1 day'), noon + interval '1 day 2 hours') = 'expired', '過期就不送';
+  update public.push_prefs set daily_cap = 3 where user_id = 'e5e5e5e5-0000-0000-0000-000000000015';
+end $$;
+-- 既有通知：朋友動態在上限內才推、會記一筆
+do $$ begin
+  assert paipai_private.notification_category('chat', null, gen_random_uuid()) = 'interact', '聊天＝互動';
+  assert paipai_private.notification_category('nudge', null, null) is null, '每日提醒不分類';
+  assert paipai_private.notification_category('started', null, gen_random_uuid()) = 'friends', '夥伴開始＝朋友動態';
+  assert paipai_private.notification_category('nudge', 'quiz', null) = 'journey', '小測驗＝旅程';
+end $$;
+
+-- 排程：用指定的「現在」跑
+do $$
+declare
+  tz text := 'Asia/Taipei';
+  today date := (now() at time zone 'Asia/Taipei')::date;
+  eve timestamptz := ((today + 1)::timestamp + time '19:15') at time zone 'Asia/Taipei';
+  night timestamptz := ((today + 1)::timestamp + time '20:45') at time zone 'Asia/Taipei';
+  room uuid := (select v::uuid from pg_temp.ctx where k = 'mroom');
+  task uuid := (select v::uuid from pg_temp.ctx where k = 'mtask');
+begin
+  -- E 昨天註冊、從來沒拍 → 第 1 天晚上提醒
+  update public.profiles set created_at = eve - interval '1 day' where id = 'e5e5e5e5-0000-0000-0000-000000000015';
+  -- F 三天前拍過、之後沒來；D 最近有拍 → 提到 D
+  insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
+    values (room, task, 'f6f6f6f6-0000-0000-0000-000000000016', 20, today - 2, 'manual');
+  update public.task_records set created_at = eve - interval '3 days' where user_id = 'f6f6f6f6-0000-0000-0000-000000000016';
+  -- D：今天、昨天都有紀錄（明天晚上 8 點 45 → 連續 2 天快斷了）
+  insert into public.task_records (room_id, task_id, user_id, value, record_date, record_source)
+    values (room, task, 'd4d4d4d4-0000-0000-0000-000000000014', 25, today - 1, 'manual');
+  perform paipai_private.run_lifecycle_pushes(eve);
+  assert (select count(*) from public.push_queue where user_id = 'e5e5e5e5-0000-0000-0000-000000000015' and topic = 'never_posted') = 1, '還沒拍第一張的提醒';
+  assert (select (params ->> 'has_room')::boolean from public.push_queue where topic = 'never_posted' and user_id = 'e5e5e5e5-0000-0000-0000-000000000015'), '知道有加入旅程';
+  assert (select count(*) from public.push_queue where user_id = 'f6f6f6f6-0000-0000-0000-000000000016' and topic = 'inactive') = 1, '三天沒來的提醒';
+  assert (select params ->> 'friend_name' from public.push_queue where user_id = 'f6f6f6f6-0000-0000-0000-000000000016' and topic = 'inactive') = '小丁', '提到最近有拍的朋友';
+  perform paipai_private.run_lifecycle_pushes(eve + interval '5 minutes');
+  assert (select count(*) from public.push_queue where topic in ('never_posted', 'inactive') and user_id in ('e5e5e5e5-0000-0000-0000-000000000015', 'f6f6f6f6-0000-0000-0000-000000000016')) = 2, '再跑一次不重複';
+  perform paipai_private.run_lifecycle_pushes(night);
+  assert (select count(*) from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'streak_risk') = 1, '連續快斷了';
+  assert (select (params ->> 'days')::int from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'streak_risk') = 2, '連續 2 天';
+  assert (select count(*) from public.push_queue where user_id = 'e5e5e5e5-0000-0000-0000-000000000015' and topic = 'streak_risk' and dedupe_key like 'streak:%') = 0, '沒有連續的人不提醒';
+  -- 週日晚上：每週回顧（這週有紀錄的人）
+  perform paipai_private.run_lifecycle_pushes(((today + ((7 - extract(dow from today)::int) % 7))::timestamp + time '19:30') at time zone tz);
+  assert (select count(*) from public.push_queue where user_id = 'd4d4d4d4-0000-0000-0000-000000000014' and topic = 'weekly_recap') = 1, '每週回顧';
+  assert (select count(*) from public.push_queue where user_id = 'e5e5e5e5-0000-0000-0000-000000000015' and topic = 'weekly_recap' and dedupe_key like 'recap:%') = 0, '這週沒紀錄的人不送';
+  -- 剩 2 天：早上 10 點半
+  update public.rooms set end_date = today + 3 where id = room;
+  perform paipai_private.run_lifecycle_pushes(((today + 1)::timestamp + time '10:30') at time zone tz);
+  assert (select count(*) from public.push_queue where topic = 'ending_soon' and room_id = room and dedupe_key like 'ending:%') = 3, '每個成員都知道剩 2 天';
+end $$;
+
+-- 結束旅程 → 其他人收到「寫最後感想」；最後感想的權限
+select pg_temp.login(:M);
+set role authenticated;
+select public.end_journey((select v::uuid from pg_temp.ctx where k = 'mroom'));
+reset role;
+do $$ begin
+  assert (select count(*) from public.push_queue where topic = 'journey_ended' and room_id = (select v::uuid from pg_temp.ctx where k = 'mroom')) = 2, '結束的人以外都收到';
+end $$;
+select pg_temp.login(:N);
+set role authenticated;
+select pg_temp.expect_error($$select public.save_journey_reflection((select v::uuid from pg_temp.ctx where k = 'mroom'), '   ')$$, '空的感想');
+select pg_temp.expect_error($$select public.save_journey_reflection((select v::uuid from pg_temp.ctx where k = 'mroom'), '好', 'sb:other/x.jpg')$$, '照片要是自己在這房間的');
+select pg_temp.expect_error($$insert into public.journey_reflections (room_id, user_id, content) values ((select v::uuid from pg_temp.ctx where k = 'mroom'), auth.uid(), 'x')$$, '不能直接寫');
+select public.save_journey_reflection((select v::uuid from pg_temp.ctx where k = 'mroom'), '三週下來最大的改變是每天都想動一動。', null, '💪');
+select public.save_journey_reflection((select v::uuid from pg_temp.ctx where k = 'mroom'), '改一下：謝謝大家！',
+  'sb:' || (select v from pg_temp.ctx where k = 'mroom') || '/e5e5e5e5-0000-0000-0000-000000000015/r.jpg', '🙏');
+do $$ begin
+  assert (select count(*) from public.journey_reflections) = 1, '每人一則（再存是更新）';
+  assert (select content from public.journey_reflections) = '改一下：謝謝大家！', '更新了';
+end $$;
+reset role;
+select pg_temp.login(:M);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.journey_reflections) = 1, '同房間的人看得到';
+end $$;
+update public.journey_reflections set content = '亂改';
+do $$ begin
+  assert (select content from public.journey_reflections) = '改一下：謝謝大家！', '改不到別人的（沒有 update policy）';
+end $$;
+reset role;
+select pg_temp.login(:C);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.journey_reflections) = 0, '外人看不到';
+end $$;
+select pg_temp.expect_error($$select public.save_journey_reflection((select v::uuid from pg_temp.ctx where k = 'mroom'), '我不是成員')$$, '外人不能寫');
+reset role;
+do $$ begin
+  assert (select count(*) from public.push_queue where topic = 'reflection_shared' and status = 'pending') = 2, '寫了感想 → 其他成員（等 10 分鐘合併）';
+end $$;
+-- E 退出房間 → 感想別人就看不到了
+delete from public.room_members where user_id = :N and room_id = (select v::uuid from pg_temp.ctx where k = 'mroom');
+select pg_temp.login(:M);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.journey_reflections) = 0, '作者不在房間裡就看不到';
+end $$;
+reset role;
+select 'm4 push ok';

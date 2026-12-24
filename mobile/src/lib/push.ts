@@ -91,14 +91,16 @@ export function markSoftAsked(now = Date.now()) {
 
 /* ───────────────────────── Android 通知頻道 ───────────────────────── */
 
-/** 和 send-push 的 channel 名稱一致（social／poke／reminder／friend_posted） */
-export type PushChannel = "social" | "poke" | "reminder" | "friend_posted";
+/** 和 send-push 的 channel 名稱一致（social／poke／reminder／friend_posted；M4：recap 回顧、journey 旅程） */
+export type PushChannel = "social" | "poke" | "reminder" | "friend_posted" | "recap" | "journey";
 
 const CHANNELS: { id: PushChannel; name: string; description: string; importance: Notifications.AndroidImportance }[] = localized(() => [
   { id: "social", name: tr("push.activity"), description: tr("push.buddiesSettingOffGoalsReached"), importance: Notifications.AndroidImportance.HIGH },
   { id: "poke", name: tr("push.knocks"), description: tr("push.aFriendKnockedOnYour"), importance: Notifications.AndroidImportance.HIGH },
   { id: "reminder", name: tr("push.reminders"), description: tr("push.dailyReminderOnlyIfYou"), importance: Notifications.AndroidImportance.DEFAULT },
   { id: "friend_posted", name: tr("push.aFriendJustSnapped2"), description: tr("push.aFriendInTheSame"), importance: Notifications.AndroidImportance.HIGH },
+  { id: "journey", name: tr("notify.channelJourney"), description: tr("notify.channelJourneyDesc"), importance: Notifications.AndroidImportance.HIGH },
+  { id: "recap", name: tr("notify.channelRecap"), description: tr("notify.channelRecapDesc"), importance: Notifications.AndroidImportance.DEFAULT },
 ]);
 
 let channelsReady: Promise<void> | null = null;
@@ -229,7 +231,8 @@ export function readPushData(n: Notifications.Notification): PushData {
   }
   const route = str(d.route);
   return {
-    notificationId: str(d.notification_id),
+    // M4 推播佇列（push_queue）的推播帶 push_id、沒有 notification_id
+    notificationId: str(d.notification_id) ?? str(d.push_id),
     roomId: str(d.room_id),
     kind: str(d.kind) ?? "",
     topic: str(d.topic),
@@ -245,6 +248,12 @@ export function routeFor(p: Pick<PushData, "kind" | "topic" | "roomId" | "sender
   if (p.route) return p.route;
   const r = p.roomId;
   if (p.topic === "friend_posted") return p.senderId ? `/story/${p.senderId}` : r ? `/feed?room=${r}` : "/feed";
+  // M4（伺服器一定會給 route；這裡是備案）
+  if (p.topic === "weekly_recap") return "/recap?period=week";
+  if (p.topic === "monthly_recap") return "/recap?period=month";
+  if ((p.topic === "journey_ended" || p.topic === "reflection_shared") && r) return `/room/${r}/review`;
+  if (p.topic === "streak_risk" || p.topic === "inactive" || p.topic === "never_posted") return r ? `/?room=${r}` : "/";
+  if ((p.topic === "reaction" || p.topic === "comment" || p.topic === "comment_reply" || p.topic === "cheer") && r) return `/feed?room=${r}`;
   if (!r) return null;
   if (p.topic === "join_request") return `/room/${r}/settings`;
   if (p.topic === "join_rejected") return "/rooms";

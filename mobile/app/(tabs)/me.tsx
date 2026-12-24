@@ -26,6 +26,7 @@ import {
 import { getFrame } from "@paipai/core/frames";
 import { bestStreak, getMyRooms, getProfile, myBlockedPeople, snapFeed } from "@paipai/core/selectors";
 import { selectState, useData, useSync } from "@/data/store";
+import { RecapEntry } from "@/features/recap/RecapEntry";
 import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
 import { usePlan } from "@/features/settings/hooks";
 import { nudgeSummary, timezoneSummary, useHapticsPref } from "@/features/settings/prefs";
@@ -162,6 +163,9 @@ export default function MeScreen() {
           <Stat emoji="📷" value={view?.photoCount} label={tr("common.photos")} unit={tr("me.photosUnit")} onPress={view?.photoCount ? () => go("/settings/photos") : undefined} />
           <Stat emoji="⛵" value={view?.rooms} label={tr("common.journeys")} unit={tr("me.journeysUnit")} onPress={view ? () => router.navigate("/rooms") : undefined} />
         </View>
+
+        {/* 本週回顧（M4：故事卡，可以分享成限時動態） */}
+        <RecapEntry style={{ marginTop: 14 }} />
 
         {/* 還沒送出（有才出現） */}
         {sync.pending > 0 && (

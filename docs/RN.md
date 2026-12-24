@@ -442,3 +442,59 @@ npm run check:i18n   # = node scripts/check-i18n.js
 - 使用者自己打的內容（房名、任務名、單位「章」）不翻譯；用英文建立的房間，範本文字（任務名、說明、預設初衷）會是英文，房間裡的中文使用者也會看到英文。
 - 英文版的版面沒有在實機上看過：較長的英文在固定寬度的膠囊、轉盤、小工具上可能被截斷，需要第一支 APK 時檢查。
 - key 名稱是從英文自動產生的（例如 `settings.couldntUnlinkGiveItAnother`），之後改英文文案時 key 不用跟著改。
+
+---
+
+## M4 回來的理由：推播規則、回顧、旅程回顧（2026-12-24）
+
+> 範圍：讓人會回來、但不吵。伺服器決定「要不要送、什麼時候送」（pg_cron＋SQL），Edge Function 只組文字；App 有對應的設定。
+> 狀態：程式、migration、Edge Function 都寫好並在本機驗證；**migration 還沒套用、send-push 還沒重新部署**（主線處理，見下）。
+
+### 套用與部署（依序）
+```bash
+# migration（依序；全部是新增／create or replace，沒有刪除類的敘述）
+#   20261224000000_m4_push_prefs_queue   push_prefs、push_queue、schema paipai_private（內部函式，一般使用者叫不到）
+#   20261224000100_m4_journey_reflections journey_reflections＋save_journey_reflection
+#   20261224000200_m4_push_events        既有通知改看分類／勿擾／上限、互動與旅程 trigger、排程、pg_cron 兩個 job
+supabase db push --project-ref njycmcbibxgbeqhdksrp
+supabase functions deploy send-push --project-ref njycmcbibxgbeqhdksrp --no-verify-jwt   # 新增 copy.ts（同一個資料夾）
+```
+
+### 分類與規則（設定 › 通知與敲一下）
+| 分類 | 內容 | 上限 | 勿擾時段 |
+|---|---|---|---|
+| 互動 interact | 表情（reaction）、留言（comment）、回覆我留言過的貼文（comment_reply）、加油（cheer）、聊天／@提到我、敲一下、加入申請 | 不算，**會合併**（表情 90 秒、留言 60 秒內同一則貼文併成「小美、阿明和另外 2 人…」） | 延到結束、同一房間併成一則（quiet_digest） |
+| 朋友動態 friends | 朋友剛拍了、夥伴出發／完成、有人加入旅程（joined，2 分鐘合併） | 算 | 不送（App 裡看得到） |
+| 提醒與連續 streak | 註冊後還沒拍（第 1、3 天 19:00）、好幾天沒來（第 3、7、14 天 18:30，提到最近有拍的朋友）、連續快斷了（昨天有、今天沒有、連續 ≥ 2 天，20:00；今天每日提醒響過就不送） | 算 | 時間窗本來就避開晚上；過期就不送 |
+| 回顧 recap | 每週（週日 19:00，這週有紀錄）、每月（1 號 10:00） | 算 | 延到結束 |
+| 旅程 journey | 剩 2 天（10:00）、結束了 → 寫最後感想（房主結束／達標＝立刻；照日期結束＝隔天 10:00）、夥伴寫了最後感想（10 分鐘合併）、小測驗 | 算 | 延到結束 |
+
+- 時間都照收件人的 `profiles.timezone`（沒設＝Asia/Taipei）。預設勿擾 22:00–08:00、每天最多 3 則；每日提醒（使用者自己設的時間）不受分類／勿擾／上限影響。
+- 封鎖（任一方）不送；收件人沒有推播裝置就不建；同一件事只送一次（`push_queue.dedupe_key`）；排程跑兩次也不會重複。
+- 新的推播**不寫進 notifications**（App 內通知列表不會多東西）；`push_queue` 沒有 policy，App 讀不到。
+- 文字在 `supabase/functions/send-push/copy.ts`（海豹語氣、同類有幾種說法、依推播 id 固定挑一種），語言照 `push_prefs.locale`（App 註冊推播與換語言時寫入）。
+- Android 新頻道：`journey`（旅程）、`recap`（回顧）；提醒與連續用既有的 `reminder`，朋友動態用 `friend_posted`。
+
+### 回顧（`/recap?period=week|month`）
+- 5 張故事卡（`src/features/recap/RecapScreen.tsx`，共用 `src/features/storycards/StoryDeck.tsx`）：封面照片拼貼 → 專注分鐘＋每天長條圖＋和上一段比 → 最長連續／現在的 🔥／最拚的一天 → 花最多時間的旅程＋從自己心得挑的一句 → 最常為你加油的人（表情＋留言）。
+- 每張都能「分享」：view-shot 擷取 1080×1920 PNG → 系統分享（IG 限時動態、LINE…）。點左右翻、7 秒自動往下（示範建置不自動）。
+- 數字在 `packages/core/src/recap.ts`（`recapRange`、`personalRecap`；只用自己的紀錄算）；測試 `packages/core/tests/recap.test.ts`。
+- 入口：我 › 數字下面「本週回顧／每月回顧」、旅程 › 進度、推播「你的一週回顧好了」。
+
+### 旅程回顧（`/room/<id>/review`）
+- 旅程結束（狀態結束或結束日過了）而且我還沒寫 → 先問**最後感想**（開頭提示、心情 emoji、選填照片）→ 存到 `journey_reflections`（同房間的人看得到；作者退出房間後就看不到）。
+- 6 張故事卡（`src/features/review/ReviewScreen.tsx`）：封面 → 第一張 vs 最後一張照片 → 專注分鐘長條圖＋第一週與最後一週每天平均 → 里程碑（第一次打卡、分鐘門檻、連續天數、最拚的一天、最後一次）→ 自己寫下的話（第一則、中間、最後一則）→ 我的＋夥伴的最後感想。全部是 `journeyReview()` 從紀錄算的（沒有 AI）。
+- **給其他畫面用**：`openJourneyReview(roomId)`（`src/features/review/index.ts`；`{ write: true }` 直接改感想）。
+- 旅程成果頁多一塊：沒寫 →「寫下最後感想」卡；寫了 →「看我的旅程回顧」＋「修改我的感想」；大家的最後感想（橫滑）。
+
+### 驗證（本機）
+- `bash supabase/tests/run-local.sh`：全部通過（新增第 26 段：內部函式一般使用者叫不到、偏好只能用 RPC、加入／表情／留言合併、同一人同一則不重推、封鎖、分類關掉、勿擾延後與略過、每日上限與互動不算、過期、排程的每一種提醒（指定時間跑）、再跑不重複、結束旅程、最後感想的權限）。既有測試的帳號先關掉勿擾（不然半夜跑會不同）。
+- `deno check send-push/index.ts copy.ts` 通過；copy.ts 中英文每種 topic 都實際組過一次。
+- App：`npx tsc --noEmit`、`npx expo export --platform android`、`node scripts/check-i18n.js`（0）、`packages/core/tests/recap.test.ts`、`live-engine.test.ts` 通過。
+- E2E：`.maestro/flows/15_recap_review.yaml`（示範資料的「21 天運動同行」已結束；seed v11 幫它加了我的第一／中間／最後一張照片與夥伴的表情）。
+
+### 已知缺口
+- 沒在實機收過新的推播（要先套 migration、部署 function；FCM 金鑰見 M3）。
+- 合併是「還沒送出時併進同一則」：送出之後的新表情會另外一則（Android 用同一個 tag 取代舊的那則，不會疊很多則）。
+- 最後感想沒有外鍵：刪房間不會一起刪（看不到，因為 policy 要求同房間）。之後要清可以另外寫一支清理（需要人確認）。
+- 網頁版沒有通知設定頁與回顧頁（網頁推播一樣照這些規則送）。

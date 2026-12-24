@@ -5,6 +5,7 @@ import { AlarmClock, BellRing, Hand } from "lucide-react-native";
 import { getMyRooms } from "@paipai/core/selectors";
 import { usePushStatus } from "@/features/push";
 import { PushSettingsGroup } from "@/features/push/PushSettingsGroup";
+import { NotifySettingsGroups } from "@/features/notify/NotifySettingsGroups";
 import { useMe } from "@/features/settings/hooks";
 import { clockLabel, NUDGE_GAPS } from "@/features/settings/prefs";
 import { ReminderSheet } from "@/features/settings/sheets";
@@ -19,6 +20,7 @@ import { useT } from "@/i18n";
 /**
  * 設定 › 通知與敲一下：
  * - 推播到這台裝置（M3）：src/features/push/PushSettingsGroup（權限、token 註冊／刪除；系統設定關掉時帶去系統設定）。
+ * - 推播分類、勿擾時段、每天最多幾則（M4）：src/features/notify/NotifySettingsGroups（存在伺服器 push_prefs）。
  * - 被敲一下：多久能被同一個人敲一次（隨時／1 分／10 分／1 小時／不接受）、被敲時要不要推播。
  * - 每日提醒：每個進行中的旅程各自的時間（那天還沒紀錄才提醒）。
  * 切換即存（樂觀），Toast 說明設定了什麼。
@@ -56,6 +58,7 @@ export default function NotificationsScreen() {
   return (
     <SettingsPage title={tr("settings.notificationsKnocks")}>
       <PushSettingsGroup />
+      <NotifySettingsGroups />
 
       <Group title={tr("settings.knocks")} inset={18} footer={tr("settings.friendsCanKnockOnYour")}>
         {me

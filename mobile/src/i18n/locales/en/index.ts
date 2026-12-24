@@ -27,6 +27,10 @@ import { summary } from "./summary";
 import { system } from "./system";
 import { ui } from "./ui";
 import { widgets } from "./widgets";
+import { storycards } from "./storycards";
+import { notify } from "./notify";
+import { recap } from "./recap";
+import { review } from "./review";
 import type { Messages } from "..";
 import { dates } from "./dates";import { language } from "./language";import { errors } from "./errors";
 export const en: Messages = {
@@ -60,6 +64,10 @@ export const en: Messages = {
   system,
   ui,
   widgets,
+  storycards,
+  notify,
+  recap,
+  review,
   dates,
   language,
   errors,

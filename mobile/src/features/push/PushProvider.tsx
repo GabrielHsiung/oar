@@ -33,6 +33,7 @@ import {
 import { InAppBanner } from "./InAppBanner";
 import { enablePush } from "./actions";
 import { PushAskSheet } from "./PushAskSheet";
+import { syncPushLocale } from "@/features/notify/prefs";
 import { channelFor, emitIncoming, markIncomingSeen, pushStatus, setIncomingFallback, type IncomingPush } from "./state";
 import { localized, tr } from "@/i18n";
 
@@ -124,6 +125,8 @@ async function refreshStatus(userId: string | null) {
   }
   const ok = await registerDevice(userId).catch(() => false);
   pushStatus.set({ registered: ok });
+  // 推播文字用 App 的語言（伺服器 push_prefs.locale）
+  if (ok) void syncPushLocale();
 }
 
 export function PushProvider({ children }: { children: ReactNode }) {

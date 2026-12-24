@@ -28,6 +28,7 @@ import { CountUp } from "../motion";
 import { SegmentedTabs } from "../SegmentedTabs";
 import { DAY_NAMES } from "../tasks/schedule";
 import { JournalSheet } from "./JournalSheet";
+import { RecapEntry } from "@/features/recap/RecapEntry";
 import { localized, tr, useT } from "@/i18n";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -165,6 +166,9 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
             {tr("roomProgress.longestDaysDaysLoggedIn", { longest, activeDays })}</Text>
         </View>
       </View>
+
+      {/* 本週回顧／我的旅程回顧（M4） */}
+      <RecapEntry style={{ marginHorizontal: 16, marginBottom: 14 }} journeyRoomId={room.status !== "active" || (room.endDate !== null && room.endDate < today) ? room.id : undefined} />
 
       <View style={card}>
         <Text variant="section">{tr("roomProgress.thisWeek")}</Text>

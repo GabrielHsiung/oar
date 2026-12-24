@@ -4,6 +4,7 @@
  * 上→下：封面（往下拉放大）＋獎盃海豹＋房名＋期間（進行中顯示「預覽中」）→ 數字（CountUp）＋共同進度條 →
  * 精彩瞬間（照片拼貼：拍立得散落、微歪，點開看留言）→ 出發的時候（使命、初衷、希望留下的成果）→
  * 夥伴（每人：有紀錄的日子環、貢獻量、照片數；照加入順序、不排名）→ 里程碑 → 心得（橫滑卡片）→ 重要時刻 →
+ * 最後感想（M4：寫感想／看我的旅程回顧、大家的最後感想）在共同進度下面。
  * 結語 → 成果卡（畫面上的就是分享出去的圖；view-shot 擷取＋系統分享）＋「建立下一段旅程」。
  * 第一次出現依序浮現；骨架形狀和真的一樣；房間不見了 → 海豹＋回到旅程。
  */
@@ -35,6 +36,7 @@ import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { journeySummary, pickJournal, totalActiveDays, dateRangeText, type JourneySummary } from "./compute";
 import { CardStage, ShareCard, ShareCardButton } from "./ShareCard";
+import { SummaryReflections } from "@/features/review/SummaryReflections";
 import { useLocale, useT } from "@/i18n";
 
 const BANNER = 220;
@@ -165,6 +167,9 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
             </Text>
           </Animated.View>
         )}
+
+        {/* 最後感想＋旅程回顧（M4） */}
+        <SummaryReflections room={room} />
 
         {/* 精彩瞬間 */}
         {photos.length > 0 && (

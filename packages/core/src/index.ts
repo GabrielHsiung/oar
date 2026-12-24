@@ -12,6 +12,7 @@ export * from "./format";
 export * from "./plans";
 export * from "./frames";
 export * from "./selectors";
+export * from "./recap";
 export * from "./platform";
 export * from "./store/nudge-text";
 export * from "./store/mappers";

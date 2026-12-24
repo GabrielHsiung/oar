@@ -1,5 +1,6 @@
 // 拍拍 — 送出推播：Web Push（網頁）＋ FCM HTTP v1（Android App）＋ APNs（iOS App）
-// 由資料庫 trigger（public.push_notification）透過 pg_net 呼叫：body = { notification_id }；「朋友剛拍了」是 body = { friend_posted: {...} }
+// 由資料庫 trigger（public.push_notification）透過 pg_net 呼叫：body = { notification_id }；「朋友剛拍了」是 body = { friend_posted: {...} }；
+// M4 的推播佇列（public.push_queue：互動、提醒與連續、回顧、旅程）是 body = { push_id }，文字在 copy.ts（依 push_prefs.locale 中／英）
 // 用 header x-push-secret 驗證（值存在 public.app_config，只有伺服器讀得到）
 //
 // 原生推播的金鑰放在 Edge Function secrets（supabase secrets set …，見 docs/RN.md「M3 推播」）：
@@ -14,6 +15,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { render, type Channel, type Locale, type QueueRow } from "./copy.ts";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -53,8 +55,6 @@ function decodeSecret(raw: string): string {
 }
 
 /* ───────────────────────── 通知內容 ───────────────────────── */
-
-type Channel = "social" | "poke" | "reminder" | "friend_posted";
 
 interface Built {
   title: string;
@@ -97,7 +97,7 @@ interface NotificationRow {
   rooms?: { name?: string } | null;
 }
 
-function build(n: NotificationRow, senderName: string | null): Built {
+function build(n: NotificationRow, senderName: string | null, targetName: string | null = null): Built {
   const roomName = n.rooms?.name ?? null;
   const topic = n.topic ?? null;
   const reminder = n.kind === "nudge" && !n.sender_id && !topic;
@@ -136,6 +136,8 @@ function build(n: NotificationRow, senderName: string | null): Built {
     body = roomName ? `【${roomName}】${n.body}` : n.body;
   }
   if (topic === "friend_posted" && roomName) body = `【${roomName}】${n.body}`;
+  // 聊天裡 @提到我：標題換成「提到你」
+  if (n.kind === "chat" && targetName && n.body.includes(`@${targetName}`)) title = "有人在聊天室提到你 💬";
 
   const url = topic
     ? (WEB_TOPIC[topic] ?? `/r/${r}`)
@@ -266,7 +268,7 @@ async function sendFcm(sa: ServiceAccount, token: string, m: Built): Promise<Sen
         tag: m.tag,
         sound: "default",
         default_vibrate_timings: true,
-        notification_priority: m.channel === "reminder" ? "PRIORITY_DEFAULT" : "PRIORITY_HIGH",
+        notification_priority: m.channel === "reminder" || m.channel === "recap" ? "PRIORITY_DEFAULT" : "PRIORITY_HIGH",
       },
     },
   };
@@ -339,7 +341,7 @@ async function apnsSendOnce(c: ApnsConfig, production: boolean, token: string, m
       authorization: `bearer ${await apnsToken(c)}`,
       "apns-topic": c.bundleId,
       "apns-push-type": "alert",
-      "apns-priority": m.channel === "reminder" ? "5" : "10",
+      "apns-priority": m.channel === "reminder" || m.channel === "recap" ? "5" : "10",
       "apns-expiration": String(Math.floor(Date.now() / 1000) + 12 * 3600),
       "apns-collapse-id": m.tag,
       "content-type": "application/json",
@@ -372,7 +374,30 @@ Deno.serve(async (req) => {
     if (!cfg.push_secret || req.headers.get("x-push-secret") !== cfg.push_secret) return new Response("forbidden", { status: 403 });
     const payload = await req.json();
     let row: NotificationRow;
-    if (payload?.friend_posted) {
+    let queued: Built | null = null;
+    if (payload?.push_id) {
+      // M4 推播佇列：資料庫已經決定要送（分類開關、勿擾、上限都檢查過），這裡只組文字
+      const { data: q } = await supabase
+        .from("push_queue")
+        .select("id, user_id, category, topic, room_id, sender_id, params, count")
+        .eq("id", payload.push_id)
+        .maybeSingle();
+      if (!q) return new Response("not found", { status: 404 });
+      const qr = q as unknown as QueueRow;
+      const [{ data: pref }, { data: rm }] = await Promise.all([
+        supabase.from("push_prefs").select("locale").eq("user_id", qr.user_id).maybeSingle(),
+        qr.room_id && !qr.params?.room_name
+          ? supabase.from("rooms").select("name").eq("id", qr.room_id).maybeSingle()
+          : Promise.resolve({ data: null }),
+      ]);
+      if ((rm as { name?: string } | null)?.name) qr.params = { ...qr.params, room_name: (rm as { name: string }).name };
+      const out = render(qr, ((pref as { locale?: string } | null)?.locale ?? null) as Locale | null);
+      const data: Record<string, string> = { push_id: qr.id, kind: "push", topic: qr.topic, route: out.route, url: out.url, channel: out.channel };
+      if (qr.room_id) data.room_id = qr.room_id;
+      if (qr.sender_id) data.sender_id = qr.sender_id;
+      queued = { ...out, data };
+      row = { id: qr.id, room_id: qr.room_id ?? "", kind: "push", topic: qr.topic, body: out.body, sender_id: qr.sender_id, target_user_id: qr.user_id };
+    } else if (payload?.friend_posted) {
       // 「朋友剛拍了」：資料庫直接送來內容（不寫進 notifications），見 m3_friend_posted
       const f = payload.friend_posted as {
         room_id: string; room_name: string | null; sender_id: string; target_user_id: string; body: string;
@@ -391,14 +416,19 @@ Deno.serve(async (req) => {
       row = n as unknown as NotificationRow;
     }
 
-    const [{ data: subs }, { data: tokens }, { data: sender }] = await Promise.all([
+    const [{ data: subs }, { data: tokens }, { data: sender }, { data: target }] = await Promise.all([
       supabase.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", row.target_user_id),
       supabase.from("native_push_tokens").select("id, platform, token").eq("user_id", row.target_user_id),
-      row.sender_id
+      row.sender_id && !queued
         ? supabase.from("profiles").select("display_name").eq("id", row.sender_id).maybeSingle()
         : Promise.resolve({ data: null }),
+      row.kind === "chat"
+        ? supabase.from("profiles").select("display_name").eq("id", row.target_user_id).maybeSingle()
+        : Promise.resolve({ data: null }),
     ]);
-    const m = build(row, (sender as { display_name?: string } | null)?.display_name ?? null);
+    const m =
+      queued ??
+      build(row, (sender as { display_name?: string } | null)?.display_name ?? null, (target as { display_name?: string } | null)?.display_name ?? null);
     const result = { web: 0, android: 0, ios: 0, removed: 0, skipped: [] as string[] };
 
     // ── Web Push（網頁版）

@@ -27,7 +27,7 @@ import type {
   TaskSession,
 } from "../types";
 
-export const SEED_VERSION = 10;
+export const SEED_VERSION = 11;
 
 /** 示範用的「照片」：方形漸層＋大表情符號的 SVG（不是真的照片，只為了讓動態看起來有內容） */
 function demoPhoto(emoji: string, from: string, to: string, extra = ""): string {
@@ -728,8 +728,8 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       ["u-mei", 20, "第一天跑了 2 公里就喘到不行，但很開心有人一起。"],
       [ME, 14, "這週第一次覺得「想去運動」而不是「該去運動」。"],
       ["u-ming", 9, "下雨改在家做重訓，記錄一下也算數。"],
-      [ME, 2, "最後一天，比三週前多跑了一公里。謝謝兩位。"],
-      ["u-mei", 0, "21 天完成！下一段旅程想挑戰 10K。"],
+      [ME, 20, "最後一天，比三週前多跑了一公里。謝謝兩位。"],
+      ["u-mei", 20, "21 天完成！下一段旅程想挑戰 10K。"],
     ];
     for (const [userId, dayIdx, content] of notes) {
       const d = addDays(start, dayIdx);
@@ -982,6 +982,27 @@ export function createSeed(now: Date = new Date()): PrototypeState {
       { id: id("cm"), roomId: "room-bible", userId: "u-ming", targetKind: "journal", targetId: shared[0].id, content: "這段我也好有感！", createdAt: new Date(now.getTime() - 40 * 60_000).toISOString() },
       { id: id("cm"), roomId: "room-bible", userId: ME, targetKind: "journal", targetId: shared[0].id, content: "主人的慷慨 🙏", createdAt: new Date(now.getTime() - 20 * 60_000).toISOString() },
     );
+  }
+
+  /* ───────────── M4：已結束的「21 天運動同行」— 我的第一張、中間、最後一張照片＋夥伴的表情（旅程回顧用） ───────────── */
+  {
+    const mine = records.filter((r) => r.roomId === "room-run" && r.userId === ME).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const shots: [number, string, string, string, string][] = [
+      [0, "🥵", "#fecaca", "#fde68a", "第一天，跑 2 公里就喘到不行"],
+      [Math.floor(mine.length / 2), "🏃", "#a7f3d0", "#60a5fa", "今天一路跑完沒有停下來！"],
+      [mine.length - 1, "🏅", "#bfdbfe", "#fde68a", "最後一天，多跑了一公里"],
+    ];
+    shots.forEach(([i, emoji, from, to, note], k) => {
+      const r = mine[i];
+      if (!r) return;
+      r.photo = demoPhoto(emoji, from, to);
+      r.note = note;
+      ["u-mei", "u-ming"].slice(0, k + 1 > 2 ? 2 : k + 1).forEach((userId, n) =>
+        postLikes.push({ id: id("lk"), roomId: "room-run", userId, targetKind: "record", targetId: r.id, emoji: ["🔥", "👏"][n], createdAt: r.createdAt }),
+      );
+    });
+    const last = mine[mine.length - 1];
+    if (last) postComments.push({ id: id("cm"), roomId: "room-run", userId: "u-mei", targetKind: "record", targetId: last.id, content: "進步好多！下一段一起挑戰 10K", createdAt: last.createdAt });
   }
 
   return {

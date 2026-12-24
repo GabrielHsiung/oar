@@ -1,0 +1,175 @@
+# M4：我的一週／每月回顧（故事卡）、旅程結束的最後感想＋旅程回顧、旅程成果裡的感想、通知設定（分類、勿擾、上限）
+# 示範資料：「21 天運動同行」（room-run）已經結束；示範建置的故事卡不自動翻頁（每張都截得到）
+appId: app.paipai.social
+name: 15 回顧與旅程回顧
+---
+- runFlow: ../subflows/launch.yaml
+
+# ── 我 › 本週回顧
+- tapOn:
+    id: "tab-me"
+- waitForAnimationToEnd:
+    timeout: 2500
+- scrollUntilVisible:
+    element:
+      id: "entry-recap-week"
+    direction: DOWN
+    timeout: 8000
+    optional: true
+- takeScreenshot: 15_me_recap_entry
+- tapOn:
+    id: "entry-recap-week"
+- extendedWaitUntil:
+    visible:
+      id: "recap-card-0"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_recap_week_1_cover
+- tapOn:
+    id: "recap-next-btn"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_recap_week_2_numbers
+- tapOn:
+    id: "recap-next-btn"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_recap_week_3_streak
+- tapOn:
+    id: "recap-next-btn"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_recap_week_4_journey_quote
+- tapOn:
+    id: "recap-next-btn"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_recap_week_5_cheers
+# 往回翻一張（點左邊）
+- tapOn:
+    id: "recap-prev"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 15_recap_week_back
+- tapOn:
+    id: "recap-close"
+- waitForAnimationToEnd:
+    timeout: 2500
+
+# ── 每月回顧（深連結，和推播點進來一樣）
+- openLink: "app.paipai.social://recap?period=month"
+- extendedWaitUntil:
+    visible:
+      id: "recap-card-0"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_recap_month_1_cover
+- tapOn:
+    id: "recap-next-btn"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_recap_month_2_numbers
+- tapOn:
+    id: "recap-close"
+- waitForAnimationToEnd:
+    timeout: 2500
+
+# ── 旅程結束：最後感想 → 旅程回顧（推播「到站了」點進來的路）
+- openLink: "app.paipai.social://room/room-run/review"
+- extendedWaitUntil:
+    visible:
+      id: "review-input"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_review_form
+- tapOn:
+    id: "review-input"
+- inputText: "Three weeks ago I could not run 2 km. Thank you both!"
+- hideKeyboard
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 15_review_form_filled
+- tapOn:
+    id: "review-submit"
+- extendedWaitUntil:
+    visible:
+      id: "review-card-0"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_review_1_cover
+- tapOn:
+    id: "review-next-btn"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_review_2_first_last_photo
+- tapOn:
+    id: "review-next-btn"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_review_3_minutes_chart
+- tapOn:
+    id: "review-next-btn"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_review_4_milestones
+- tapOn:
+    id: "review-next-btn"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_review_5_quotes
+- tapOn:
+    id: "review-next-btn"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15_review_6_reflections
+# 最後一張的「看旅程成果」→ 成果頁（最後感想區塊）
+- tapOn:
+    id: "review-finish"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element:
+      id: "summary-see-review"
+    direction: DOWN
+    timeout: 8000
+    optional: true
+- takeScreenshot: 15_summary_reflections
+- runFlow: ../subflows/back.yaml
+
+# ── 設定 › 通知與敲一下：推播分類、勿擾時段、每天最多
+- openLink: "app.paipai.social://settings/notifications"
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element:
+      text: "要推播哪些|What to push"
+    direction: DOWN
+    timeout: 8000
+    optional: true
+- takeScreenshot: 15_settings_push_categories
+- scrollUntilVisible:
+    element:
+      id: "notify-quiet"
+    direction: DOWN
+    timeout: 8000
+    optional: true
+- takeScreenshot: 15_settings_quiet_cap
+- tapOn:
+    id: "notify-quiet"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: 15_settings_quiet_sheet
+- runFlow:
+    when:
+      visible:
+        id: "quiet-sheet"
+    file: ../subflows/sheet-close.yaml
+- runFlow: ../subflows/back.yaml
