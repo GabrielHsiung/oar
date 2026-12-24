@@ -46,7 +46,6 @@ name: 12 探索
     element:
       id: "explore-create"
     direction: DOWN
-    centerElement: true
     timeout: 8000
 - takeScreenshot: 12_explore_bottom
 - tapOn:

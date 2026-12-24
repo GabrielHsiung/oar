@@ -22,8 +22,8 @@ name: 02 動態
     element:
       id: "feed-post-.*-like"
     direction: DOWN
-    centerElement: true
     timeout: 6000
+- runFlow: ../subflows/nudge-up.yaml
 - tapOn:
     id: "feed-post-.*-like"
     index: 0
@@ -111,8 +111,8 @@ name: 02 動態
     element:
       id: "feed-post-.*-swap"
     direction: DOWN
-    centerElement: true
     timeout: 15000
+- runFlow: ../subflows/nudge-up.yaml
 - tapOn:
     id: "feed-post-.*-swap"
     index: 0

@@ -118,7 +118,7 @@ done
 APP_PIDS="$(grep -oE "Start proc [0-9]+:$APP_ID" "$OUT/logcat-full.txt" | grep -oE '[0-9]+' | sort -u | tr '\n' '|' | sed 's/|$//')"
 {
   echo "# App 程序：${APP_PIDS:-（沒抓到 Start proc，改用關鍵字）}"
-  grep -E "ReactNativeJS|ReactNative|AndroidRuntime|FATAL|$APP_ID|Hermes|expo|Expo|E unknown:React" "$OUT/logcat-full.txt"
+  grep -E "ReactNativeJS|ReactNative|AndroidRuntime|FATAL|$APP_ID|Hermes|expo|Expo|E unknown:React| DEBUG |crash_dump|tombstone" "$OUT/logcat-full.txt"
   if [ -n "$APP_PIDS" ]; then grep -E "^[0-9-]+ [0-9:.]+ +($APP_PIDS) " "$OUT/logcat-full.txt" | grep -E " [EWF] "; fi
 } | awk '!seen[$0]++' > "$OUT/logcat-app.txt"
 grep -cE "ReactNativeJS.*(Error|Warning)|FATAL EXCEPTION" "$OUT/logcat-app.txt" > "$OUT/logcat-error-count" || true
