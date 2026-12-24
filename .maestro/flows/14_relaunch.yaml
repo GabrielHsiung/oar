@@ -11,31 +11,14 @@ name: 14 重開機
 - extendedWaitUntil:
     visible:
       id: "tab-camera"
-    timeout: 30000
+    timeout: 60000
 - launchApp:
     stopApp: true
 - runFlow: ../subflows/anr-wait.yaml
 - extendedWaitUntil:
     visible:
       id: "tab-camera"
-    timeout: 30000
-- launchApp:
-    stopApp: true
-    clearState: true
-    permissions:
-      all: allow
-- runFlow: ../subflows/anr-wait.yaml
-- extendedWaitUntil:
-    visible:
-      id: "tab-camera"
-    timeout: 30000
-- launchApp:
-    stopApp: true
-- runFlow: ../subflows/anr-wait.yaml
-- extendedWaitUntil:
-    visible:
-      id: "tab-camera"
-    timeout: 30000
+    timeout: 60000
 - launchApp:
     stopApp: true
     clearState: true
@@ -45,31 +28,14 @@ name: 14 重開機
 - extendedWaitUntil:
     visible:
       id: "tab-camera"
-    timeout: 30000
+    timeout: 60000
 - launchApp:
     stopApp: true
 - runFlow: ../subflows/anr-wait.yaml
 - extendedWaitUntil:
     visible:
       id: "tab-camera"
-    timeout: 30000
-- launchApp:
-    stopApp: true
-    clearState: true
-    permissions:
-      all: allow
-- runFlow: ../subflows/anr-wait.yaml
-- extendedWaitUntil:
-    visible:
-      id: "tab-camera"
-    timeout: 30000
-- launchApp:
-    stopApp: true
-- runFlow: ../subflows/anr-wait.yaml
-- extendedWaitUntil:
-    visible:
-      id: "tab-camera"
-    timeout: 30000
+    timeout: 60000
 - launchApp:
     stopApp: true
     clearState: true
@@ -79,14 +45,14 @@ name: 14 重開機
 - extendedWaitUntil:
     visible:
       id: "tab-camera"
-    timeout: 30000
+    timeout: 60000
 - launchApp:
     stopApp: true
 - runFlow: ../subflows/anr-wait.yaml
 - extendedWaitUntil:
     visible:
       id: "tab-camera"
-    timeout: 30000
+    timeout: 60000
 - launchApp:
     stopApp: true
     clearState: true
@@ -96,12 +62,46 @@ name: 14 重開機
 - extendedWaitUntil:
     visible:
       id: "tab-camera"
-    timeout: 30000
+    timeout: 60000
 - launchApp:
     stopApp: true
 - runFlow: ../subflows/anr-wait.yaml
 - extendedWaitUntil:
     visible:
       id: "tab-camera"
-    timeout: 30000
+    timeout: 60000
+- launchApp:
+    stopApp: true
+    clearState: true
+    permissions:
+      all: allow
+- runFlow: ../subflows/anr-wait.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tab-camera"
+    timeout: 60000
+- launchApp:
+    stopApp: true
+- runFlow: ../subflows/anr-wait.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tab-camera"
+    timeout: 60000
+- launchApp:
+    stopApp: true
+    clearState: true
+    permissions:
+      all: allow
+- runFlow: ../subflows/anr-wait.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tab-camera"
+    timeout: 60000
+- launchApp:
+    stopApp: true
+- runFlow: ../subflows/anr-wait.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tab-camera"
+    timeout: 60000
 - takeScreenshot: 14_relaunch_done

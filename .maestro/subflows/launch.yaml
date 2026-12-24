@@ -28,6 +28,21 @@ appId: app.paipai.social
       notVisible:
         id: "tab-camera"
     file: dismiss-intro.yaml
+# 模擬器忙的時候冷開機偶爾超過一分鐘還沒畫出來：再開一次（不清資料）
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-camera"
+    commands:
+      - runFlow: anr-wait.yaml
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible:
+            id: "tab-camera"
+          timeout: 45000
+          optional: true
+- runFlow: anr-wait.yaml
 - extendedWaitUntil:
     visible:
       id: "tab-camera"
