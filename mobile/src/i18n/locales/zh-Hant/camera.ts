@@ -5,6 +5,8 @@ export const camera = {
   camerasNotOnYet: "相機還沒打開",
   paipaiWantsToSeeWhat: "拍拍想看看你在做什麼",
   turnOnInSettings: "去設定打開",
+  cameraDeniedHint: "在「權限 › 相機」選「使用應用程式時允許」，回來就能拍",
+  cameraAskHint: "拍照才會用到相機，照片只分享給你選的房間",
   turnOnCamera: "打開相機",
   logItWithTextInstead: "先用文字記錄",
   orJustTypeItFor: "也可以先打字記錄",

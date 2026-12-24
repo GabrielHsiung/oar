@@ -42,6 +42,9 @@ jobs:
           script: |
             mkdir -p smoke
             adb install -r dist/paipai-android.apk
+            adb shell dumpsys package app.paipai.social | grep -E "android.permission" > smoke/permissions.txt || true
+            if grep -q "android.permission.CAMERA" smoke/permissions.txt; then echo "CAMERA_DECLARED" >> smoke/permissions.txt; else echo "CAMERA_MISSING" >> smoke/permissions.txt; fi
+            if grep -qE "READ_EXTERNAL_STORAGE|READ_MEDIA_IMAGES" smoke/permissions.txt; then echo "STORAGE_DECLARED_UNEXPECTED" >> smoke/permissions.txt; fi
             adb logcat -c
             adb shell monkey -p app.paipai.social -c android.intent.category.LAUNCHER 1
             sleep 4;  adb exec-out screencap -p > smoke/01_4s.png
@@ -72,7 +75,7 @@ jobs:
           git clone --quiet --branch e2e-shots "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" shots
           rm -rf shots/smoke && mkdir -p shots/smoke
           for f in smoke/*.png; do convert "$f" -resize '720x>' -quality 75 "shots/smoke/$(basename "${f%.png}").jpg"; done
-          cp smoke/logcat-app.txt smoke/ui.xml smoke/maestro.txt smoke/hierarchy.txt shots/smoke/ 2>/dev/null || true
+          cp smoke/permissions.txt smoke/logcat-app.txt smoke/ui.xml smoke/maestro.txt smoke/hierarchy.txt shots/smoke/ 2>/dev/null || true
           tail -c 400000 smoke/logcat-all.txt > shots/smoke/logcat-tail.txt || true
           echo "${{ github.run_id }} ${{ github.sha }}" > shots/smoke/RUN
           cd shots && git add -A && (git commit -qm "smoke ${{ github.run_id }}" || true) && git push -q origin HEAD:e2e-shots

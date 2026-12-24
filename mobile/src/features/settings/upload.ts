@@ -4,6 +4,7 @@
  * - 截圖：`feedback/{uid}/{uuid}.jpg`（長邊 1600、JPEG 0.8；只有自己和後台看得到）
  * 這兩種需要網路（不進離線佇列）：離線時回傳友善的錯誤。
  */
+import { Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { File } from "expo-file-system";
@@ -19,9 +20,12 @@ export type PickResult = { ok: true; uri: string; width: number; height: number 
 /** 從相簿選一張（頭像：裁成正方形） */
 export async function pickImage(square: boolean): Promise<PickResult> {
   try {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted && perm.accessPrivileges !== "limited") {
-      return { ok: false, error: tr("settings.paipaiDoesntHavePhotoAccess") };
+    // Android：系統照片挑選器不需要權限（App 也沒宣告儲存權限，見 app.config.ts），直接打開
+    if (Platform.OS === "ios") {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted && perm.accessPrivileges !== "limited") {
+        return { ok: false, error: tr("settings.paipaiDoesntHavePhotoAccess") };
+      }
     }
     const r = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],

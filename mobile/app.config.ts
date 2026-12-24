@@ -75,7 +75,16 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
       ],
       // POST_NOTIFICATIONS（Android 13+ 推播權限）由 expo-notifications 函式庫的 manifest 合併進來
       permissions: ["android.permission.CAMERA", "android.permission.VIBRATE"],
-      blockedPermissions: ["android.permission.RECORD_AUDIO"],
+      // 選照片走系統的照片挑選器（Android 13+ 內建；舊版由 Google Play 服務補上），不需要「儲存裝置」權限：
+      // expo-image-picker 的 manifest 會帶 READ/WRITE_EXTERNAL_STORAGE（maxSdk 32），這裡擋掉，設定頁就不會出現一個被拒的「儲存裝置」。
+      blockedPermissions: [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+      ],
     },
     plugins: [
       "expo-router",
@@ -123,7 +132,10 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
         "expo-image-picker",
         {
           photosPermission: "拍拍需要讀取相簿，讓你選一張照片分享給夥伴。",
-          cameraPermission: false,
+          // 注意：這裡不能寫 cameraPermission: false——外掛會把 android.permission.CAMERA 加進「封鎖清單」
+          // （tools:node="remove"），連 expo-camera 宣告的相機權限一起被拿掉：App 永遠問不到、系統設定裡也沒有相機（實機回報）。
+          // 拍照用的是 expo-camera，這段文字只給 iOS 的 NSCameraUsageDescription 用（和 expo-camera 的一致）。
+          cameraPermission: "拍拍需要使用相機，讓你拍下今天的行動。",
           microphonePermission: false,
         },
       ],

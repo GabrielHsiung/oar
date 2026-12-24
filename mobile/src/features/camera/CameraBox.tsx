@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { AppState, Linking, StyleSheet, View } from "react-native";
 import { CameraView, useCameraPermissions, type CameraType, type FlashMode } from "expo-camera";
 import { GestureDetector, useExclusiveGestures, usePinchGesture, useSimultaneousGestures, useTapGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
@@ -49,7 +49,7 @@ const RealCameraBox = memo(function CameraBox({
   onTextMode: () => void;
 }) {
   const { tr } = useT();
-  const [perm, request] = useCameraPermissions();
+  const [perm, request, recheck] = useCameraPermissions();
   const cam = useRef<CameraView>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -71,6 +71,13 @@ const RealCameraBox = memo(function CameraBox({
           : "starting";
 
   useEffect(() => onStatus(status), [status, onStatus]);
+  // 從系統設定打開權限後回到 App：重新讀一次（hook 只在掛上時讀）
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") void recheck();
+    });
+    return () => sub.remove();
+  }, [recheck]);
   // 換鏡頭：縮放歸零、重新等 ready
   useEffect(() => {
     setZoom(0);
@@ -180,6 +187,11 @@ const RealCameraBox = memo(function CameraBox({
           {failed ? tr("camera.thisDeviceHasNoCamera") : denied ? tr("camera.camerasNotOnYet") : tr("camera.paipaiWantsToSeeWhat")}
         </Text>
         {!failed && (
+          <Text variant="caption" align="center" style={styles.permHint}>
+            {denied ? tr("camera.cameraDeniedHint") : tr("camera.cameraAskHint")}
+          </Text>
+        )}
+        {!failed && (
           <Button
             title={denied ? tr("camera.turnOnInSettings") : tr("camera.turnOnCamera")}
             variant="sun"
@@ -234,6 +246,7 @@ const styles = StyleSheet.create({
   dark: { backgroundColor: "#0c1824" },
   permission: { alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: "#0c1824" },
   permTitle: { color: palette.white, marginTop: 10 },
+  permHint: { color: "rgba(255,255,255,0.7)", marginTop: 6, maxWidth: 260 },
   permButton: { marginTop: 16, alignSelf: "center" },
   permLink: { marginTop: 12, paddingVertical: 6, paddingHorizontal: 10 },
   ring: {

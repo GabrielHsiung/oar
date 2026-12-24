@@ -86,6 +86,16 @@ jobs:
           ANDROID_VERSION_CODE: ${{ github.run_number }}
         run: npx expo prebuild --platform android --no-install --clean
 
+      # 相機權限一定要在 manifest 裡、而且不能被外掛標成 tools:node="remove"（實機回報：系統設定裡沒有相機權限）
+      - name: Check camera permission in AndroidManifest
+        working-directory: mobile/android
+        run: |
+          M=app/src/main/AndroidManifest.xml
+          grep -n "android.permission" "$M"
+          if ! grep -E 'android.permission.CAMERA"' "$M" | grep -vq 'tools:node="remove"'; then
+            echo "::error::AndroidManifest 沒有宣告 android.permission.CAMERA（或被封鎖）"; exit 1
+          fi
+
       # 只建手機（arm64／armv7）與模擬器（x86_64）用的架構，省一半建置時間
       - name: Build release APK
         working-directory: mobile/android

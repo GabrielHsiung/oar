@@ -6,6 +6,8 @@ export const camera: Messages["camera"] = {
   camerasNotOnYet: "Camera's not on yet",
   paipaiWantsToSeeWhat: "Paipai wants to see what you're up to",
   turnOnInSettings: "Turn on in Settings",
+  cameraDeniedHint: "Open Permissions › Camera and choose “Allow while using the app”, then come back",
+  cameraAskHint: "Only used when you snap — photos go only to the rooms you pick",
   turnOnCamera: "Turn on camera",
   logItWithTextInstead: "Log it with text instead",
   orJustTypeItFor: "Or just type it for now",
