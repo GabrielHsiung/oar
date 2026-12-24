@@ -83,7 +83,7 @@ export const Onboarding = memo(function Onboarding({ onDone, mode = "first" }: {
       >
         {PAGES.map(({ key, Art }, i) => (
           <Page key={key} index={i} x={x} width={width} topPad={insets.top + 64} artH={artH} title={tr(`onboarding.${key}Title`)} body={tr(`onboarding.${key}Body`)}>
-            <Art width={width - space.page * 2} />
+            <Art width={width - space.page * 2} height={artH} active={page === i} />
           </Page>
         ))}
       </Animated.ScrollView>
