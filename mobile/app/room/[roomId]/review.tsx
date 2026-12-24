@@ -6,7 +6,7 @@ export default function ReviewRoute() {
   const { roomId, write } = useLocalSearchParams<{ roomId: string; write?: string }>();
   return (
     <>
-      <Stack.Screen options={{ animation: "fade_from_bottom", gestureEnabled: true }} />
+      <Stack.Screen options={{ animation: "slide_from_bottom", gestureEnabled: true }} />
       <ReviewScreen roomId={roomId} write={write === "1"} />
     </>
   );

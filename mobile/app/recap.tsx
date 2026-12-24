@@ -6,7 +6,7 @@ export default function RecapRoute() {
   const { period, offset } = useLocalSearchParams<{ period?: string; offset?: string }>();
   return (
     <>
-      <Stack.Screen options={{ animation: "fade_from_bottom", gestureEnabled: true }} />
+      <Stack.Screen options={{ animation: "slide_from_bottom", gestureEnabled: true }} />
       <RecapScreen period={period === "month" ? "month" : "week"} offset={Math.max(0, Math.min(24, Number(offset) || 0))} />
     </>
   );
