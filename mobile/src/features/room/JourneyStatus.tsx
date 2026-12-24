@@ -13,6 +13,7 @@ import { AlarmClock, Flag, Hourglass, Trophy, type LucideIcon } from "lucide-rea
 import { addDays, formatDateShort, todayKey } from "@paipai/core/dates";
 import type { Room } from "@paipai/core/types";
 import { useActions } from "@/data/store";
+import { openJourneyReview } from "@/features/review";
 import { haptics } from "@/lib/haptics";
 import { storage } from "@/lib/storage";
 import { palette, radii, useTheme } from "@/theme";
@@ -99,6 +100,13 @@ export const JourneyBanner = memo(function JourneyBanner({ room, phase, admin }:
             </Text>
           )}
         </View>
+        {phase.kind === "ended" && (
+          <PressableScale haptic="light" onPress={() => openJourneyReview(room.id)} accessibilityLabel={tr("room.seeReview")} style={[styles.decide, { backgroundColor: tone.fg }]} testID="journey-review">
+            <Text variant="callout" style={{ color: "#fff", fontWeight: "800" }}>
+              {tr("room.seeReview")}
+            </Text>
+          </PressableScale>
+        )}
         {decide && (
           <PressableScale haptic="light" onPress={() => setOpen(true)} accessibilityLabel={tr("room.dueBannerAction")} style={[styles.decide, { backgroundColor: tone.fg }]} testID="journey-decide">
             <Text variant="callout" style={{ color: "#fff", fontWeight: "800" }}>
@@ -152,6 +160,8 @@ function JourneyDueSheet({ room, phase, open, onClose }: { room: Room; phase: Jo
     haptics.success();
     toast(tr("roomSettings.journeyCompleteGreatWorkEveryone"));
     onClose();
+    // 結束了：接著問最後感想、看這段旅程的回顧（M4 的回顧頁；面板關完再推，不跟關閉動畫搶）
+    setTimeout(() => openJourneyReview(room.id), 320);
   };
 
   return (

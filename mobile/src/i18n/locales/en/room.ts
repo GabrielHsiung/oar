@@ -122,4 +122,5 @@ export const room: Messages["room"] = {
   endingBanner: p("{left} days to go — one last push together", { one: "{left} day to go — one last push together" }),
   keepGoing: "Keep going",
   dueDayLine: p("{overdue} days past due", { one: "{overdue} day past due" }),
+  seeReview: "Look back",
 };

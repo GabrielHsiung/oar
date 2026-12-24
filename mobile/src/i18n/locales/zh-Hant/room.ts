@@ -121,4 +121,5 @@ export const room = {
   endingBanner: p("剩 {left} 天，最後一段一起加油"),
   keepGoing: "繼續一起走",
   dueDayLine: p("已到期 {overdue} 天"),
+  seeReview: "看回顧",
 };

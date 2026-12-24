@@ -266,6 +266,8 @@ jobs:
             convert "$f" -resize '720x>' -quality 75 "$d/$(basename "${f%.png}").jpg"
           done
           cd ../shots
+          # GitHub 單檔上限 100 MB：太大的 logcat 只留最後 20 MB
+          find "$RUN" -type f -name 'logcat*.txt' -size +40M | while read -r f; do tail -c 20000000 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
           ls -1d [0-9]*/ 2>/dev/null | sed 's#/##' | sort -n | head -n -3 | xargs -r git rm -rq --
           echo "$RUN ${{ github.sha }}" > LATEST
           git add -A

@@ -137,8 +137,9 @@ function WallColumn({ cards, width, duration, reverse, offset, active }: { cards
 export const HeroArt = memo(function HeroArt({ width, height, active = true }: { width: number; height: number; active?: boolean }) {
   const w = Math.min(width, 420);
   const colW = Math.floor((w - 14 * 2 - GAP * 2) / 3);
-  const mascot = Math.round(Math.min(78, w * 0.2));
-  const wallTop = Math.round(mascot * 0.48);
+  const mascot = Math.round(Math.min(88, w * 0.23));
+  // 海豹在牆後面：露出頭和眼睛（約上面六成），身體被牆蓋住
+  const wallTop = Math.round(mascot * 0.62);
   return (
     <View style={{ width: w, height }}>
       <View style={{ position: "absolute", left: 22, top: 0 }}>
