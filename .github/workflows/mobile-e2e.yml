@@ -266,7 +266,7 @@ jobs:
             convert "$f" -resize '720x>' -quality 75 "$d/$(basename "${f%.png}").jpg"
           done
           cd ../shots
-          ls -1d */ 2>/dev/null | sed 's#/##' | sort -n | head -n -3 | xargs -r git rm -rq --
+          ls -1d [0-9]*/ 2>/dev/null | sed 's#/##' | sort -n | head -n -3 | xargs -r git rm -rq --
           echo "$RUN ${{ github.sha }}" > LATEST
           git add -A
           git commit -qm "e2e $RUN (${{ github.sha }})" || true
