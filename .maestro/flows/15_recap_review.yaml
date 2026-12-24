@@ -92,6 +92,12 @@ name: 15 回顧與旅程回顧
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: 15_review_form_filled
+# 小螢幕：按鈕在下面
+- scrollUntilVisible:
+    element:
+      id: "review-submit"
+    direction: DOWN
+    timeout: 8000
 - tapOn:
     id: "review-submit"
 - extendedWaitUntil:
