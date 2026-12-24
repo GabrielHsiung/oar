@@ -79,6 +79,8 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     },
     plugins: [
       "expo-router",
+      // Android 14+ 系統抽樣的 GWP-ASan 和 Hermes 的獨立堆疊不合，偶發冷開機當機（plugins/gwp-asan-off.js）
+      "./plugins/gwp-asan-off.js",
       [
         "expo-notifications",
         {

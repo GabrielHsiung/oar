@@ -107,11 +107,19 @@ name: 02 動態
     file: ../subflows/sheet-close.yaml
 
 # 出發照／抵達照切換（計時紀錄的貼文左上角小圖）
-- scrollUntilVisible:
-    element:
-      id: "feed-post-.*-swap"
-    direction: DOWN
-    timeout: 15000
+# 小步往下捲直到小圖出現（scrollUntilVisible 一次捲太多，小圖會直接跑到頂列後面），再推離分頁列
+- repeat:
+    while:
+      notVisible:
+        id: "feed-post-.*-swap"
+    times: 8
+    commands:
+      - swipe:
+          start: "50%,70%"
+          end: "50%,48%"
+          duration: 700
+      - waitForAnimationToEnd:
+          timeout: 1000
 - runFlow: ../subflows/nudge-up.yaml
 - tapOn:
     id: "feed-post-.*-swap"
