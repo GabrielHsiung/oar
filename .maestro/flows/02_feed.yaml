@@ -121,9 +121,15 @@ name: 02 動態
       - waitForAnimationToEnd:
           timeout: 1000
 - runFlow: ../subflows/nudge-up.yaml
-- tapOn:
-    id: "feed-post-.*-swap"
-    index: 0
+# 計時紀錄不一定有出發照（文字模式出發的沒有小圖），找不到就跳過（不算失敗）
+- runFlow:
+    when:
+      visible:
+        id: "feed-post-.*-swap"
+    commands:
+      - tapOn:
+          id: "feed-post-.*-swap"
+          index: 0
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: 02_feed_swap_photo
