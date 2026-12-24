@@ -17,8 +17,10 @@ name: 03 限時動態
     timeout: 5000
 - takeScreenshot: 03_story_open
 # 先送愛心、再關（朋友的限時動態可能只有一張：點右邊就看完自己關了）
+# 第一個朋友正在計時時，打開的是「前進中」卡（沒有愛心，只有「幫他加油」）
 - tapOn:
     id: "story-heart"
+    optional: true
 - takeScreenshot: 03_story_heart
 - tapOn:
     id: "story-close"

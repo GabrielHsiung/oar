@@ -139,7 +139,7 @@ export const HeroArt = memo(function HeroArt({ width, height, active = true }: {
   const colW = Math.floor((w - 14 * 2 - GAP * 2) / 3);
   const mascot = Math.round(Math.min(88, w * 0.23));
   // 海豹在牆後面：露出頭和眼睛（約上面六成），身體被牆蓋住
-  const wallTop = Math.round(mascot * 0.62);
+  const wallTop = Math.round(mascot * 0.82);
   return (
     <View style={{ width: w, height }}>
       <View style={{ position: "absolute", left: 22, top: 0 }}>
@@ -332,8 +332,8 @@ const styles = StyleSheet.create({
   tileShade: { position: "absolute", left: 0, right: 0, bottom: 0, height: "45%" },
   tileWho: { position: "absolute", left: 6, top: 6, maxWidth: "88%", flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(255,255,255,0.92)", borderRadius: radii.pill, paddingVertical: 2, paddingLeft: 2, paddingRight: 7 },
   tileReact: { position: "absolute", right: 6, top: 6, backgroundColor: "rgba(255,255,255,0.94)", borderRadius: radii.pill, paddingHorizontal: 7, paddingVertical: 3 },
-  tileChip: { position: "absolute", left: 6, right: 6, bottom: 6, borderRadius: radii.pill, paddingHorizontal: 8, paddingVertical: 4, alignItems: "center" },
-  tileChipText: { fontSize: 10.5, fontWeight: "800" },
+  tileChip: { position: "absolute", left: 5, right: 5, bottom: 6, borderRadius: radii.pill, paddingHorizontal: 5, paddingVertical: 4, alignItems: "center" },
+  tileChipText: { fontSize: 10, fontWeight: "800" },
   polaroid: { backgroundColor: "#fffdf8", borderRadius: 24, padding: 8 },
   photo: { borderRadius: 18, overflow: "hidden" },
   who: { position: "absolute", left: 8, top: 8, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(255,255,255,0.92)", borderRadius: radii.pill, paddingVertical: 2, paddingLeft: 2, paddingRight: 9 },

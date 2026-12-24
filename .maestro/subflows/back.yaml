@@ -5,6 +5,16 @@
 appId: app.paipai.social
 ---
 - evalScript: ${output.backed = false}
+# 到期的房間一打開會問「延長或結束」（示範資料的「30 天完成個人網站」）：先選「之後再說」
+- runFlow:
+    when:
+      visible:
+        id: "journey-due-later"
+    commands:
+      - tapOn:
+          id: "journey-due-later"
+      - waitForAnimationToEnd:
+          timeout: 1500
 - runFlow:
     when:
       visible:

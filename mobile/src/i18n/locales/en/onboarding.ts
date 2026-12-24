@@ -31,7 +31,7 @@ export const onboarding: Messages["onboarding"] = {
   wallArrive: "Arrived",
   wall1: "7:02",
   wall2: "6:30",
-  wall3: "Summit!",
+  wall3: "Summit",
   wall4: "23:10",
   wall5: "58 min",
   wall6: "Done",
