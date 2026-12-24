@@ -4,6 +4,7 @@ import { StyleSheet } from "react-native";
 import { Stack, useRootNavigationState, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DataProvider } from "@/data/store";
@@ -24,6 +25,12 @@ SplashScreen.setOptions({ duration: 220, fade: true });
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
+      {/*
+        Reanimated 的動畫不要因為系統「移除動畫」而改走瞬間完成的路：那條路上 entering 進場動畫偶爾停在起點（透明），
+        E2E（模擬器動畫速度 0）實測房間首頁上半部、冷開機登入頁整塊看不見。大的動作（場景、轉場、拖曳）各元件自己用
+        useReducedMotion()（讀系統設定，不受這裡影響）判斷要不要省略，所以「減少動態」的使用者照樣看不到大動作。
+      */}
+      <ReducedMotionConfig mode={ReduceMotion.Never} />
       <SafeAreaProvider>
         <KeyboardProvider>
           <ThemeProvider>
