@@ -120,7 +120,7 @@ APP_PIDS="$(grep -oE "Start proc [0-9]+:$APP_ID" "$OUT/logcat-full.txt" | grep -
   echo "# App 程序：${APP_PIDS:-（沒抓到 Start proc，改用關鍵字）}"
   grep -E "ReactNativeJS|ReactNative|AndroidRuntime|FATAL|$APP_ID|Hermes|expo|Expo|E unknown:React| DEBUG |crash_dump|tombstone" "$OUT/logcat-full.txt"
   if [ -n "$APP_PIDS" ]; then grep -E "^[0-9-]+ [0-9:.]+ +($APP_PIDS) " "$OUT/logcat-full.txt" | grep -E " [EWF] "; fi
-} | awk '!seen[$0]++' > "$OUT/logcat-app.txt"
+} | grep -v " I Maestro " | awk '!seen[$0]++' > "$OUT/logcat-app.txt"
 # 同一句一直重複（洗版）時：列出最常出現的訊息（去掉時間與 pid），檔案只留最後 20 MB（GitHub 單檔上限 100 MB）
 echo "::group::logcat 最常出現的訊息（前 15）"
 sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ //' "$OUT/logcat-app.txt" | cut -c1-200 | sed -E 's/[0-9]+/#/g' | sort | uniq -c | sort -rn | head -n 15 || true
