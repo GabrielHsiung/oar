@@ -847,6 +847,20 @@ export function buildEngineActions(engine: LiveEngine): PrototypeActions {
       return r;
     },
     deleteQuiz: guard(base.deleteQuiz),
+    removeMember(roomId, userId, ban) {
+      if (!me()) return needLogin;
+      // 刪成員列走差異同步（RLS：房主可以刪非房主）；黑名單走 RPC（之後邀請碼／申請都會被擋）
+      const r = base.removeMember(roomId, userId, ban);
+      if (r.ok && ban) engine.rpc("ban_member", { p_room: roomId, p_user: userId });
+      else if (r.ok) engine.requestReload(0);
+      return r;
+    },
+    hideContent(kind, id, hidden) {
+      if (!me()) return needLogin;
+      const r = localOnly(() => base.hideContent(kind, id, hidden));
+      if (r.ok) engine.rpc("mod_hide", { p_kind: kind, p_id: id, p_hidden: hidden });
+      return r;
+    },
 
     async fetchPublicRooms() {
       if (!me()) return [];

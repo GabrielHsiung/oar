@@ -10,7 +10,7 @@ import { ScrollView, StyleSheet, View, useWindowDimensions } from "react-native"
 import { router, type Href } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check, ChevronLeft, ChevronRight, ImagePlus, Lock } from "lucide-react-native";
+import { Check, ChevronLeft, ChevronRight, ImagePlus, Lock, MoreHorizontal } from "lucide-react-native";
 import { formatDateShort } from "@paipai/core/dates";
 import { myLimits } from "@paipai/core/plans";
 import { getRoom, getRoomMembers, isAdmin, pendingJoinRequests } from "@paipai/core/selectors";
@@ -34,6 +34,7 @@ import { GOAL_MODE_INFO } from "../labels";
 import { PlusLockedSheet } from "../PlusSheets";
 import { ROOM_THEMES, useRoomColors } from "../theme";
 import { useT } from "@/i18n";
+import { SafetySheet } from "@/features/social/SafetySheet";
 
 const HOURS = Array.from({ length: 19 }, (_, i) => i + 5); // 05–23
 const MINUTES = [0, 15, 30, 45];
@@ -152,6 +153,8 @@ function Body({ room, accent }: { room: Room; accent: string }) {
   const [minute, setMinute] = useState(() => Number(mine?.reminderTime?.slice(3, 5) ?? 0));
   const [confirm, setConfirm] = useState<null | "leave" | "end" | "delete" | "archive">(null);
   const [previewTheme, setPreviewTheme] = useState<string | null | undefined>(undefined);
+  /** 房主點成員旁的「⋯」：移出房間 */
+  const [manage, setManage] = useState<{ userId: string; name: string } | null>(null);
 
   const run = (r: { ok: boolean; error?: string }, msg: string) => {
     if (!r.ok) {
@@ -320,6 +323,18 @@ function Body({ room, accent }: { room: Room; accent: string }) {
                   </Text>
                 </View>
               )}
+              {admin && m.role !== "admin" && m.userId !== me && (
+                <PressableScale
+                  haptic="light"
+                  onPress={() => setManage({ userId: m.userId, name: m.profile.displayName })}
+                  hitSlop={10}
+                  style={styles.memberMore}
+                  accessibilityLabel={tr("social.removeFromRoom", { name: m.profile.displayName })}
+                  testID={`member-manage-${i}`}
+                >
+                  <MoreHorizontal size={20} color={c.textMuted} />
+                </PressableScale>
+              )}
             </View>
           ))}
         </Group>
@@ -336,6 +351,8 @@ function Body({ room, accent }: { room: Room; accent: string }) {
           {admin && <Row title={tr("roomSettings.deleteRoom")} danger onPress={() => setConfirm("delete")} />}
         </Group>
       </ScrollView>
+
+      {manage && <SafetySheet open onClose={() => setManage(null)} userId={manage.userId} name={manage.name} target={{ roomId: room.id }} start="remove" />}
 
       {/* 名稱 */}
       <Sheet open={nameOpen} onClose={() => setNameOpen(false)}>
@@ -508,6 +525,7 @@ function ThemeTile({ label, emoji, color, on, locked, onPress }: { label: string
 }
 
 const styles = StyleSheet.create({
+  memberMore: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", marginLeft: 4 },
   root: { flex: 1 },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, height: 52 },
   back: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },

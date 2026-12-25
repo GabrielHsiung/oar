@@ -1,0 +1,86 @@
+# 手指從照片上往上滑，頁面要能往下捲（動態的大照片、房間首頁的橫向照片列）
+appId: app.paipai.social
+name: 16 從照片上捲動
+---
+- runFlow: ../subflows/launch.yaml
+
+# 動態：從第一張大照片上往上滑 → 最上面的限時動態列應該捲走
+- tapOn:
+    id: "tab-feed"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: "story-me"
+- swipe:
+    from:
+      id: "post-photo"
+      index: 0
+    direction: UP
+    duration: 500
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 16_feed_swiped_on_photo
+- assertNotVisible:
+    id: "story-me"
+
+# 再點一次「動態」：回到最上面＋重新整理
+- tapOn:
+    id: "tab-feed"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 16_feed_reselect
+- assertVisible:
+    id: "story-me"
+
+# 房間首頁：從橫向照片列上往上滑 → 上面的成員頭像應該捲走
+- tapOn:
+    id: "tab-rooms"
+- waitForAnimationToEnd:
+    timeout: 2500
+- tapOn:
+    id: "rooms-room-room-bible"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 16_room_home
+- assertVisible:
+    id: "room-members"
+- swipe:
+    from:
+      id: "room-photo-strip"
+    direction: UP
+    duration: 500
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 16_room_swiped_on_photos
+- assertNotVisible:
+    id: "room-members"
+
+# 房主管理：設定 → 成員旁的「⋯」→ 移出房間面板（看完取消，不真的移出）
+- tapOn:
+    id: "room-menu"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    text: "房間設定"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- scrollUntilVisible:
+    element:
+      id: "member-manage-.*"
+    direction: DOWN
+    timeout: 8000
+    optional: true
+- runFlow: ../subflows/nudge-up.yaml
+- tapOn:
+    id: "member-manage-.*"
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 16_owner_remove_sheet
+- tapOn:
+    text: "先不要"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 1500

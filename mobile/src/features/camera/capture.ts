@@ -6,7 +6,12 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
  */
 export const SNAP_MAX = 1440;
 
-export async function squareJpeg(uri: string, width: number, height: number): Promise<{ uri: string; width: number; height: number }> {
+export async function squareJpeg(uri: string, hintW: number, hintH: number): Promise<{ uri: string; width: number; height: number }> {
+  // 用「實際解碼出來」的寬高裁切，不信呼叫端給的數字：網頁相機回報的是鏡頭的橫向尺寸（直拿手機時實際畫面是直的），
+  // 相簿照片的寬高也可能沒算進 EXIF 旋轉 → 寬高對調時會裁歪、看起來像轉了 90 度
+  const decoded = await ImageManipulator.manipulate(uri).renderAsync();
+  const width = decoded.width || hintW;
+  const height = decoded.height || hintH;
   const side = Math.floor(Math.min(width, height));
   let ctx = ImageManipulator.manipulate(uri);
   if (width !== height && side > 0) {

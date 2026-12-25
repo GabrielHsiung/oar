@@ -70,6 +70,8 @@ export const PostCard = memo(function PostCard({ item, width, h, canStory }: { i
       Gesture.Tap()
         .numberOfTaps(2)
         .maxDelay(280)
+        // 手指一移動就放棄（不然從照片上往上滑時，雙擊手勢會一直等著，列表捲不動）
+        .maxDistance(10)
         .onEnd((e, ok) => {
           "worklet";
           if (ok) scheduleOnRN(heart, e.x, e.y);

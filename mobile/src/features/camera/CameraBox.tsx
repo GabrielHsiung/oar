@@ -102,14 +102,16 @@ const RealCameraBox = memo(function CameraBox({
       async take() {
         if (!cam.current || !ready || !active) return null;
         try {
-          const p = await cam.current.takePictureAsync({ quality: 0.7, shutterSound: false });
+          // 網頁：expo-camera 預覽有左右翻，但拍下來的沒翻 → 前鏡頭自己翻（和預覽一樣）；存 JPEG（預設是很大的 PNG）
+          const web = Platform.OS === "web" ? { isImageMirror: facing === "front", imageType: "jpg" } : {};
+          const p = await cam.current.takePictureAsync({ quality: 0.7, shutterSound: false, ...(web as object) });
           return p ? { uri: p.uri, width: p.width, height: p.height } : null;
         } catch {
           return null;
         }
       },
     }),
-    [ready, active],
+    [ready, active, facing],
   );
 
   /* ───── 對焦框 ───── */
