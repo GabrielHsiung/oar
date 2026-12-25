@@ -14,9 +14,9 @@
     />
     <title>拍拍</title>
     <meta name="description" content="跟朋友拍一張，一起往前。Together, We Move Forward." />
-    <meta name="theme-color" content="#f5f9fd" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f2a44" media="(prefers-color-scheme: dark)" />
-    <meta name="color-scheme" content="light dark" />
+    <!-- App 目前固定淺色（src/theme 的 FOLLOW_SYSTEM），網頁也固定淺色 -->
+    <meta name="theme-color" content="#f5f9fd" />
+    <meta name="color-scheme" content="light" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" href="/favicon.png" />
@@ -34,12 +34,6 @@
         margin: 0;
         padding: 0;
         background: #f5f9fd;
-      }
-      @media (prefers-color-scheme: dark) {
-        html,
-        body {
-          background: #0f2a44;
-        }
       }
       body {
         /* 整頁不捲（捲動交給 ScrollView／FlatList），也不要 iOS 的橡皮筋把整個 App 拉下來 */
@@ -111,6 +105,13 @@
     <script>
       // 擋掉 iOS Safari 的雙指縮放（user-scalable=no 在 iOS 10+ 會被忽略）
       document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+      // iPhone：鍵盤收起後 Safari 有時停在被推上去的位置（底下留一塊空白）→ 拉回頂端
+      document.addEventListener("focusout", function () {
+        setTimeout(function () {
+          var a = document.activeElement;
+          if (!a || (a.tagName !== "INPUT" && a.tagName !== "TEXTAREA")) window.scrollTo(0, 0);
+        }, 60);
+      });
       // App 畫出第一個畫面就把開機圖拿掉
       new MutationObserver(function (_, obs) {
         var root = document.getElementById("root");
