@@ -208,6 +208,7 @@ export const fromSession = (r: Row): TaskSession => ({
 
 export const fromRecord = (r: Row): TaskRecord => ({
   id: str(r.id),
+  hiddenAt: r.hidden_at ? str(r.hidden_at) : null,
   roomId: str(r.room_id),
   taskId: str(r.task_id),
   userId: str(r.user_id),
@@ -273,6 +274,7 @@ export const toPostLike = (x: PostLike): Row => ({
 
 export const fromPostComment = (r: Row): PostComment => ({
   id: str(r.id),
+  hiddenAt: r.hidden_at ? str(r.hidden_at) : null,
   roomId: str(r.room_id),
   userId: str(r.user_id),
   targetKind: str(r.target_kind) as PostComment["targetKind"],
@@ -293,6 +295,7 @@ export const toPostComment = (x: PostComment): Row => ({
 
 export const fromJournal = (r: Row): JournalEntry => ({
   id: str(r.id),
+  hiddenAt: r.hidden_at ? str(r.hidden_at) : null,
   roomId: str(r.room_id),
   userId: str(r.user_id),
   entryDate: dateKey(r.entry_date),
@@ -331,6 +334,7 @@ export const fromReaction = (r: Row): Reaction => ({
 
 export const fromMessage = (r: Row): ChatMessage => ({
   id: str(r.id),
+  hiddenAt: r.hidden_at ? str(r.hidden_at) : null,
   roomId: str(r.room_id),
   userId: str(r.user_id),
   content: str(r.content),

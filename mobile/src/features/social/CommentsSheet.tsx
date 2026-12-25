@@ -161,7 +161,7 @@ export const CommentsSheet = memo(function CommentsSheet({ target, onClose }: { 
           onClose={() => setMenu(null)}
           userId={menu.userId}
           name={menuAuthor?.displayName ?? tr("common.members")}
-          target={{ kind: "comment", id: menu.id, roomId: menu.roomId }}
+          target={{ kind: "comment", id: menu.id, roomId: menu.roomId, moderate: { kind: "comment", id: menu.id } }}
         />
       ) : null}
     </>

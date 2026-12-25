@@ -15,6 +15,7 @@ import { Avatar } from "@/ui/Avatar";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { useT } from "@/i18n";
+import { emitTabReselect } from "./tabReselect";
 
 export const TAB_BAR_HEIGHT = 60;
 
@@ -38,6 +39,7 @@ export const TabBar = memo(function TabBar({ state, navigateToTab }: BottomTabBa
     const route = state.routes.find((r) => r.name === name);
     if (!route) return;
     if (current !== name) navigateToTab(route.key);
+    else emitTabReselect(name);
   };
 
   const icon = (name: string) => (current === name ? c.primaryPressed : c.textMuted);

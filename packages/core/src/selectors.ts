@@ -398,7 +398,8 @@ export function cumulativeDelta(s: PrototypeState, taskId: ID, userId: ID, date:
 
 export function roomMessages(s: PrototypeState, roomId: ID) {
   const hidden = hiddenUsers(s);
-  return s.messages.filter((m) => m.roomId === roomId && !hidden.has(m.userId)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const gone = reportedIds(s);
+  return s.messages.filter((m) => m.roomId === roomId && !hidden.has(m.userId) && !gone.has(m.id)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 /** 我收到的通知（新到舊） */
@@ -842,7 +843,15 @@ export function iBlocked(s: PrototypeState, userId: ID): boolean {
 
 /** 我檢舉過的貼文／留言 id（送出後馬上對自己隱藏） */
 export function reportedIds(s: PrototypeState): Set<ID> {
-  return memo(s, "reported", () => new Set((s.reports ?? []).filter((r) => r.targetType === "post" || r.targetType === "comment").map((r) => r.targetId)));
+  return memo(s, "reported", () => {
+    const set = new Set((s.reports ?? []).filter((r) => r.targetType === "post" || r.targetType === "comment").map((r) => r.targetId));
+    // 房主隱藏的照片／留言／訊息（被多人檢舉時伺服器也會自動隱藏）
+    for (const x of s.records) if (x.hiddenAt) set.add(x.id);
+    for (const x of s.journalEntries) if (x.hiddenAt) set.add(x.id);
+    for (const x of s.postComments ?? []) if (x.hiddenAt) set.add(x.id);
+    for (const x of s.messages) if (x.hiddenAt) set.add(x.id);
+    return set;
+  });
 }
 
 /** 我封鎖的人（新到舊，附個人資料） */

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { AppState, Linking, StyleSheet, View } from "react-native";
+import { AppState, Linking, Platform, StyleSheet, View } from "react-native";
 import { CameraView, useCameraPermissions, type CameraType, type FlashMode } from "expo-camera";
 import { GestureDetector, useExclusiveGestures, usePinchGesture, useSimultaneousGestures, useTapGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
@@ -96,14 +96,16 @@ const RealCameraBox = memo(function CameraBox({
       async take() {
         if (!cam.current || !ready || !active) return null;
         try {
-          const p = await cam.current.takePictureAsync({ quality: 0.7, shutterSound: false });
+          // 網頁：expo-camera 預覽有左右翻，但拍下來的沒翻 → 前鏡頭自己翻（和預覽一樣）；存 JPEG（預設是很大的 PNG）
+          const web = Platform.OS === "web" ? { isImageMirror: facing === "front", imageType: "jpg" } : {};
+          const p = await cam.current.takePictureAsync({ quality: 0.7, shutterSound: false, ...(web as object) });
           return p ? { uri: p.uri, width: p.width, height: p.height } : null;
         } catch {
           return null;
         }
       },
     }),
-    [ready, active],
+    [ready, active, facing],
   );
 
   /* ───── 對焦框 ───── */

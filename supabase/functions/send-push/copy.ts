@@ -196,6 +196,16 @@ export function render(q: QueueRow, locale: Locale | null): Rendered {
       tag = "inactive";
       break;
     }
+    case "report":
+      title = en ? "Something was reported 🚩" : "有內容被檢舉了 🚩";
+      body =
+        roomTag +
+        (q.count > 1
+          ? en ? `${q.count} reports — take a look and hide anything that doesn't belong.` : `有 ${q.count} 則檢舉，去看看要不要隱藏或移出成員。`
+          : en ? "Take a look and hide it if it doesn't belong." : "去看看要不要隱藏，或把人移出房間。");
+      route = r ? `/room/${r}` : "/";
+      tag = `report-${r}`;
+      break;
     case "streak_risk":
       title = en ? `🔥 Your ${days}-day streak is about to break` : `🔥 ${days} 天連續快斷了`;
       body = en

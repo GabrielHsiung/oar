@@ -42,7 +42,11 @@ export async function pickImage(square: boolean): Promise<PickResult> {
 }
 
 /** 正方形置中裁切＋縮到 side */
-async function squareJpeg(uri: string, width: number, height: number, side: number, quality: number) {
+async function squareJpeg(uri: string, hintW: number, hintH: number, side: number, quality: number) {
+  // 用實際解碼的寬高（相簿回報的寬高可能沒算 EXIF 旋轉，對調時會裁歪）
+  const decoded = await ImageManipulator.manipulate(uri).renderAsync();
+  const width = decoded.width || hintW;
+  const height = decoded.height || hintH;
   const s = Math.floor(Math.min(width, height));
   let ctx = ImageManipulator.manipulate(uri);
   if (width && height && width !== height) {

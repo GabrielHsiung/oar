@@ -9,8 +9,9 @@ import { memo, useCallback, useRef, useState, type ComponentType } from "react";
 import { StyleSheet, Switch, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SheetTextInput as BottomSheetTextInput } from "@/ui/Sheet";
-import { Ban, Check, Flag, ShieldCheck, UserRound } from "lucide-react-native";
-import { iBlocked } from "@paipai/core/selectors";
+import { Ban, Check, EyeOff, Flag, ShieldCheck, UserMinus, UserRound } from "lucide-react-native";
+import { iBlocked, isAdmin } from "@paipai/core/selectors";
+import type { ModerationKind } from "@paipai/core/store/actions";
 import type { ID, ReportReason } from "@paipai/core/types";
 import { haptics } from "@/lib/haptics";
 import { palette, radii, shadow, useTheme } from "@/theme";
@@ -37,9 +38,11 @@ export interface SafetyTarget {
   kind?: "post" | "comment";
   id?: ID;
   roomId?: ID | null;
+  /** 房主可以隱藏的那一則（照片是 record／journal，留言 comment，聊天 message） */
+  moderate?: { kind: ModerationKind; id: ID };
 }
 
-type Step = "menu" | "report" | "block" | "reported" | "blocked";
+type Step = "menu" | "report" | "block" | "reported" | "blocked" | "remove" | "removed";
 
 export const SafetySheet = memo(function SafetySheet({
   open,
@@ -55,7 +58,7 @@ export const SafetySheet = memo(function SafetySheet({
   userId: ID;
   name: string;
   target?: SafetyTarget;
-  start?: "menu" | "report" | "block";
+  start?: "menu" | "report" | "block" | "remove";
   /** 檢舉或封鎖完成（內容已隱藏）：外層可以順便關掉限時動態 */
   onDone?: () => void;
 }) {
@@ -68,8 +71,13 @@ export const SafetySheet = memo(function SafetySheet({
   const [note, setNote] = useState("");
   const [alsoBlock, setAlsoBlock] = useState(false);
   const blocked = state ? iBlocked(state, userId) : false;
+  // 房主工具：我是這間房的房主、對方不是房主
+  const roomId = target?.roomId ?? null;
+  const owner = !!(state && roomId && isAdmin(state, roomId) && !isAdmin(state, roomId, userId) && userId !== state.currentUserId);
+  const stillMember = !!(state && roomId && state.members.some((m) => m.roomId === roomId && m.userId === userId));
+  const [ban, setBan] = useState(true);
   const pending = useRef<(() => void) | null>(null);
-  const what = target?.kind === "comment" ? tr("social.thisComment") : target?.kind === "post" ? tr("social.thisPhoto") : name;
+  const what = target?.kind === "comment" ? tr("social.thisComment") : target?.kind === "post" ? tr("social.thisPhoto") : target?.moderate?.kind === "message" ? tr("social.thisMessage") : name;
 
   const close = useCallback(() => {
     onClose();
@@ -82,6 +90,7 @@ export const SafetySheet = memo(function SafetySheet({
       setReason(null);
       setNote("");
       setAlsoBlock(false);
+      setBan(true);
     }, 320);
   }, [onClose, start]);
 
@@ -113,6 +122,27 @@ export const SafetySheet = memo(function SafetySheet({
     setStep("blocked");
   };
 
+  const hide = () => {
+    const mod = target?.moderate;
+    if (!mod) return;
+    pending.current = () => {
+      const r = actions.hideContent(mod.kind, mod.id, true);
+      toast(r.ok ? tr("social.hiddenForEveryone") : r.error);
+    };
+    haptics.success();
+    close();
+  };
+
+  const remove = () => {
+    if (!roomId) return;
+    pending.current = () => {
+      const r = actions.removeMember(roomId, userId, ban);
+      if (!r.ok) toast(r.error);
+    };
+    haptics.success();
+    setStep("removed");
+  };
+
   const unblock = () => {
     const r = actions.unblockUser(userId);
     if (!r.ok) return toast(r.error);
@@ -125,7 +155,7 @@ export const SafetySheet = memo(function SafetySheet({
     onDone?.();
   };
 
-  const title = step === "report" ? tr("social.report", { v: what === name ? ` ${name}` : what }) : step === "block" ? tr("social.block", { name }) : step === "menu" ? what : "";
+  const title = step === "remove" ? tr("social.removeFromRoom", { name }) : step === "report" ? tr("social.report", { v: what === name ? ` ${name}` : what }) : step === "block" ? tr("social.block", { name }) : step === "menu" ? what : "";
 
   return (
     <Sheet open={open} onClose={close}>
@@ -133,6 +163,19 @@ export const SafetySheet = memo(function SafetySheet({
         <Text variant="headline" style={styles.title} numberOfLines={1}>
           {title}
         </Text>
+      )}
+
+      {step === "menu" && owner && (target?.moderate || stillMember) && (
+        <>
+          <Text variant="caption" color="textMuted" style={styles.ownerLabel}>
+            {tr("social.ownerTools")}
+          </Text>
+          <View style={[styles.group, { backgroundColor: c.surface, marginBottom: 14 }, shadow("card", c.shadow)]}>
+            {!!target?.moderate && <MenuRow icon={EyeOff} label={tr("social.hideForEveryone", { what })} onPress={hide} testID="safety-hide" />}
+            {!!target?.moderate && stillMember && <View style={[styles.sep, { backgroundColor: c.line }]} />}
+            {stillMember && <MenuRow icon={UserMinus} label={tr("social.removeFromRoom", { name })} danger onPress={() => setStep("remove")} testID="safety-remove" />}
+          </View>
+        </>
       )}
 
       {step === "menu" && (
@@ -235,6 +278,51 @@ export const SafetySheet = memo(function SafetySheet({
         </Animated.View>
       )}
 
+      {step === "remove" && (
+        <Animated.View entering={FadeIn.duration(dur.fast)}>
+          <View style={[styles.group, styles.bullets, { backgroundColor: c.surface }, shadow("card", c.shadow)]}>
+            <Bullet emoji="🚪" text={tr("social.removeLeavesRoom", { name })} />
+            <Bullet emoji="🗂️" text={tr("social.removeKeepsRecords")} />
+            <Bullet emoji="🤫" text={tr("social.removeNoNotice")} />
+          </View>
+          <PressableScale
+            haptic="select"
+            scaleTo={0.98}
+            onPress={() => setBan((v) => !v)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: ban }}
+            style={[styles.switchRow, { backgroundColor: c.surface }, shadow("card", c.shadow)]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong" style={{ fontSize: 15 }}>
+                {tr("social.dontLetBackIn")}
+              </Text>
+              <Text variant="caption" color="textMuted">
+                {tr("social.dontLetBackInHint")}
+              </Text>
+            </View>
+            <Switch value={ban} onValueChange={setBan} trackColor={{ true: c.primary, false: c.line }} thumbColor={palette.white} ios_backgroundColor={c.line} />
+          </PressableScale>
+          <View style={styles.twoButtons}>
+            <Button title={tr("common.neverMind")} variant="secondary" style={{ flex: 1 }} onPress={() => (start === "remove" ? close() : setStep("menu"))} />
+            <Button title={tr("social.removeAction")} variant="danger" style={{ flex: 1 }} onPress={remove} testID="safety-remove-confirm" />
+          </View>
+        </Animated.View>
+      )}
+
+      {step === "removed" && (
+        <Animated.View entering={FadeIn.duration(dur.base)} style={styles.done}>
+          <Mascot mood="happy" size={96} />
+          <Text variant="headline" align="center" style={{ marginTop: 12 }}>
+            {tr("social.removed", { name })}
+          </Text>
+          <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 6, maxWidth: 300 }}>
+            {ban ? tr("social.removedBanned") : tr("social.removedCanRejoin")}
+          </Text>
+          <Button title={tr("common.ok")} onPress={close} style={{ marginTop: 18, alignSelf: "stretch" }} />
+        </Animated.View>
+      )}
+
       {(step === "reported" || step === "blocked") && (
         <Animated.View entering={FadeIn.duration(dur.base)} style={styles.done}>
           <Mascot mood="happy" size={96} />
@@ -259,10 +347,10 @@ export const SafetySheet = memo(function SafetySheet({
   );
 });
 
-function MenuRow({ icon: Icon, label, onPress, danger }: { icon: ComponentType<{ size?: number; color?: string; strokeWidth?: number }>; label: string; onPress: () => void; danger?: boolean }) {
+function MenuRow({ icon: Icon, label, onPress, danger, testID }: { icon: ComponentType<{ size?: number; color?: string; strokeWidth?: number }>; label: string; onPress: () => void; danger?: boolean; testID?: string }) {
   const { c } = useTheme();
   return (
-    <PressableScale haptic="select" scaleTo={0.98} onPress={onPress} style={styles.row} accessibilityLabel={label}>
+    <PressableScale haptic="select" scaleTo={0.98} onPress={onPress} style={styles.row} accessibilityLabel={label} testID={testID}>
       <View style={[styles.icon, { backgroundColor: danger ? palette.coral100 : c.surfaceMuted }]}>
         <Icon size={17} strokeWidth={2.3} color={danger ? palette.coral700 : palette.ink700} />
       </View>
@@ -286,6 +374,7 @@ function Bullet({ emoji, text }: { emoji: string; text: string }) {
 
 const styles = StyleSheet.create({
   title: { marginBottom: 14, marginTop: 4 },
+  ownerLabel: { marginBottom: 6, marginLeft: 4, fontWeight: "700" },
   group: { borderRadius: radii.lg, overflow: "hidden" },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: 56 },
   row: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },

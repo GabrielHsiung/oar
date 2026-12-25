@@ -14,7 +14,7 @@ import { usePhotoSource, type PhotoSource } from "@/lib/photos";
 /** 社交畫面會用到的動作（名稱與 core 相同） */
 export type SocialActions = Pick<
   PrototypeActions,
-  "react" | "toggleLike" | "addComment" | "deleteComment" | "nudge" | "deleteRecord" | "deleteJournal" | "report" | "blockUser" | "unblockUser"
+  "react" | "toggleLike" | "addComment" | "deleteComment" | "nudge" | "deleteRecord" | "deleteJournal" | "report" | "blockUser" | "unblockUser" | "hideContent" | "removeMember"
 >;
 
 export interface SocialStore {

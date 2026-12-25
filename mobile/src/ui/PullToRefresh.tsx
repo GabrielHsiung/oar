@@ -11,7 +11,7 @@
  *   而且往下拉才啟動，其他時候完全不干擾原生捲動），外層跟著手指往下（阻尼）。
  * 捲動事件只把位置寫進 shared value（不在 JS 跑動畫）。
  */
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { Platform, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
@@ -36,6 +36,7 @@ export function PullToRefresh({
   children,
   topInset = 0,
   onScroll: userOnScroll,
+  triggerRef,
 }: {
   onRefresh: () => Promise<unknown> | void;
   children: (scroll: PullScrollProps) => ReactNode;
@@ -43,6 +44,8 @@ export function PullToRefresh({
   topInset?: number;
   /** 想自己也收到捲動事件 */
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  /** 給頁面用程式觸發重整（海豹照樣出現），例如再點一次分頁鈕 */
+  triggerRef?: MutableRefObject<(() => void) | null>;
 }) {
   const reduce = useReducedMotion();
   const ios = Platform.OS === "ios";
@@ -81,6 +84,8 @@ export function PullToRefresh({
     shift.value = reduce ? withTiming(HOLD, { duration: dur.fast }) : withSpring(HOLD, spring.gentle);
     void run();
   }, [run, shift, reduce]);
+
+  if (triggerRef) triggerRef.current = startRefresh;
 
   const crossed = useCallback(() => haptics.light(), []);
 

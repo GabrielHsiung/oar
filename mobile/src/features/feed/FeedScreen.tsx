@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { router, useIsFocused, type Href } from "expo-router";
-import { FlashList } from "@shopify/flash-list";
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { useNetInfo } from "@react-native-community/netinfo";
 import Animated, { Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -37,6 +37,7 @@ import { UndoBar } from "@/features/social/UndoBar";
 import { useFriends } from "@/features/stories/useFriends";
 import { StoriesRow } from "@/features/stories/StoriesRow";
 import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
+import { onTabReselect } from "@/features/nav/tabReselect";
 import { FeedSkeleton } from "./FeedSkeleton";
 import { PostCard, type PostCardHandlers } from "./PostCard";
 import { RoomChips } from "./RoomChips";
@@ -70,6 +71,18 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
   useEffect(() => {
     if (initialRoomId) setRoomId(initialRoomId);
   }, [initialRoomId]);
+  // 已經在動態時再點一次「動態」：捲回最上面，然後重新整理（海豹照樣出現）
+  const listRef = useRef<FlashListRef<FeedItem>>(null);
+  const refreshNow = useRef<(() => void) | null>(null);
+  useEffect(
+    () =>
+      onTabReselect("feed", () => {
+        haptics.light();
+        listRef.current?.scrollToOffset({ offset: 0, animated: true });
+        setTimeout(() => refreshNow.current?.(), 280);
+      }),
+    [],
+  );
   const [limit, setLimit] = useState(PAGE);
   const data = useMemo(() => items.slice(0, limit), [items, limit]);
   const { me, friends } = useFriends(state);
@@ -179,9 +192,10 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
           <FeedSkeleton width={width - 32} />
         </View>
       ) : (
-        <PullToRefresh onRefresh={onRefresh} topInset={headerH} onScroll={onListScroll}>
+        <PullToRefresh onRefresh={onRefresh} topInset={headerH} onScroll={onListScroll} triggerRef={refreshNow}>
           {(scroll) => (
             <FlashList
+              ref={listRef}
               {...scroll}
               data={data}
               keyExtractor={(i) => i.id}
@@ -245,7 +259,7 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
       <ReactorsSheet reactions={who ? who.reactions : null} profiles={profiles} myId={state?.currentUserId ?? ""} onClose={() => setWho(null)} />
       <OwnPostSheet post={more?.mine ? more.post : null} onClose={() => setMore(null)} />
       {more && !more.mine && (
-        <SafetySheet open onClose={() => setMore(null)} userId={more.post.userId} name={moreAuthor} target={{ kind: "post", id: more.post.id, roomId: more.post.roomId }} />
+        <SafetySheet open onClose={() => setMore(null)} userId={more.post.userId} name={moreAuthor} target={{ kind: "post", id: more.post.id, roomId: more.post.roomId, moderate: { kind: more.post.kind, id: more.post.id } }} />
       )}
     </View>
   );

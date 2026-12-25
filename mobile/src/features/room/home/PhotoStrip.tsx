@@ -1,6 +1,5 @@
 import { memo, useCallback } from "react";
-import { StyleSheet, View } from "react-native";
-import { FlashList } from "@shopify/flash-list";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { ChevronRight } from "lucide-react-native";
 import type { FeedPost } from "@paipai/core/selectors";
 import type { Profile } from "@paipai/core/types";
@@ -12,7 +11,8 @@ import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { useT } from "@/i18n";
 
-const H = 168;
+/** 卡片（4＋6＋128＋5＋14＋8＋4）＋上方 6＋傾斜與陰影的餘裕；之前 168 會把卡片底部切掉 */
+const H = 196;
 const PHOTO = 128;
 const W = PHOTO + 12;
 const GAP = 12;
@@ -41,7 +41,7 @@ export const PhotoStrip = memo(function PhotoStrip({
   const data: Item[] = [...posts.map((post) => ({ kind: "post" as const, post, author: profiles.get(post.userId) })), { kind: "all", count: total }];
 
   const renderItem = useCallback(
-    ({ item }: { item: Item }) => {
+    (item: Item) => {
       if (item.kind === "all")
         return (
           <PressableScale haptic="light" onPress={onAll} style={[styles.all, { backgroundColor: c.surface }, shadow("card", c.shadow)]} accessibilityLabel={tr("roomHome.seeAllPhotos")}>
@@ -74,21 +74,25 @@ export const PhotoStrip = memo(function PhotoStrip({
     [c, onAll, onOpen, tr],
   );
 
+  // 一般 ScrollView（不是 FlashList）：最多十幾張，不需要回收；而且 Android 上巢狀在直向捲動裡時，
+  // 手指從照片上往上滑，外層直向捲動要能接手（FlashList 橫向在這裡會把直向手勢吃掉）
   return (
     <View style={{ height: H }}>
-      <FlashList
+      <ScrollView
         horizontal
-        data={data}
-        keyExtractor={(i) => (i.kind === "all" ? "all" : i.post.id)}
-        getItemType={(i) => i.kind}
-        renderItem={renderItem}
-          extraData={tr}
         showsHorizontalScrollIndicator={false}
         snapToInterval={W + GAP}
         decelerationRate="fast"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 6 }}
-        ItemSeparatorComponent={Sep}
-      />
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12 }}
+        testID="room-photo-strip"
+      >
+        {data.map((item, i) => (
+          <View key={item.kind === "all" ? "all" : item.post.id} style={{ flexDirection: "row" }}>
+            {i > 0 && <Sep />}
+            {renderItem(item)}
+          </View>
+        ))}
+      </ScrollView>
     </View>
   );
 });

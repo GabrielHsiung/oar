@@ -79,7 +79,7 @@ export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: R
   const [menu, setMenu] = useState<ChatMessage | null>(null);
   const [selected, setSelected] = useState<ID | null>(null);
   const [comments, setComments] = useState<CommentTarget | null>(null);
-  const [report, setReport] = useState<{ userId: ID; name: string } | null>(null);
+  const [report, setReport] = useState<{ userId: ID; name: string; messageId: ID } | null>(null);
   const inputRef = useRef<TextInputInstance>(null);
   const listRef = useRef<FlashListRef<TimelineRow>>(null);
   const [text, setText] = useState("");
@@ -293,11 +293,11 @@ export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: R
         onReport={() => {
           const m = menu;
           setMenu(null);
-          if (m) setReport({ userId: m.userId, name: profiles.get(m.userId)?.displayName ?? tr("common.members") });
+          if (m) setReport({ userId: m.userId, name: profiles.get(m.userId)?.displayName ?? tr("common.members"), messageId: m.id });
         }}
       />
       <CommentsSheet target={comments} onClose={() => setComments(null)} />
-      {report && <SafetySheet open={!!report} onClose={() => setReport(null)} userId={report.userId} name={report.name} target={{ roomId: room.id }} />}
+      {report && <SafetySheet open={!!report} onClose={() => setReport(null)} userId={report.userId} name={report.name} target={{ roomId: room.id, moderate: { kind: "message", id: report.messageId } }} />}
     </Animated.View>
   );
 });

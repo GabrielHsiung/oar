@@ -193,6 +193,9 @@ export interface CreateRoomInput {
   tasks: NewTaskInput[];
 }
 
+/** 可以被房主隱藏的內容 */
+export type ModerationKind = "record" | "journal" | "comment" | "message";
+
 export interface PrototypeActions {
   /* 計時（PRD §6.1） */
   /** opts：出發照與一句話（拍照開始計時） */
@@ -303,6 +306,11 @@ export interface PrototypeActions {
   leaveRoom(roomId: ID): Result;
   /** 房主刪除整個房間（所有人的紀錄都會刪掉） */
   deleteRoom(roomId: ID): Result;
+  /* 房主管理 */
+  /** 房主把人移出房間；ban＝之後不能再用邀請碼或申請加入 */
+  removeMember(roomId: ID, userId: ID, ban: boolean): Result;
+  /** 房主隱藏／取消隱藏一張照片、留言或聊天訊息（大家都看不到） */
+  hideContent(kind: ModerationKind, id: ID, hidden: boolean): Result;
   /* 安全（v14） */
   /** 封鎖：看不到對方的照片、留言、限時動態，對方也不能敲我 */
   blockUser(userId: ID): Result;
@@ -1464,6 +1472,38 @@ export function buildBaseActions(
         members: s.members.filter((m) => m.id !== mine.id),
         sessions: s.sessions.filter((x) => !(x.roomId === roomId && x.userId === me())),
       });
+      return ok;
+    },
+    removeMember(roomId, userId) {
+      const s = get();
+      if (!isAdminOf(s, roomId)) return fail("只有房主可以移出成員。");
+      const m = s.members.find((x) => x.roomId === roomId && x.userId === userId);
+      if (!m) return fail("這個人已經不在房間裡了。");
+      if (m.role === "admin") return fail("不能移出房主。");
+      commit({
+        ...s,
+        members: s.members.filter((x) => x.id !== m.id),
+        sessions: s.sessions.filter((x) => !(x.roomId === roomId && x.userId === userId)),
+      });
+      return ok;
+    },
+    hideContent(kind, id, hidden) {
+      const s = get();
+      const list = kind === "record" ? s.records : kind === "journal" ? s.journalEntries : kind === "comment" ? (s.postComments ?? []) : s.messages;
+      const item = (list as { id: ID; roomId: ID }[]).find((x) => x.id === id);
+      if (!item) return fail("找不到這則內容。");
+      if (!isAdminOf(s, item.roomId)) return fail("只有房主可以隱藏內容。");
+      const at = hidden ? nowIso() : null;
+      const patch = <T extends { id: ID }>(xs: T[]): T[] => xs.map((x) => (x.id === id ? { ...x, hiddenAt: at } : x));
+      commit(
+        kind === "record"
+          ? { ...s, records: patch(s.records) }
+          : kind === "journal"
+            ? { ...s, journalEntries: patch(s.journalEntries) }
+            : kind === "comment"
+              ? { ...s, postComments: patch(s.postComments ?? []) }
+              : { ...s, messages: patch(s.messages) },
+      );
       return ok;
     },
     deleteRoom(roomId) {

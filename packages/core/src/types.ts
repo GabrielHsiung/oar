@@ -209,6 +209,8 @@ export type RecordSource = "timer" | "manual" | "input";
 
 /** 一筆實際行動紀錄。進度只從這裡計算（PRD §2.3）。time 型的 value 單位是分鐘 */
 export interface TaskRecord {
+  /** 房主隱藏（或被多人檢舉自動隱藏）的時間；有值＝大家都看不到 */
+  hiddenAt?: ISOTime | null;
   id: ID;
   roomId: ID;
   taskId: ID;
@@ -253,6 +255,8 @@ export interface ChecklistCheck {
 export type JournalVisibility = "private" | "room";
 
 export interface JournalEntry {
+  /** 房主隱藏（或被多人檢舉自動隱藏）的時間；有值＝大家都看不到 */
+  hiddenAt?: ISOTime | null;
   id: ID;
   roomId: ID;
   userId: ID;
@@ -282,6 +286,8 @@ export interface PostLike {
 }
 
 export interface PostComment {
+  /** 房主隱藏（或被多人檢舉自動隱藏）的時間；有值＝大家都看不到 */
+  hiddenAt?: ISOTime | null;
   id: ID;
   roomId: ID;
   userId: ID;
@@ -327,6 +333,8 @@ export interface ActivityLog {
 
 /** 聊天室訊息 */
 export interface ChatMessage {
+  /** 房主隱藏（或被多人檢舉自動隱藏）的時間；有值＝大家都看不到 */
+  hiddenAt?: ISOTime | null;
   id: ID;
   roomId: ID;
   userId: ID;
