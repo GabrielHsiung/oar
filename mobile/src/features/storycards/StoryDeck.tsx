@@ -12,6 +12,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Sharing from "expo-sharing";
 import { StatusBar } from "expo-status-bar";
 import { captureRef } from "react-native-view-shot";
+import { shareImageWeb, sharePreparedWeb } from "@/lib/webShare";
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -95,8 +96,17 @@ export function StoryDeck({
     setSharing(true);
     haptics.light();
     try {
+      if (Platform.OS === "web") {
+        // 網頁版：上一次因為「離點擊太久」被 Safari 擋下 → 這次點擊直接分享做好的圖（lib/webShare.ts）
+        const again = await sharePreparedWeb(`deck:${shareTitle}:${index}`, shareTitle);
+        if (again) return;
+      }
       const uri = await captureRef(canvas as unknown as Parameters<typeof captureRef>[0], { format: "png", quality: 1, width: 1080, height: 1920, result: "tmpfile" });
-      if (await Sharing.isAvailableAsync().catch(() => false)) {
+      if (Platform.OS === "web") {
+        const r = await shareImageWeb(uri, { title: shareTitle, key: `deck:${shareTitle}:${index}` });
+        if (r === "blocked") toast(tr("web.shareTapAgain"));
+        else if (r === "downloaded") toast(tr("web.imageDownloaded"));
+      } else if (await Sharing.isAvailableAsync().catch(() => false)) {
         await Sharing.shareAsync(uri, { mimeType: "image/png", UTI: "public.png", dialogTitle: shareTitle });
       } else if (Platform.OS === "ios") {
         await Share.share({ url: uri, message: shareTitle });

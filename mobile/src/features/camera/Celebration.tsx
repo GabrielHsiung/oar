@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef } from "react";
-import { StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
+import { Platform, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
 import Animated, {
   Easing,
   useAnimatedProps,
@@ -16,6 +16,7 @@ import { palette, shadow } from "@/theme";
 import { dur, ease, spring } from "@/theme/motion";
 import { Mascot } from "@/ui/Mascot";
 import { Text } from "@/ui/Text";
+import { WebCountUp } from "@/ui/WebCountUp";
 import { PhotoImage } from "./PhotoImage";
 import { useT } from "@/i18n";
 
@@ -125,7 +126,11 @@ export const Celebration = memo(function Celebration({ data, originY, onDone }: 
         <Mascot mood="clap" size={64} />
         <View style={styles.numRow}>
           <Text style={styles.headline}>{tr("camera.arrived")}</Text>
+          {Platform.OS === "web" ? (
+            <WebCountUp value={target} animate={!reduce} format={(n) => `${Math.round(n)}`} style={[styles.headline, styles.num]} />
+          ) : (
           <AnimatedTextInput editable={false} animatedProps={countProps} defaultValue={reduce ? `${target}` : "0"} style={[styles.headline, styles.num]} underlineColorAndroid="transparent" />
+          )}
           <Text style={styles.headline}> {tr("camera.minNiceWork")}</Text>
         </View>
         {!!data.line && (

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { AppState, Linking, StyleSheet, View } from "react-native";
+import { AppState, Linking, Platform, StyleSheet, View } from "react-native";
 import { CameraView, useCameraPermissions, type CameraType, type FlashMode } from "expo-camera";
 import { GestureDetector, useExclusiveGestures, usePinchGesture, useSimultaneousGestures, useTapGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
@@ -58,12 +58,14 @@ const RealCameraBox = memo(function CameraBox({
   const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reduce = useReducedMotion();
 
+  // 網頁版的 expo-camera 永遠回 canAskAgain: true：被拒（status denied）就當作「不能再問」，畫面才會切文字模式、顯示重新試試
+  const blocked = !!perm && !perm.granted && (!perm.canAskAgain || (Platform.OS === "web" && perm.status === "denied"));
   const status: CameraStatus = !perm
     ? "checking"
     : failed
       ? "unavailable"
       : !perm.granted
-        ? perm.canAskAgain
+        ? !blocked
           ? "undetermined"
           : "denied"
         : ready
@@ -78,6 +80,10 @@ const RealCameraBox = memo(function CameraBox({
     });
     return () => sub.remove();
   }, [recheck]);
+  // 網頁版：離開畫面時串流關掉了，回來要重新等 ready
+  useEffect(() => {
+    if (Platform.OS === "web" && !active) setReady(false);
+  }, [active]);
   // 換鏡頭：縮放歸零、重新等 ready
   useEffect(() => {
     setZoom(0);
@@ -179,7 +185,9 @@ const RealCameraBox = memo(function CameraBox({
   if (!perm) return <View style={[StyleSheet.absoluteFill, styles.dark]} />;
 
   if (!perm.granted || failed) {
-    const denied = failed || !perm.canAskAgain;
+    const denied = failed || blocked;
+    // 網頁版沒有「系統設定」可以跳：被拒時改成「到網站設定允許，再重新試試」（重新 getUserMedia）
+    const web = Platform.OS === "web";
     return (
       <View style={[StyleSheet.absoluteFill, styles.permission]}>
         <Mascot mood={denied ? "sleepy" : "wave"} size={92} />
@@ -188,16 +196,16 @@ const RealCameraBox = memo(function CameraBox({
         </Text>
         {!failed && (
           <Text variant="caption" align="center" style={styles.permHint}>
-            {denied ? tr("camera.cameraDeniedHint") : tr("camera.cameraAskHint")}
+            {denied ? (web ? tr("web.cameraBlockedHint") : tr("camera.cameraDeniedHint")) : tr("camera.cameraAskHint")}
           </Text>
         )}
         {!failed && (
           <Button
-            title={denied ? tr("camera.turnOnInSettings") : tr("camera.turnOnCamera")}
+            title={denied ? (web ? tr("web.tryAgain") : tr("camera.turnOnInSettings")) : tr("camera.turnOnCamera")}
             variant="sun"
             size="md"
             onPress={() => {
-              if (denied) void Linking.openSettings();
+              if (denied && !web) void Linking.openSettings();
               else
                 void request().then((r) => {
                   if (!r.granted) feel.warning();
@@ -218,6 +226,10 @@ const RealCameraBox = memo(function CameraBox({
   return (
     <GestureDetector gesture={gesture}>
       <View style={StyleSheet.absoluteFill} collapsable={false}>
+        {/* 網頁版的 CameraView 不支援 active：不在畫面上（換分頁、Safari 到背景）就整個拿掉，關掉鏡頭串流 */}
+        {Platform.OS === "web" && !active ? (
+          <View style={[StyleSheet.absoluteFill, styles.dark]} />
+        ) : (
         <CameraView
           ref={cam}
           style={StyleSheet.absoluteFill}
@@ -231,6 +243,7 @@ const RealCameraBox = memo(function CameraBox({
           onCameraReady={() => setReady(true)}
           onMountError={() => setFailed(true)}
         />
+        )}
         <Animated.View pointerEvents="none" style={[styles.ring, ringStyle]} />
       </View>
     </GestureDetector>

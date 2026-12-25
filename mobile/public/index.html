@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <!--
+      拍拍 App 網頁版（app-web 分支，docs/APP-WEB.md）：和原生 App 同一套 Expo 程式碼，用 react-native-web 打包。
+      viewport-fit=cover：iPhone 瀏海／底部橫條的安全區由 react-native-safe-area-context 讀 env(safe-area-inset-*)。
+      maximum-scale=1：不讓 iOS 在點輸入框時自動放大、也不能雙指縮放（像 App）。
+    -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <title>拍拍</title>
+    <meta name="description" content="跟朋友拍一張，一起往前。Together, We Move Forward." />
+    <meta name="theme-color" content="#f5f9fd" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f2a44" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- 加入主畫面後全螢幕開啟（iOS） -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="拍拍" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        background: #f5f9fd;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background: #0f2a44;
+        }
+      }
+      body {
+        /* 整頁不捲（捲動交給 ScrollView／FlatList），也不要 iOS 的橡皮筋把整個 App 拉下來 */
+        overflow: hidden;
+        overscroll-behavior: none;
+        position: fixed;
+        inset: 0;
+        /* 像 App：不能選字、長按不跳選單、點擊沒有灰色框、沒有雙擊放大 */
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        touch-action: manipulation;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", "Helvetica Neue", Arial, sans-serif;
+      }
+      #root {
+        display: flex;
+        flex: 1;
+        height: 100%;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      input,
+      textarea,
+      [contenteditable="true"] {
+        -webkit-user-select: text;
+        user-select: text;
+        -webkit-touch-callout: default;
+      }
+      /* 輸入框聚焦時不要瀏覽器的藍色外框（App 自己畫聚焦樣式） */
+      input:focus,
+      textarea:focus {
+        outline: none;
+      }
+      img {
+        -webkit-user-drag: none;
+      }
+      /*
+        react-native-web 的 View 預設 position: relative；react-native-svg 的 <svg>（lucide 圖示）沒有定位。
+        CSS 裡「有定位的元素畫在沒定位的上面」，所以「absoluteFill 的漸層背景＋圖示」這種排法在網頁上圖示會被蓋住
+        （原生是照順序疊）。讓 svg 也有定位，就照 DOM 順序疊，和原生一樣。
+      */
+      svg {
+        position: relative;
+      }
+      /* 開機畫面（JS 還沒載入前）：和原生 Splash 一樣的底色＋海豹 */
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+      }
+      #boot img {
+        width: 120px;
+        height: 120px;
+        border-radius: 28px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>拍拍需要開啟 JavaScript 才能使用。</noscript>
+    <div id="boot"><img src="/icons/icon-192.png" alt="" /></div>
+    <div id="root"></div>
+    <script>
+      // 擋掉 iOS Safari 的雙指縮放（user-scalable=no 在 iOS 10+ 會被忽略）
+      document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+      // App 畫出第一個畫面就把開機圖拿掉
+      new MutationObserver(function (_, obs) {
+        var root = document.getElementById("root");
+        if (root && root.childElementCount > 0) {
+          var boot = document.getElementById("boot");
+          if (boot) boot.remove();
+          obs.disconnect();
+        }
+      }).observe(document.getElementById("root"), { childList: true });
+    </script>
+  </body>
+</html>

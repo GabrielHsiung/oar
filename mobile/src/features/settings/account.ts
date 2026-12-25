@@ -4,6 +4,7 @@
  * app.paipai.social://auth/callback?code=… → exchangeCodeForSession(code) 完成連結。
  * 至少要留一種登入方式，所以只剩 Google 時不能解除。
  */
+import { Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import type { UserIdentity } from "@supabase/supabase-js";
 import { AUTH_CALLBACK } from "@/lib/env";
@@ -52,6 +53,16 @@ export async function linkGoogle(): Promise<LinkResult> {
   if (linking) return { ok: false, cancelled: true };
   linking = true;
   try {
+    if (Platform.OS === "web") {
+      // 網頁版：整頁轉到 Google，回到 /auth/callback 換 session（見 lib/google.ts 的 signInWithGoogleWeb）
+      const { error } = await supabase.auth.linkIdentity({
+        provider: "google",
+        options: { redirectTo: AUTH_CALLBACK, queryParams: { prompt: "select_account" } },
+      });
+      if (error) return { ok: false, error: linkErrorKind(error.message) };
+      await new Promise((r) => setTimeout(r, 10_000));
+      return { ok: false, cancelled: true };
+    }
     const { data, error } = await supabase.auth.linkIdentity({
       provider: "google",
       options: { redirectTo: AUTH_CALLBACK, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },

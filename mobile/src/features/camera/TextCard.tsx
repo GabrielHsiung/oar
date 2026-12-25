@@ -1,5 +1,5 @@
 import { memo, useImperativeHandle, useRef, type ComponentRef, type Ref } from "react";
-import { Linking, StyleSheet, TextInput, View } from "react-native";
+import { Linking, Platform, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import { captureRef } from "react-native-view-shot";
@@ -105,7 +105,8 @@ export const TextCard = memo(function TextCard({
         <Text variant="caption" tabular style={styles.count}>
           {Array.from(value).length}/{CAPTION_MAX}
         </Text>
-        {cameraDenied && (
+        {/* 網頁版沒有系統設定頁可以跳（相機那一格有「重新試試」） */}
+        {cameraDenied && Platform.OS !== "web" && (
           <PressableScale onPress={() => void Linking.openSettings()} haptic="light" accessibilityLabel={tr("camera.camerasNotOnYetTurn")} style={styles.denied}>
             <Text variant="caption" style={{ color: palette.ink700, fontWeight: "700" }}>
               {tr("camera.camerasOffTurnOnIn")}

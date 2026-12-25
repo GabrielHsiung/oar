@@ -33,6 +33,7 @@ import { recap } from "./recap";
 import { review } from "./review";
 import type { Messages } from "..";
 import { dates } from "./dates";import { language } from "./language";import { errors } from "./errors";
+import { web } from "./web";
 export const en: Messages = {
   meta: { nativeName: "English", region: "", intl: "en-US" },
   common,
@@ -71,4 +72,5 @@ export const en: Messages = {
   dates,
   language,
   errors,
+  web,
 };

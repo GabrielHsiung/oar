@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { syncOAuthName } from "@paipai/core/auth/oauth-name";
 import { AUTH_CALLBACK, SUPABASE_KEY, SUPABASE_URL } from "./env";
@@ -53,6 +54,7 @@ export async function signInWithGoogle(): Promise<GoogleResult> {
   inFlight = true;
   try {
     if (!(await googleEnabled())) return { ok: false, message: GOOGLE_OFF_MESSAGE() };
+    if (Platform.OS === "web") return await signInWithGoogleWeb();
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: AUTH_CALLBACK, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
@@ -78,4 +80,21 @@ export async function signInWithGoogle(): Promise<GoogleResult> {
   } finally {
     inFlight = false;
   }
+}
+
+/**
+ * 網頁版（docs/APP-WEB.md）：整頁轉到 Google（不用彈出視窗：iPhone 主畫面 App 與 Safari 會擋非點擊當下開的視窗），
+ * 登入完回到 {網站}/auth/callback?code=…，由 app/auth/callback.tsx 換成登入狀態（PKCE verifier 在 localStorage）。
+ */
+async function signInWithGoogleWeb(): Promise<GoogleResult> {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: AUTH_CALLBACK, queryParams: { prompt: "select_account" } },
+  });
+  if (error) {
+    return { ok: false, message: /provider is not enabled|unsupported provider/i.test(error.message) ? GOOGLE_OFF_MESSAGE() : GOOGLE_FAILED_MESSAGE() };
+  }
+  // 頁面正在轉走；萬一 10 秒都沒離開就當作取消（按鈕恢復）
+  await new Promise((r) => setTimeout(r, 10_000));
+  return { ok: false, cancelled: true };
 }

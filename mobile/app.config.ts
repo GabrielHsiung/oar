@@ -50,6 +50,16 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
         CFBundleAllowMixedLocalizations: true,
       },
     },
+    // 網頁版（app-web 分支，docs/APP-WEB.md）：同一套程式用 react-native-web 打包成單頁 PWA；
+    // HTML 樣板在 public/index.html（viewport、PWA、iPhone 安全區），public/ 其他檔案（manifest、圖示）原樣複製
+    web: {
+      bundler: "metro",
+      output: "single",
+      name: "拍拍 Paipai",
+      shortName: "拍拍",
+      themeColor: native.backgroundColor,
+      backgroundColor: native.backgroundColor,
+    },
     android: {
       package: native.appId,
       versionCode: Number(process.env.ANDROID_VERSION_CODE ?? 1),

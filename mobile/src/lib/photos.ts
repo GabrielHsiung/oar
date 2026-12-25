@@ -1,10 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Directory, File, Paths } from "expo-file-system";
 import { randomUUID } from "expo-crypto";
 import { createPendingPhotos } from "@paipai/core/store/pending-photos";
 import { isPendingRef } from "@paipai/core/store/outbox-core";
 import { outboxStorage } from "@/data/local";
 import { supabase } from "./supabase";
+import { deleteFile, fileExists, persistFile, readBytes } from "./localFiles";
 import { tr } from "@/i18n";
 
 /**
@@ -39,29 +39,14 @@ export function setPhotoUser(userId: string | null) {
   photoUser = userId;
 }
 
-const outboxDir = () => {
-  const dir = new Directory(Paths.document, "outbox");
-  if (!dir.exists) dir.create({ idempotent: true, intermediates: true });
-  return dir;
-};
-
 export const pendingPhotos = createPendingPhotos({
   kv: outboxStorage,
   async uploadFile(path, file) {
-    const bytes = await new File(file).arrayBuffer();
+    const bytes = await readBytes(file);
     return supabase.storage.from(BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: false });
   },
-  fileExists: (file) => {
-    try {
-      return new File(file).exists;
-    } catch {
-      return false;
-    }
-  },
-  deleteFile: (file) => {
-    const f = new File(file);
-    if (f.exists) f.delete();
-  },
+  fileExists,
+  deleteFile,
 });
 
 /** 有新的本機照片／上傳完：讓 usePhotoUri 重新查（換成本機檔） */
@@ -84,21 +69,16 @@ const subscribeLocal = (l: () => void) => {
 export async function savePendingPhoto(localUri: string, roomId: string): Promise<string> {
   if (demoModule) {
     // 示範模式：內建範例照片直接當參照；其他（拍的、相簿選的）複製到 App 資料夾、用 file://
-    if (!/^(file|content):/.test(localUri)) return localUri;
-    const dir = new Directory(Paths.document, "demo-photos");
-    if (!dir.exists) dir.create({ idempotent: true, intermediates: true });
-    const dest = new File(dir, `${randomUUID()}.jpg`);
-    await new File(localUri).copy(dest);
-    return dest.uri;
+    // （網頁版：相機／相簿給的是 blob: 網址 → 轉成 data: 才留得住）
+    if (!/^(file|content|blob):/.test(localUri)) return localUri;
+    return persistFile(localUri, "demo-photos", `${randomUUID()}.jpg`);
   }
   const userId = photoUser ?? (await supabase.auth.getSession()).data.session?.user.id ?? null;
   if (!userId) throw new Error(tr("system.pleaseSignInFirst"));
   if (!roomId) throw new Error(tr("system.pickAJourneyFirst"));
   const id = randomUUID();
-  const dest = new File(outboxDir(), `${id}.jpg`);
-  const src = new File(localUri);
-  await src.copy(dest);
-  const ref = pendingPhotos.add({ id, userId, path: `${roomId}/${userId}/${id}.jpg`, file: dest.uri });
+  const file = await persistFile(localUri, "outbox", `${id}.jpg`);
+  const ref = pendingPhotos.add({ id, userId, path: `${roomId}/${userId}/${id}.jpg`, file });
   bumpLocal();
   return ref;
 }

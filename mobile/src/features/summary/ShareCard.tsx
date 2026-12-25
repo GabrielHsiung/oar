@@ -7,6 +7,7 @@ import { forwardRef, memo, useCallback, useRef, useState, type ComponentRef } fr
 import { Platform, Share, StyleSheet, View } from "react-native";
 import * as Sharing from "expo-sharing";
 import { captureRef } from "react-native-view-shot";
+import { shareImageWeb, sharePreparedWeb } from "@/lib/webShare";
 import { Share2 } from "lucide-react-native";
 import { CoverArt } from "@/features/room/CoverArt";
 import { PhotoImage } from "@/features/social/PhotoImage";
@@ -99,8 +100,17 @@ export function ShareCardButton({ target, roomName }: { target: React.RefObject<
     setBusy(true);
     haptics.light();
     try {
+      if (Platform.OS === "web") {
+        // 網頁版：上一次因為「離點擊太久」被 Safari 擋下 → 這次點擊直接分享做好的圖（lib/webShare.ts）
+        const again = await sharePreparedWeb(`summary:${roomName}`, tr("summary.resultsOf", { roomName }));
+        if (again) return;
+      }
       const uri = await captureRef(target as unknown as Parameters<typeof captureRef>[0], { format: "png", quality: 1, width: 1080, height: 1350, result: "tmpfile" });
-      if (await Sharing.isAvailableAsync().catch(() => false)) {
+      if (Platform.OS === "web") {
+        const r = await shareImageWeb(uri, { title: tr("summary.resultsOf", { roomName }), key: `summary:${roomName}` });
+        if (r === "blocked") toast(tr("web.shareTapAgain"));
+        else if (r === "downloaded") toast(tr("web.imageDownloaded"));
+      } else if (await Sharing.isAvailableAsync().catch(() => false)) {
         await Sharing.shareAsync(uri, { mimeType: "image/png", UTI: "public.png", dialogTitle: tr("summary.shareTheResultsOf", { roomName }) });
       } else if (Platform.OS === "ios") {
         await Share.share({ url: uri, message: tr("summary.resultsOf", { roomName }) });

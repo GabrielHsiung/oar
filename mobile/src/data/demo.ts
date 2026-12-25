@@ -7,7 +7,8 @@
  *   示範模式拍的照片直接用本機 file://。
  * - 重設：app.paipai.social://demo（app/demo.tsx）或「登出」都會回到全新的示範資料。
  */
-import { Image } from "react-native";
+import { Image, Platform } from "react-native";
+import { Asset } from "expo-asset";
 import { addDays, todayKey } from "@paipai/core/dates";
 import { createSeed, SEED_VERSION } from "@paipai/core/mock/seed";
 import { buildBaseActions, demoBuildOptions, type PrototypeActions } from "@paipai/core/store/actions";
@@ -33,6 +34,8 @@ const PHOTOS: number[] = [
 export function demoPhotoUri(ref: string): string | null {
   const n = Number(ref.slice(5));
   const mod = PHOTOS[(Number.isFinite(n) ? n : 0) % PHOTOS.length];
+  // 網頁版（react-native-web）沒有 Image.resolveAssetSource：改用 expo-asset 取得打包後的網址
+  if (Platform.OS === "web") return Asset.fromModule(mod).uri ?? null;
   return Image.resolveAssetSource(mod)?.uri ?? null;
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
+import { syncOAuthName } from "@paipai/core/auth/oauth-name";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/lib/auth";
 import { googleInFlight } from "@/lib/google";
@@ -27,16 +28,27 @@ export default function AuthCallback() {
     return () => clearTimeout(t);
   }, []);
 
+  // 網頁版：已經登入時也要換（設定 › 連結 Google 會整頁轉回這裡），換完才離開
+  const [exchanged, setExchanged] = useState(false);
+  const web = Platform.OS === "web";
   useEffect(() => {
-    if (session || tried.current || !code) return;
+    if ((session && !web) || tried.current || !code) return;
     tried.current = true;
     const t = setTimeout(() => {
-      if (!googleInFlight()) void supabase.auth.exchangeCodeForSession(String(code)).catch(() => undefined);
+      if (googleInFlight()) return;
+      void supabase.auth
+        .exchangeCodeForSession(String(code))
+        .then(({ data }) => {
+          // 網頁版的 Google 登入一定走這裡：第一次用 Google 時把名稱換成 Google 的名字（和 lib/google.ts 相同）
+          if (Platform.OS === "web" && data.user) void syncOAuthName(supabase, data.user).catch(() => undefined);
+        })
+        .catch(() => undefined)
+        .finally(() => setExchanged(true));
     }, 600);
     return () => clearTimeout(t);
-  }, [session, code]);
+  }, [session, code, web]);
 
-  if (session || !code || giveUp) return <Redirect href="/" />;
+  if ((session && (!web || exchanged)) || !code || giveUp) return <Redirect href="/" />;
 
   return (
     <View style={[styles.root, { backgroundColor: c.bg }]}>

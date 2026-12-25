@@ -32,6 +32,7 @@ import { notify } from "./notify";
 import { recap } from "./recap";
 import { review } from "./review";
 import { dates } from "./dates";import { language } from "./language";import { errors } from "./errors";
+import { web } from "./web";
 export const zhHant = {
   meta: { nativeName: "繁體中文", region: "台灣", intl: "zh-TW" },
   common,
@@ -70,4 +71,5 @@ export const zhHant = {
   dates,
   language,
   errors,
+  web,
 };

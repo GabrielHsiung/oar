@@ -1,7 +1,7 @@
 import "@/lib/core-platform";
 import { useEffect } from "react";
-import { StyleSheet } from "react-native";
-import { Stack, useRootNavigationState, useRouter, useSegments } from "expo-router";
+import { Platform, StyleSheet } from "react-native";
+import { Stack, useRootNavigationState, useRouter, useSegments, type Href } from "expo-router";
 import { PUSH_ANIMATION, screenLayout } from "@/features/nav/screenLayout";
 import * as SplashScreen from "expo-splash-screen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -18,6 +18,7 @@ import { AuthProvider, useAuth } from "@/lib/auth";
 import { useIntroSeen } from "@/features/onboarding/seen";
 import { ThemeProvider, useTheme } from "@/theme";
 import { ToastProvider } from "@/ui/Toast";
+import { InstallHint } from "@/features/web/InstallHint";
 
 // Splash 留到「登入狀態讀完」才關；快照是 MMKV 同步讀，所以關掉時畫面已經是上次的樣子（不出現轉圈頁）
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -49,6 +50,8 @@ export default function RootLayout() {
                       <RootStack />
                       {/* 收到敲一下：海豹叩叩＋雙觸感的頂部卡片（取代預設橫幅，src/features/social/PokeKnock） */}
                       <PokeKnock />
+                      {/* 網頁版：iPhone Safari 還沒加到主畫面時提示一次（原生不顯示） */}
+                      <InstallHint />
                     </PushProvider>
                   </ToastProvider>
                 </>
@@ -83,9 +86,13 @@ function RootStack() {
     const inPublic = top === "intro" || top === "(auth)";
     if (!session) {
       const want = introSeen ? "(auth)" : "intro";
-      if (top !== want) router.replace(introSeen ? "/login" : "/intro");
+      if (top !== want) {
+        // 網頁版：沒登入就打開邀請連結（/join?code=…）→ 先記下來，登入後直接回到加入頁
+        if (Platform.OS === "web" && !inPublic) rememberWebReturn();
+        router.replace(introSeen ? "/login" : "/intro");
+      }
     } else if (inPublic) {
-      router.replace("/");
+      router.replace((Platform.OS === "web" && takeWebReturn()) || "/");
     }
   }, [ready, navReady, session, introSeen, segments, router]);
 
@@ -120,6 +127,26 @@ function RootStack() {
       <Stack.Screen name="auth/callback" options={{ animation: "none" }} />
     </Stack>
   );
+}
+
+/** 網頁版：登入前想去的頁面（只記邀請／加入連結） */
+const RETURN_KEY = "paipai:return";
+function rememberWebReturn() {
+  try {
+    const path = window.location.pathname + window.location.search;
+    if (/^\/join(\/|\?|$)/.test(path)) window.sessionStorage.setItem(RETURN_KEY, path);
+  } catch {
+    /* 沒有 sessionStorage：登入後回相機 */
+  }
+}
+function takeWebReturn(): Href | null {
+  try {
+    const path = window.sessionStorage.getItem(RETURN_KEY);
+    window.sessionStorage.removeItem(RETURN_KEY);
+    return path ? (path as Href) : null;
+  } catch {
+    return null;
+  }
 }
 
 const styles = StyleSheet.create({ root: { flex: 1 } });

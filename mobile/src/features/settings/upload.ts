@@ -7,7 +7,7 @@
 import { Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import { File } from "expo-file-system";
+import { readBytes } from "@/lib/localFiles";
 import { randomUUID } from "expo-crypto";
 import NetInfo from "@react-native-community/netinfo";
 import { supabase } from "@/lib/supabase";
@@ -72,7 +72,7 @@ async function online(): Promise<boolean> {
 }
 
 async function upload(path: string, fileUri: string): Promise<void> {
-  const bytes = await new File(fileUri).arrayBuffer();
+  const bytes = await readBytes(fileUri);
   const { error } = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: false });
   if (error) throw error;
 }

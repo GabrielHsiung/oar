@@ -5,7 +5,7 @@
  * - useFirstAppear：列表依序浮現只做第一次（RN-UX §3.1）
  */
 import { memo, useEffect, useMemo, useRef } from "react";
-import { StyleSheet, TextInput, View, useWindowDimensions, type StyleProp, type TextStyle } from "react-native";
+import { Platform, StyleSheet, TextInput, View, useWindowDimensions, type StyleProp, type TextStyle } from "react-native";
 import Animated, {
   Easing,
   useAnimatedProps,
@@ -17,6 +17,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { palette, type as typeScale, useTheme } from "@/theme";
 import { dur } from "@/theme/motion";
+import { WebCountUp } from "@/ui/WebCountUp";
 
 const AnimatedInput = Animated.createAnimatedComponent(TextInput);
 
@@ -52,6 +53,17 @@ export const CountUp = memo(function CountUp({
     return { text, defaultValue: text } as unknown as Record<string, string>;
   });
   const initial = `${fmt(reduce ? value : 0, decimals)}${suffix}`;
+  if (Platform.OS === "web") {
+    // 網頁版：react-native-web 的 TextInput 不吃 animatedProps 的 text（見 ui/WebCountUp）
+    return (
+      <WebCountUp
+        value={value}
+        animate={!reduce}
+        format={(n) => `${fmt(n, decimals)}${suffix}`}
+        style={[typeScale.title, { color: c.text, fontVariant: ["tabular-nums"] }, style]}
+      />
+    );
+  }
   return (
     <AnimatedInput
       editable={false}
