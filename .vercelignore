@@ -1,1 +1,11 @@
-/mobile
+# app-web 分支：Vercel 建的是 mobile/ 的 Expo 網頁版（docs/APP-WEB.md），所以 mobile/ 要上傳；
+# main 分支這裡是「/mobile」（正式站只建 Next 網頁）。原生專案與建置產物不需要上傳。
+/android
+/ios
+/native-shell
+/.maestro
+/mobile/android
+/mobile/ios
+/mobile/node_modules
+/mobile/dist
+/mobile/.expo
