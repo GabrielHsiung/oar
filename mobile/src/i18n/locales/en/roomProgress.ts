@@ -41,7 +41,7 @@ export const roomProgress: Messages["roomProgress"] = {
   writeAJournalEntry: "Write a journal entry: {promptFor}",
   todaysLittleQuestion: "Today's little question",
   tapToWriteAFew: "Tap to write a few lines ✍️",
-  sharedInRoom: "Shared in room",
+  sharedInRoom: "Everyone's reflections",
   justMine: "Just mine",
   noOneHasSharedA: "No one has shared a reflection yet",
   onlyYouCanSeeThe: "Only you can see the reflections here",

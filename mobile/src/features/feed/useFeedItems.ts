@@ -33,7 +33,7 @@ export interface FeedItem {
   sig: string;
 }
 
-function reactorNames(rs: ReactionSummary[], profiles: Map<ID, Profile>, me: ID): string {
+export function reactorNames(rs: ReactionSummary[], profiles: Map<ID, Profile>, me: ID): string {
   const ids: ID[] = [];
   for (const r of rs) for (const u of r.userIds) if (!ids.includes(u)) ids.push(u);
   // 我放最前面
