@@ -19,6 +19,7 @@ import {
   reactionsFor,
   roomActivities,
   roomProgress,
+  journeyWeek,
   roomQuizzes,
   snapFeed,
   teamToday,
@@ -43,6 +44,7 @@ import { isDefaultMotivation } from "../create/draft";
 import { ACTIVITY_EMOJI, activityText, CHEERS, SYSTEM_ACTIVITIES } from "../labels";
 import { CountUp, useFirstAppear } from "../motion";
 import { PhotoStrip } from "./PhotoStrip";
+import { Voyage } from "./Voyage";
 import { teamLine, TeamRow } from "./TeamRow";
 import { tr, useT } from "@/i18n";
 
@@ -270,6 +272,11 @@ const SharedProgress = memo(function SharedProgress({ room, accent }: { room: Ro
     const st = dayStatus(state, room.id, state.currentUserId, today);
     return (
       <View style={card}>
+        {p.enabled && (
+          <View style={styles.voyage}>
+            <Voyage position={p.boatPosition} arrived={p.finished} week={journeyWeek(room)} />
+          </View>
+        )}
         <Text variant="section">{mine !== null ? tr("roomHome.myProgress") : tr("roomHome.meToday")}</Text>
         <View style={styles.bigRow}>
           <CountUp value={mine !== null ? Math.round(mine * 100) : st.doneCount} suffix={mine !== null ? "%" : ""} style={{ color: accent }} />
@@ -288,6 +295,9 @@ const SharedProgress = memo(function SharedProgress({ room, accent }: { room: Ro
   const target = time ? minutesWord(p.target, big) : { n: p.target, unit: unitLabel(p.unit, p.target), decimals: 0 };
   return (
     <View style={card}>
+      <View style={styles.voyage}>
+        <Voyage position={p.boatPosition} arrived={p.finished} week={journeyWeek(room)} />
+      </View>
       <View style={styles.titleRow}>
         <Text variant="section">{tr("roomHome.sharedProgress")}</Text>
         {p.finished && (
@@ -396,6 +406,7 @@ const Activities = memo(function Activities({ room, profiles }: { room: Room; pr
 });
 
 const styles = StyleSheet.create({
+  voyage: { marginBottom: 14 },
   wrap: { paddingTop: 12 },
   h: { paddingHorizontal: 20, marginBottom: 10 },
   card: { marginHorizontal: 16, marginTop: 18, borderRadius: radii.card, padding: 18 },
