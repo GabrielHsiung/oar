@@ -242,7 +242,9 @@ export function PushProvider({ children }: { children: ReactNode }) {
       pushStatus.set({ registered: ok, permission: perm });
       return;
     }
-    if (perm.status !== "undetermined" || !shouldSoftAsk()) return;
+    // 還沒問過，或 Android 上按過一次「不允許」但系統還能再問 → 用自己的面板先問
+    const askable = perm.status === "undetermined" || (perm.status === "denied" && perm.canAskAgain);
+    if (!askable || !shouldSoftAsk()) return;
     // 等拍照的慶祝動畫跑完
     setTimeout(() => {
       if (AppState.currentState !== "active" || userRef.current !== uid) return;
@@ -250,6 +252,13 @@ export function PushProvider({ children }: { children: ReactNode }) {
       setAsking(true);
     }, 1800);
   }, []);
+
+  // 登入後打開 App 就主動問一次（不用等到拍照，也不用自己去設定頁開）；次數限制見 shouldSoftAsk
+  useEffect(() => {
+    if (!userId) return;
+    const t = setTimeout(() => void maybeAsk(), 2500);
+    return () => clearTimeout(t);
+  }, [userId, maybeAsk]);
 
   const accept = useCallback(() => {
     setAsking(false);
