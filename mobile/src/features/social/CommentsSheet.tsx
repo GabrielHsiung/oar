@@ -6,10 +6,24 @@
  * 一個畫面只放一個（feed／限時動態各一）：用 target 打開，null 關閉。
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn, LinearTransition, useReducedMotion } from "react-native-reanimated";
+import {
+  FlatList,
+  StyleSheet,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import Animated, {
+  FadeIn,
+  LinearTransition,
+  useReducedMotion,
+} from "react-native-reanimated";
 import { ArrowUp, Ellipsis } from "lucide-react-native";
-import { commentsOf, getProfile } from "@paipai/core/selectors";
+import { commentsOf, getProfile, reactionsOf } from "@paipai/core/selectors";
+import { reactorNames } from "@/features/feed/useFeedItems";
+import { ReactionBar } from "./ReactionBar";
+import { ReactionPickerSheet } from "./ReactionPickerSheet";
+import { ReactorsSheet } from "./ReactorsSheet";
 import type { ID, PostComment, PostKind, Profile } from "@paipai/core/types";
 import { haptics } from "@/lib/haptics";
 import { palette, radii, useTheme } from "@/theme";
@@ -41,13 +55,21 @@ export interface CommentTarget {
 const MAX = 300;
 const NONE: PostComment[] = [];
 
-export const CommentsSheet = memo(function CommentsSheet({ target, onClose }: { target: CommentTarget | null; onClose: () => void }) {
+export const CommentsSheet = memo(function CommentsSheet({
+  target,
+  onClose,
+}: {
+  target: CommentTarget | null;
+  onClose: () => void;
+}) {
   const { tr } = useT();
   const { c } = useTheme();
   const { height: winH } = useWindowDimensions();
   const toast = useToast();
   const { state, actions } = useSocialStore();
-  const listRef = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
+  const listRef = useRef<{
+    scrollToEnd: (o?: { animated?: boolean }) => void;
+  } | null>(null);
   // 關閉動畫期間還要畫得出內容：記住最後一個 target
   const [shown, setShown] = useState<CommentTarget | null>(target);
   const [menu, setMenu] = useState<PostComment | null>(null);
@@ -57,17 +79,43 @@ export const CommentsSheet = memo(function CommentsSheet({ target, onClose }: { 
     if (target) setShown(target);
   }, [target]);
 
-  const comments = state && shown ? commentsOf(state, shown.kind, shown.id) : NONE;
+  const comments =
+    state && shown ? commentsOf(state, shown.kind, shown.id) : NONE;
   const author = state && shown ? getProfile(state, shown.userId) : undefined;
   const me = state?.currentUserId ?? "";
   const name = author?.displayName ?? tr("common.members");
-  const profiles = useMemo(() => new Map((state?.profiles ?? []).map((p) => [p.id, p])), [state?.profiles]);
+  const profiles = useMemo(
+    () => new Map((state?.profiles ?? []).map((p) => [p.id, p])),
+    [state?.profiles]
+  );
+  // 照片的表情回應（從聊天室的動態點進來時，也要看得到誰按了什麼，不只留言）
+  const reactions =
+    state && shown ? reactionsOf(state, shown.kind, shown.id) : [];
+  const names = reactions.length ? reactorNames(reactions, profiles, me) : "";
+  const [picker, setPicker] = useState(false);
+  const [who, setWho] = useState(false);
+  const react = useCallback(
+    (emoji: string) => {
+      if (!shown) return;
+      const r = actions.react(shown.roomId, shown.kind, shown.id, emoji);
+      if (!r.ok) {
+        haptics.warning();
+        toast(r.error);
+      }
+    },
+    [actions, shown, toast]
+  );
 
   const send = useCallback(
     (text: string): boolean => {
       const t = text.trim();
       if (!t || !shown) return false;
-      const r = actions.addComment(shown.roomId, shown.kind, shown.id, t.slice(0, MAX));
+      const r = actions.addComment(
+        shown.roomId,
+        shown.kind,
+        shown.id,
+        t.slice(0, MAX)
+      );
       if (!r.ok) {
         haptics.warning();
         toast(r.error);
@@ -77,12 +125,15 @@ export const CommentsSheet = memo(function CommentsSheet({ target, onClose }: { 
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 60);
       return true;
     },
-    [actions, shown, toast],
+    [actions, shown, toast]
   );
   const sendRef = useRef(send);
   sendRef.current = send;
 
-  const placeholder = shown && shown.userId !== me ? tr("social.replyTo", { name }) : tr("social.saySomething");
+  const placeholder =
+    shown && shown.userId !== me
+      ? tr("social.replyTo", { name })
+      : tr("social.saySomething");
 
   const removeComment = (cm: PostComment) => {
     const r = actions.deleteComment(cm.id);
@@ -103,39 +154,84 @@ export const CommentsSheet = memo(function CommentsSheet({ target, onClose }: { 
         testID="comments-sheet"
         header={
           shown ? (
-            <View style={[styles.head, { borderBottomColor: c.line }]}>
-              {shown.photo && <PhotoImage photoRef={shown.photo} tone={author?.avatarTone} style={styles.thumb} />}
-              <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong" numberOfLines={1}>
-                  {shown.userId === me ? tr("common.me") : name}
-                </Text>
-                {!!shown.caption && (
-                  <Text variant="caption" color="textMuted" numberOfLines={2}>
-                    {shown.caption}
-                  </Text>
+            <View
+              style={{
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderBottomColor: c.line,
+              }}
+            >
+              <View style={styles.head}>
+                {shown.photo && (
+                  <PhotoImage
+                    photoRef={shown.photo}
+                    tone={author?.avatarTone}
+                    style={styles.thumb}
+                  />
                 )}
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyStrong" numberOfLines={1}>
+                    {shown.userId === me ? tr("common.me") : name}
+                  </Text>
+                  {!!shown.caption && (
+                    <Text variant="caption" color="textMuted" numberOfLines={2}>
+                      {shown.caption}
+                    </Text>
+                  )}
+                </View>
+              </View>
+              <View style={styles.reactions}>
+                <ReactionBar
+                  reactions={reactions}
+                  names={names}
+                  replies={comments.length}
+                  onReact={react}
+                  onMore={() => setPicker(true)}
+                  onReply={() => undefined}
+                  onWho={() => setWho(true)}
+                />
               </View>
             </View>
           ) : undefined
         }
-        footer={<Composer placeholder={placeholder} onSend={(t) => sendRef.current(t)} />}
+        footer={
+          <Composer
+            placeholder={placeholder}
+            onSend={(t) => sendRef.current(t)}
+          />
+        }
       >
         <FlatList
           ref={listRef as never}
           data={comments}
           keyExtractor={(x: PostComment) => x.id}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16 }}
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingTop: 12,
+            paddingBottom: 16,
+          }}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             <View style={styles.empty}>
               <Mascot mood="wave" size={72} />
-              <Text variant="callout" color="textMuted" align="center" style={{ marginTop: 8 }}>
+              <Text
+                variant="callout"
+                color="textMuted"
+                align="center"
+                style={{ marginTop: 8 }}
+              >
                 {tr("social.noCommentsYetSaySomething")}
               </Text>
             </View>
           }
           renderItem={({ item }: { item: PostComment }) => (
-            <CommentRow comment={item} profile={profiles.get(item.userId)} mine={item.userId === me} onMore={(cm) => (cm.userId === me ? setConfirmDelete(cm) : setMenu(cm))} />
+            <CommentRow
+              comment={item}
+              profile={profiles.get(item.userId)}
+              mine={item.userId === me}
+              onMore={(cm) =>
+                cm.userId === me ? setConfirmDelete(cm) : setMenu(cm)
+              }
+            />
           )}
         />
       </SheetBase>
@@ -149,10 +245,33 @@ export const CommentsSheet = memo(function CommentsSheet({ target, onClose }: { 
           {tr("social.onceDeletedNobodyCanSee")}
         </Text>
         <View style={styles.twoButtons}>
-          <Button title={tr("common.neverMind")} variant="secondary" style={{ flex: 1 }} onPress={() => setConfirmDelete(null)} />
-          <Button title={tr("common.delete")} variant="danger" style={{ flex: 1 }} onPress={() => confirmDelete && removeComment(confirmDelete)} />
+          <Button
+            title={tr("common.neverMind")}
+            variant="secondary"
+            style={{ flex: 1 }}
+            onPress={() => setConfirmDelete(null)}
+          />
+          <Button
+            title={tr("common.delete")}
+            variant="danger"
+            style={{ flex: 1 }}
+            onPress={() => confirmDelete && removeComment(confirmDelete)}
+          />
         </View>
       </Sheet>
+
+      <ReactionPickerSheet
+        open={picker}
+        onClose={() => setPicker(false)}
+        mine={reactions.find((r) => r.mine)?.emoji ?? null}
+        onPick={(e) => react(e)}
+      />
+      <ReactorsSheet
+        reactions={who && reactions.length ? reactions : null}
+        profiles={profiles}
+        myId={me}
+        onClose={() => setWho(false)}
+      />
 
       {/* 別人的留言「⋯」：檢舉／封鎖（自己的「⋯」直接是上面的刪除確認） */}
       {menu && menu.userId !== me ? (
@@ -161,7 +280,12 @@ export const CommentsSheet = memo(function CommentsSheet({ target, onClose }: { 
           onClose={() => setMenu(null)}
           userId={menu.userId}
           name={menuAuthor?.displayName ?? tr("common.members")}
-          target={{ kind: "comment", id: menu.id, roomId: menu.roomId, moderate: { kind: "comment", id: menu.id } }}
+          target={{
+            kind: "comment",
+            id: menu.id,
+            roomId: menu.roomId,
+            moderate: { kind: "comment", id: menu.id },
+          }}
         />
       ) : null}
     </>
@@ -182,12 +306,22 @@ const CommentRow = memo(function CommentRow({
   const { tr } = useT();
   const reduce = useReducedMotion();
   return (
-    <Animated.View entering={reduce ? undefined : FadeIn.duration(dur.fast)} layout={reduce ? undefined : LinearTransition.duration(dur.base)} style={styles.comment}>
+    <Animated.View
+      entering={reduce ? undefined : FadeIn.duration(dur.fast)}
+      layout={reduce ? undefined : LinearTransition.duration(dur.base)}
+      style={styles.comment}
+    >
       <Avatar profile={profile} size={34} />
       <View style={{ flex: 1 }}>
         <View style={styles.commentHead}>
-          <Text variant="caption" style={{ fontWeight: "700" }} numberOfLines={1}>
-            {mine ? tr("common.me") : (profile?.displayName ?? tr("common.members"))}
+          <Text
+            variant="caption"
+            style={{ fontWeight: "700" }}
+            numberOfLines={1}
+          >
+            {mine
+              ? tr("common.me")
+              : profile?.displayName ?? tr("common.members")}
           </Text>
           <Text variant="micro" color="textFaint" style={{ fontWeight: "500" }}>
             {postTime(comment.createdAt)}
@@ -197,7 +331,15 @@ const CommentRow = memo(function CommentRow({
           {comment.content}
         </Text>
       </View>
-      <PressableScale haptic="light" hitSlop={10} onPress={() => onMore(comment)} accessibilityLabel={mine ? tr("social.deleteComment") : tr("common.reportOrBlock")} style={styles.more}>
+      <PressableScale
+        haptic="light"
+        hitSlop={10}
+        onPress={() => onMore(comment)}
+        accessibilityLabel={
+          mine ? tr("social.deleteComment") : tr("common.reportOrBlock")
+        }
+        style={styles.more}
+      >
         <Ellipsis size={18} color={palette.ink300} />
       </PressableScale>
     </Animated.View>
@@ -205,13 +347,24 @@ const CommentRow = memo(function CommentRow({
 });
 
 /** 輸入列：自己管文字狀態（打字不會讓整個面板重繪） */
-function Composer({ placeholder, onSend }: { placeholder: string; onSend: (t: string) => boolean }) {
+function Composer({
+  placeholder,
+  onSend,
+}: {
+  placeholder: string;
+  onSend: (t: string) => boolean;
+}) {
   const { tr } = useT();
   const { c } = useTheme();
   const [text, setText] = useState("");
   const can = text.trim().length > 0;
   return (
-    <View style={[styles.composer, { backgroundColor: c.surface, borderTopColor: c.line }]}>
+    <View
+      style={[
+        styles.composer,
+        { backgroundColor: c.surface, borderTopColor: c.line },
+      ]}
+    >
       <View style={[styles.inputBox, { backgroundColor: c.surfaceMuted }]}>
         <TextInput
           testID="comments-input"
@@ -225,7 +378,12 @@ function Composer({ placeholder, onSend }: { placeholder: string; onSend: (t: st
           style={[styles.input, { color: c.text }]}
         />
         {text.length > MAX - 40 && (
-          <Text variant="micro" color="textFaint" tabular style={{ alignSelf: "flex-end", marginBottom: 12 }}>
+          <Text
+            variant="micro"
+            color="textFaint"
+            tabular
+            style={{ alignSelf: "flex-end", marginBottom: 12 }}
+          >
             {MAX - text.length}
           </Text>
         )}
@@ -247,15 +405,59 @@ function Composer({ placeholder, onSend }: { placeholder: string; onSend: (t: st
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  reactions: { paddingHorizontal: 16, paddingBottom: 6 },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+  },
   thumb: { width: 48, height: 48, borderRadius: 10 },
   empty: { alignItems: "center", paddingTop: 28 },
   comment: { flexDirection: "row", gap: 10, paddingVertical: 9 },
-  commentHead: { flexDirection: "row", alignItems: "baseline", gap: 8, marginBottom: 1 },
-  more: { width: 28, height: 28, alignItems: "center", justifyContent: "center", marginTop: 2 },
-  composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 14, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  inputBox: { flex: 1, flexDirection: "row", borderRadius: 22, paddingLeft: 16, paddingRight: 10, minHeight: 44 },
-  input: { flex: 1, fontSize: 16, paddingTop: 11, paddingBottom: 11, maxHeight: 120 },
-  sendBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  commentHead: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 8,
+    marginBottom: 1,
+  },
+  more: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 2,
+  },
+  composer: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  inputBox: {
+    flex: 1,
+    flexDirection: "row",
+    borderRadius: 22,
+    paddingLeft: 16,
+    paddingRight: 10,
+    minHeight: 44,
+  },
+  input: {
+    flex: 1,
+    fontSize: 16,
+    paddingTop: 11,
+    paddingBottom: 11,
+    maxHeight: 120,
+  },
+  sendBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   twoButtons: { flexDirection: "row", gap: 10, marginTop: 18 },
 });

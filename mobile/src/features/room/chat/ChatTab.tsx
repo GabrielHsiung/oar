@@ -404,8 +404,9 @@ const Bubble = memo(function Bubble({
             )}
           </Animated.View>
         </GestureDetector>
-        {(selected || pending) && (
-          <Animated.View entering={FadeIn.duration(120)} style={[styles.meta, mine && { flexDirection: "row-reverse" }]}>
+        {/* 時間：每一組（同一人 3 分鐘內）最後一則下面都顯示（像 LINE）；其他則點一下才出現 */}
+        {(selected || pending || last) && (
+          <Animated.View entering={selected ? FadeIn.duration(120) : undefined} style={[styles.meta, mine && { flexDirection: "row-reverse" }]}>
             <Text variant="micro" color="textFaint" style={{ fontWeight: "500" }}>
               {pending ? tr("roomChat.notSentYet") : formatClock(m.createdAt)}
             </Text>

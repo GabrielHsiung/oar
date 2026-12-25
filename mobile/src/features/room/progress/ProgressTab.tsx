@@ -125,7 +125,9 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
   const [seg, setSeg] = useState<"room" | "mine">("room");
   const hidden = hiddenUsers(state);
   const journal = visibleJournal(state, room.id).filter((j) => !hidden.has(j.userId));
-  const shownJournal = seg === "room" ? journal.filter((j) => j.visibility === "room") : journal.filter((j) => j.userId === me && j.visibility === "private");
+  // 只列「寫了字」的心得：只有照片（內容是 📷）的已經在下面的照片牆，不在這裡重複出現一張相機圖示
+  const written = journal.filter((j) => j.content.trim() && j.content !== "📷");
+  const shownJournal = seg === "room" ? written.filter((j) => j.visibility === "room") : written.filter((j) => j.userId === me && j.visibility === "private");
   const photos = useMemo(() => snapFeed(state, room.id).slice(0, 30), [state, room.id]);
   const [journalOpen, setJournalOpen] = useState<{ entry: JournalEntry | null } | null>(null);
   const [comments, setComments] = useState<CommentTarget | null>(null);
@@ -282,8 +284,14 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
               key={j.id}
               haptic="light"
               scaleTo={0.99}
-              disabled={j.userId !== me}
-              onPress={() => setJournalOpen({ entry: j })}
+              // 自己的：點了編輯；別人的：有照片就打開留言，沒照片就只是看（不再變灰，看起來像不能用）
+              onPress={() =>
+                j.userId === me
+                  ? setJournalOpen({ entry: j })
+                  : j.photo
+                    ? setComments({ kind: "journal", id: j.id, roomId: j.roomId, userId: j.userId, photo: j.photo, caption: j.content })
+                    : undefined
+              }
               style={[styles.entry, { backgroundColor: c.surface }, shadow("press", c.shadow)]}
               accessibilityLabel={tr("roomProgress.sReflection", { v: p?.displayName ?? tr("common.members"), content: j.content })}
             >
@@ -296,9 +304,12 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
                   {postTime(j.createdAt)}
                 </Text>
               </View>
-              <Text variant="body" style={{ marginTop: 6 }} numberOfLines={6}>
-                {j.content}
-              </Text>
+              <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
+                <Text variant="body" style={{ flex: 1 }} numberOfLines={6}>
+                  {j.content}
+                </Text>
+                {!!j.photo && <PhotoImage photoRef={j.photo} recyclingKey={j.id} tone={p?.avatarTone} style={styles.entryThumb} />}
+              </View>
             </PressableScale>
           );
         })}
@@ -343,6 +354,7 @@ function Stat({ label, value, suffix, decimals = 0 }: { label: string; value: nu
 }
 
 const styles = StyleSheet.create({
+  entryThumb: { width: 56, height: 56, borderRadius: 8 },
   card: { marginHorizontal: 16, marginBottom: 14, borderRadius: radii.card, padding: 18 },
   meRow: { flexDirection: "row", alignItems: "center", gap: 18 },
   ringBox: { width: 112, height: 112 },
