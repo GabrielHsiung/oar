@@ -326,6 +326,8 @@ export function StoryViewer({ startUserId }: { startUserId: string }) {
 
     const tap = Gesture.Tap()
       .maxDuration(260)
+      // 手指有移動就不是點：快速往左右滑時，點擊不能同時觸發「下一張」（不然滑動換人會變成換張）
+      .maxDistance(12)
       .onEnd((e, ok) => {
         "worklet";
         if (!ok || e.y < HEADER_ZONE) return;
@@ -337,7 +339,7 @@ export function StoryViewer({ startUserId }: { startUserId: string }) {
 
     const longPress = Gesture.LongPress()
       .minDuration(220)
-      .maxDistance(40)
+      .maxDistance(12)
       .onStart(() => {
         "worklet";
         scheduleOnRN(js.hold, true);
@@ -347,7 +349,8 @@ export function StoryViewer({ startUserId }: { startUserId: string }) {
         scheduleOnRN(js.hold, false);
       });
 
-    return Gesture.Simultaneous(pan, Gesture.Exclusive(longPress, tap));
+    // Race：滑動一成立（移動超過 8）就取消點擊與長按；點擊＝換張，滑動＝換人
+    return Gesture.Race(pan, Gesture.Exclusive(longPress, tap));
   }, [W, H, js, x, drag, idxSV, lastSV, axisSV, liveSV]);
 
   /* ───────── 樣式 ───────── */
