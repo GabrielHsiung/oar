@@ -257,7 +257,7 @@ export const fromPostLike = (r: Row): PostLike => ({
   userId: str(r.user_id),
   targetKind: str(r.target_kind) as PostLike["targetKind"],
   targetId: str(r.target_id),
-  emoji: str(r.emoji) || "❤️",
+  emoji: normalizeEmoji(str(r.emoji)) || "❤️",
   createdAt: iso(r.created_at),
 });
 
@@ -661,3 +661,9 @@ export const toReport = (x: Report): Row => ({
   note: x.note,
   created_at: x.createdAt,
 });
+
+/** 舊資料（網頁版早期）存的「❤」少了 U+FE0F，和 App 的「❤️」比對不起來：愛心按了卻顯示在旁邊。統一補上。 */
+export function normalizeEmoji(e: string): string {
+  if (!e) return e;
+  return /^[\u2764\u2665]$/.test(e) ? "❤️" : e === "\u2665\uFE0F" ? "❤️" : e;
+}
