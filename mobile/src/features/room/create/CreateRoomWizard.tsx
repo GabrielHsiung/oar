@@ -254,7 +254,10 @@ function StepName({ d, set, accent }: StepProps) {
   const { width } = useWindowDimensions();
   const tileW = Math.floor((width - PAGE_PAD * 2 - COVER_GAP * (COVER_COLS - 1)) / COVER_COLS);
   const tileH = Math.round(tileW / 1.4);
+  const { isPlus } = usePlan();
+  const [lock, setLock] = useState(false);
   const pick = async () => {
+    if (!isPlus) return setLock(true);
     const uri = await pickCoverPhoto();
     if (uri) {
       haptics.light();
@@ -263,6 +266,7 @@ function StepName({ d, set, accent }: StepProps) {
   };
   return (
     <View>
+      <PlusLockedSheet open={lock} onClose={() => setLock(false)} title={tr("roomSettings.plusPhotoTitle")} line={tr("roomSettings.plusPhotoLine")} />
       <SectionLabel>{tr("roomCreate.cover")}</SectionLabel>
       <View style={styles.covers}>
         {COVER_KEYS.map((k: CoverKey) => {

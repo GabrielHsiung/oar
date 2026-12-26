@@ -213,4 +213,6 @@ export const roomTasks: Messages["roomTasks"] = {
   addedOn: "Added “{title}” to {where}",
   addedTitlePrivate: "Added “{title}” (only you can see it)",
   addedOnPrivate: "Added “{title}” to {where} (only you can see it)",
+  plusScheduleTitle: "Different days each week is a Plus feature",
+  plusScheduleLine: "Schedules like \"run Mon/Wed/Fri, lift Tue/Thu\" need Plus. Every day, weekdays, and one-off tasks are free.",
 };

@@ -82,4 +82,8 @@ export const roomSettings: Messages["roomSettings"] = {
   deleteRoomPermanently: "Delete room permanently",
   roomDeleted: "Room deleted",
   plusTheme: ", Plus theme",
+  plusPublicTitle: "Public rooms are a Plus feature",
+  plusPublicLine: "Strangers can ask to join a public room, so it takes more looking after. Inviting friends with a code is free.",
+  plusPhotoTitle: "Using your own photo as the cover is Plus",
+  plusPhotoLine: "The built-in illustrated covers are free.",
 };

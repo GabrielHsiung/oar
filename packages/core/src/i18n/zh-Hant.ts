@@ -46,7 +46,9 @@ export const zhHant = {
       { emoji: "🌌", title: "特別房間主題", detail: "極光、櫻花、星空…整個房間換上專屬畫面" },
       { emoji: "🖼️", title: "我的相框", detail: "拍立得、底片、金箔…朋友看到你的每張照片都會套上" },
       { emoji: "✨", title: "特別表情與頭像框", detail: "限定表情回應、個人頭像框（陸續推出）" },
-      { emoji: "🛠️", title: "進階設定", detail: "更細的計時、計畫與回顧設定（陸續推出）" },
+      { emoji: "🍅", title: "番茄鐘與回顧小測驗", detail: "專注、休息自動輪替；房主出題大家答" },
+      { emoji: "🗓️", title: "更彈性的計畫", detail: "每週不同天做不同事、自訂單位、里程碑清單" },
+      { emoji: "🌍", title: "公開房與照片封面", detail: "讓想加入的人申請進來；用自己的照片當房間封面" },
     ] as { emoji: string; title: string; detail: string }[],
   },
   frames: {

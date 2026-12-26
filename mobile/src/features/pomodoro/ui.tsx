@@ -23,6 +23,8 @@ import { readTaskMode, usePomoVersion, writeTaskMode } from "./store";
 import { usePomodoro, type Pomodoro } from "./usePomodoro";
 import { WheelPicker } from "./WheelPicker";
 import { useLocale, useT } from "@/i18n";
+import { usePlan } from "@/features/settings/hooks";
+import { PlusLockedSheet } from "@/features/room/PlusSheets";
 
 const TOMATO = palette.coral400;
 
@@ -101,14 +103,19 @@ export const PomoModeSwitch = memo(function PomoModeSwitch({ taskId, session, da
   usePomoVersion();
   const pomo = usePomodoro(session);
   const mode: PomoMode = session ? (pomo.state?.mode ?? "free") : readTaskMode(taskId);
+  const { isPlus } = usePlan();
+  const [locked, setLocked] = useState(false);
   const set = (m: PomoMode) => {
     if (m === mode) return;
+    // 番茄鐘是 Plus（已經在用的照常可以切回一般）
+    if (m === "pomo" && !isPlus) return setLocked(true);
     if (session) pomo.setMode(m);
     else writeTaskMode(taskId, m);
   };
   const bg = dark ? "rgba(255,255,255,0.12)" : c.surfaceMuted;
   return (
     <View style={[styles.switch, { backgroundColor: bg }]} accessibilityRole="radiogroup" accessibilityLabel={tr("pomodoro.timerMode")}>
+      <PlusLockedSheet open={locked} onClose={() => setLocked(false)} title={tr("pomodoro.plusTitle")} line={tr("pomodoro.plusLine")} />
       {(["free", "pomo"] as const).map((m) => {
         const on = m === mode;
         return (
@@ -124,6 +131,7 @@ export const PomoModeSwitch = memo(function PomoModeSwitch({ taskId, session, da
           >
             <Text variant="micro" style={{ color: on ? (m === "pomo" ? "#fff" : palette.ink900) : dark ? "rgba(255,255,255,0.75)" : c.textMuted, fontWeight: on ? "800" : "600" }}>
               {m === "free" ? tr("pomodoro.regular") : tr("pomodoro.pomodoro2")}
+              {m === "pomo" && !isPlus ? " ✨" : ""}
             </Text>
           </PressableScale>
         );

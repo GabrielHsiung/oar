@@ -18,7 +18,12 @@ export const SchedulePicker = memo(function SchedulePicker({
   accent,
   from,
   to,
+  lockedKinds = [],
+  onLocked,
 }: {
+  /** 免費版不能選的排程（每週指定幾天、一週幾次＝Plus）；點了呼叫 onLocked */
+  lockedKinds?: string[];
+  onLocked?: () => void;
   value: ScheduleValue;
   onChange: (v: ScheduleValue) => void;
   allowOnce?: boolean;
@@ -41,7 +46,8 @@ export const SchedulePicker = memo(function SchedulePicker({
             emoji={o.emoji}
             on={value.kind === o.kind}
             accent={accent}
-            onPress={() => set(o.kind === "once" && !value.date ? { kind: o.kind, date: todayKey() } : { kind: o.kind })}
+            locked={lockedKinds.includes(o.kind) && value.kind !== o.kind}
+            onPress={() => (lockedKinds.includes(o.kind) && value.kind !== o.kind ? onLocked?.() : set(o.kind === "once" && !value.date ? { kind: o.kind, date: todayKey() } : { kind: o.kind }))}
             style={o.kind === "once" ? styles.full : styles.half}
           />
         ))}

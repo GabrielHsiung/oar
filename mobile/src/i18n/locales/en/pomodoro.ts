@@ -45,4 +45,6 @@ export const pomodoro: Messages["pomodoro"] = {
   youllGetANotificationWhen: "You'll get a notification when time's up, even if the app is in the background. Only focus time counts toward your record; switching between regular and Pomodoro won't reset the timer.",
   useThePomodoroTimer: "Use the Pomodoro timer",
   theresNoTimerRunning: "There's no timer running.",
+  plusTitle: "Pomodoro is a Plus feature",
+  plusLine: "Auto-switching focus and break rounds. The regular timer is free.",
 };

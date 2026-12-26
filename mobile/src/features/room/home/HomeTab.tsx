@@ -45,6 +45,8 @@ import { ACTIVITY_EMOJI, activityText, CHEERS, SYSTEM_ACTIVITIES } from "../labe
 import { CountUp, useFirstAppear } from "../motion";
 import { PhotoStrip } from "./PhotoStrip";
 import { Voyage } from "./Voyage";
+import { usePlan } from "@/features/settings/hooks";
+import { PlusLockedSheet } from "../PlusSheets";
 import { teamLine, TeamRow } from "./TeamRow";
 import { tr, useT } from "@/i18n";
 
@@ -61,6 +63,7 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap, 
 
   const [poke, setPoke] = useState<PokePerson | null>(null);
   const [comments, setComments] = useState<CommentTarget | null>(null);
+
 
   const openPerson = (t: TeamMemberToday) => {
     const today = todayKey();
@@ -168,7 +171,7 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap, 
       <Activities room={room} profiles={profiles} />
 
       <PokeSheet person={poke} onClose={() => setPoke(null)} />
-      <CommentsSheet target={comments} onClose={() => setComments(null)} />
+<CommentsSheet target={comments} onClose={() => setComments(null)} />
     </View>
   );
 });
@@ -182,6 +185,8 @@ const openQuizRoute = (roomId: string, quizId: string) => router.push({ pathname
  * 房主另外有「＋ 出一份小回顧」。都沒有就不出現。
  */
 const QuizCard = memo(function QuizCard({ room, openQuizId, admin }: { room: Room; openQuizId: string | null; admin: boolean }) {
+  const { isPlus } = usePlan();
+  const [quizLock, setQuizLock] = useState(false);
   const { tr } = useT();
   const { c } = useTheme();
   const state = useData(selectState)!;
@@ -220,11 +225,12 @@ const QuizCard = memo(function QuizCard({ room, openQuizId, admin }: { room: Roo
           <ChevronRight size={20} color={c.textFaint} />
         </PressableScale>
       )}
+      <PlusLockedSheet open={quizLock} onClose={() => setQuizLock(false)} title={tr("roomHome.plusQuizTitle")} line={tr("roomHome.plusQuizLine")} />
       {admin && room.status === "active" && (
         <PressableScale
           haptic="light"
           scaleTo={0.98}
-          onPress={() => router.push({ pathname: "/room/[roomId]/quiz/new", params: { roomId: room.id } } as Href)}
+          onPress={() => (isPlus ? router.push({ pathname: "/room/[roomId]/quiz/new", params: { roomId: room.id } } as Href) : setQuizLock(true))}
           style={[styles.card, styles.rowCard, styles.dashed, { borderColor: c.line }]}
           accessibilityLabel={tr("roomHome.makeAQuickRecap")}
         >
