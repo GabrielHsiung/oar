@@ -35,6 +35,7 @@ export const Chip = memo(function Chip({
   accent,
   disabled,
   style,
+  testID,
 }: {
   label: string;
   on: boolean;
@@ -42,6 +43,7 @@ export const Chip = memo(function Chip({
   accent?: string;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 }) {
   useLocale();
   const { c } = useTheme();
@@ -54,6 +56,7 @@ export const Chip = memo(function Chip({
       accessibilityRole="radio"
       accessibilityState={{ selected: on, disabled }}
       accessibilityLabel={label}
+      testID={testID}
       style={[styles.chip, { backgroundColor: on ? a : c.surfaceMuted }, style]}
     >
       <Text variant="callout" style={{ fontWeight: on ? "800" : "600", color: on ? "#fff" : c.text }}>

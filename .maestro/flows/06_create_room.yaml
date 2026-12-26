@@ -1,4 +1,4 @@
-# 建立旅程精靈：4 步（全部用 testID；收鍵盤用 hideKeyboard，不用返回鍵）
+# 建立旅程：單頁（全部用 testID；收鍵盤用 hideKeyboard，不用返回鍵）
 appId: app.paipai.social
 name: 06 建立旅程
 ---
@@ -14,59 +14,32 @@ name: 06 建立旅程
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: 06_create_step1
-- tapOn:
-    id: "create-name"
-- inputText: "Morning Run Club"
-# 收鍵盤：點標題（空白處；不用返回鍵）
-- tapOn:
-    text: "叫什麼.*"
-- waitForAnimationToEnd:
-    timeout: 1500
-- tapOn:
-    id: "create-cover-run"
-- takeScreenshot: 06_create_step1_filled
-- tapOn:
-    id: "create-next"
-- extendedWaitUntil:
-    visible:
-      id: "create-step-2"
-    timeout: 5000
-- waitForAnimationToEnd:
-    timeout: 2000
-- takeScreenshot: 06_create_step2
+# 單頁建房：點範本 → 名稱自動帶入 → 改每天做什麼 → 建立
 - tapOn:
     id: "create-template-run"
 - waitForAnimationToEnd:
     timeout: 1500
-- scrollUntilVisible:
-    element:
-      id: "create-main-title"
-    direction: DOWN
-    timeout: 5000
-    optional: true
+- tapOn:
+    id: "create-name"
+- eraseText: 20
+- inputText: "Morning Run Club"
+- hideKeyboard
 - tapOn:
     id: "create-main-title"
 - eraseText: 30
 - inputText: "Run 3km"
-- takeScreenshot: 06_create_step2_filled
+- hideKeyboard
+- takeScreenshot: 06_create_filled
 - tapOn:
-    id: "create-next"
-- extendedWaitUntil:
-    visible:
-      id: "create-step-3"
-    timeout: 5000
+    id: "create-more"
 - waitForAnimationToEnd:
-    timeout: 2000
-- takeScreenshot: 06_create_step3
-- swipe:
-    direction: UP
-    duration: 500
-- takeScreenshot: 06_create_step3_scrolled
+    timeout: 1500
+- takeScreenshot: 06_create_more
 - tapOn:
     id: "create-submit"
 - extendedWaitUntil:
     visible:
-      id: "create-step-4"
+      id: "create-step-2"
     timeout: 8000
 - waitForAnimationToEnd:
     timeout: 3000

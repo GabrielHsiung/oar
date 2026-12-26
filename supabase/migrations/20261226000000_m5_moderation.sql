@@ -133,7 +133,7 @@ begin
   -- 推播給房主（文字見 send-push/copy.ts 的 report；沒送出前同一間房的檢舉會合併成一則）
   begin
     perform paipai_private.enqueue_push(m.user_id, 'interact', 'report', new.room_id, null,
-        jsonb_build_object('room_name', rname), null, 'report:' || new.room_id)
+        jsonb_build_object('room_name', rname, 'body', '🚩 有內容被檢舉了，去看看要不要隱藏或移出成員。'), null, 'report:' || new.room_id)
       from room_members m
       where m.room_id = new.room_id and m.role = 'admin' and m.user_id <> new.reporter_id;
   exception when others then
