@@ -87,7 +87,7 @@ export const ChatTab = memo(function ChatTab({ room, accent, active }: { room: R
 
   const openInteraction = useCallback((i: Interaction) => {
     const p = i.post;
-    setComments({ kind: p.kind, id: p.id, roomId: p.roomId, userId: p.userId, photo: p.photo?.photo ?? null, caption: p.photo?.caption ?? p.excerpt });
+    setComments({ kind: p.kind, id: p.id, roomId: p.roomId, userId: p.userId, photo: p.photo?.photo ?? null, caption: p.photo?.caption ?? p.excerpt, large: !!p.photo });
   }, []);
 
   const send = useCallback(

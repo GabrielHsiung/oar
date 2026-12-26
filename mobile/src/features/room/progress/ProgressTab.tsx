@@ -300,7 +300,7 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
                 key={p.id}
                 haptic="light"
                 scaleTo={0.97}
-                onPress={() => setComments({ kind: p.kind, id: p.id, roomId: p.roomId, userId: p.userId, photo: p.photo, caption: p.caption })}
+                onPress={() => setComments({ kind: p.kind, id: p.id, roomId: p.roomId, userId: p.userId, photo: p.photo, caption: p.caption, large: true })}
                 accessibilityLabel={tr("roomProgress.photo", { v: p.caption ? tr("roomProgress.captionSuffix", { caption: p.caption }) : "" })}
               >
                 <PhotoImage photoRef={p.photo} recyclingKey={p.id} tone={profiles.get(p.userId)?.avatarTone} style={{ width: cell, height: cell, borderRadius: 10 }} />

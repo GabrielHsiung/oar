@@ -78,7 +78,7 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap, 
   };
 
   const openPost = (post: FeedPost) =>
-    setComments({ kind: post.kind, id: post.id, roomId: post.roomId, userId: post.userId, photo: post.photo, caption: post.caption });
+    setComments({ kind: post.kind, id: post.id, roomId: post.roomId, userId: post.userId, photo: post.photo, caption: post.caption, large: true });
 
   const quizzes = roomQuizzes(state, room.id).filter((q) => !q.closesOn || q.closesOn >= todayKey());
   const openQuiz = quizzes.find((q) => !quizScore(state, q.id).submitted) ?? null;
@@ -93,11 +93,11 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap, 
         <Text variant="callout" style={[styles.h, { fontWeight: "800" }]}>
           {teamLine(team)}
         </Text>
-        <TeamRow team={team} me={me} onPerson={openPerson} onMe={onGoTasks} />
+        <TeamRow team={team} me={me} onPerson={openPerson} onMe={onSnap} />
       </Animated.View>
 
       {tasks && (
-        <Animated.View entering={enter(1)} style={{ marginTop: 18, marginHorizontal: -16 }}>
+        <Animated.View entering={enter(1)} style={{ marginTop: 18 }}>
           {tasks}
         </Animated.View>
       )}
