@@ -50,6 +50,8 @@ export interface CommentTarget {
   userId: ID;
   photo: string | null;
   caption: string;
+  /** 大圖模式（照片牆點進來）：照片放大在最上面、可以捲，下面是表情和留言 */
+  large?: boolean;
 }
 
 const MAX = 300;
@@ -149,11 +151,11 @@ export const CommentsSheet = memo(function CommentsSheet({
       <SheetBase
         open={!!target}
         onClose={onClose}
-        height={Math.round(winH * 0.78)}
+        height={Math.round(winH * (shown?.large ? 0.92 : 0.78))}
         dragArea="handle"
         testID="comments-sheet"
         header={
-          shown ? (
+          shown && !shown.large ? (
             <View
               style={{
                 borderBottomWidth: StyleSheet.hairlineWidth,
@@ -210,6 +212,27 @@ export const CommentsSheet = memo(function CommentsSheet({
             paddingBottom: 16,
           }}
           keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={
+            shown?.large ? (
+              <View style={{ marginBottom: 8 }}>
+                {shown.photo && <PhotoImage photoRef={shown.photo} tone={author?.avatarTone} style={styles.bigPhoto} />}
+                <View style={styles.bigHead}>
+                  <Avatar profile={author} size={28} />
+                  <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
+                    {shown.userId === me ? tr("common.me") : name}
+                  </Text>
+                </View>
+                {!!shown.caption && shown.caption !== "📷" && (
+                  <Text variant="body" style={{ marginTop: 6 }}>
+                    {shown.caption}
+                  </Text>
+                )}
+                <View style={{ marginTop: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line, paddingBottom: 6 }}>
+                  <ReactionBar reactions={reactions} names={names} replies={comments.length} onReact={react} onMore={() => setPicker(true)} onReply={() => undefined} onWho={() => setWho(true)} />
+                </View>
+              </View>
+            ) : undefined
+          }
           ListEmptyComponent={
             <View style={styles.empty}>
               <Mascot mood="wave" size={72} />
@@ -405,6 +428,8 @@ function Composer({
 }
 
 const styles = StyleSheet.create({
+  bigPhoto: { width: "100%", aspectRatio: 1, borderRadius: 16 },
+  bigHead: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12 },
   reactions: { paddingHorizontal: 16, paddingBottom: 6 },
   head: {
     flexDirection: "row",

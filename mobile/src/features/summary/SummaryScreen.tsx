@@ -175,7 +175,7 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
         {photos.length > 0 && (
           <Animated.View entering={enter(3)}>
             <Section title={tr("summary.highlights", { photoCount: summary.photoCount })} />
-            <Collage photos={photos} onOpen={(p) => setComments({ kind: p.kind, id: p.id, roomId: p.roomId, userId: p.userId, photo: p.photo, caption: p.caption })} />
+            <Collage photos={photos} onOpen={(p) => setComments({ kind: p.kind, id: p.id, roomId: p.roomId, userId: p.userId, photo: p.photo, caption: p.caption, large: true })} />
           </Animated.View>
         )}
 
