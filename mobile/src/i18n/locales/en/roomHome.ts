@@ -42,4 +42,6 @@ export const roomHome: Messages["roomHome"] = {
   ofDone: "{done} of {count} done ✨",
   memberA11y: "{name}, {v}{v2}",
   dayStreak: ", {streak}-day streak",
+  plusQuizTitle: "Making recap quizzes is a Plus feature",
+  plusQuizLine: "Owners write questions and everyone answers. Answering quizzes is free.",
 };

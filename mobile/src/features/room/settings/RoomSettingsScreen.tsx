@@ -35,6 +35,7 @@ import { PlusLockedSheet } from "../PlusSheets";
 import { ROOM_THEMES, useRoomColors } from "../theme";
 import { useT } from "@/i18n";
 import { SafetySheet } from "@/features/social/SafetySheet";
+import { usePlan } from "@/features/settings/hooks";
 
 const HOURS = Array.from({ length: 19 }, (_, i) => i + 5); // 05–23
 const MINUTES = [0, 15, 30, 45];
@@ -155,6 +156,9 @@ function Body({ room, accent }: { room: Room; accent: string }) {
   const [previewTheme, setPreviewTheme] = useState<string | null | undefined>(undefined);
   /** 房主點成員旁的「⋯」：移出房間 */
   const [manage, setManage] = useState<{ userId: string; name: string } | null>(null);
+  const { isPlus } = usePlan();
+  /** 公開房、自訂封面照片＝Plus */
+  const [lock, setLock] = useState<"public" | "photo" | null>(null);
 
   const run = (r: { ok: boolean; error?: string }, msg: string) => {
     if (!r.ok) {
@@ -170,6 +174,7 @@ function Body({ room, accent }: { room: Room; accent: string }) {
   const setPrefs = (patch: Partial<NotifyPrefs>, msg: string) => run(actions.setNotifyPrefs(room.id, patch), msg);
 
   const pickPhoto = async () => {
+    if (!isPlus) return setLock("photo");
     const uri = await pickCoverPhoto();
     if (!uri) return;
     const ref = await savePendingPhoto(uri, room.id).catch(() => null);
@@ -223,7 +228,11 @@ function Body({ room, accent }: { room: Room; accent: string }) {
               <Row
                 title={tr("roomSettings.publicRoom")}
                 value={room.visibility === "public" ? tr("roomSettings.anyoneCanRequestToJoin") : tr("roomSettings.inviteCodeOnly")}
-                onPress={() => run(actions.updateRoomSettings(room.id, { visibility: room.visibility === "public" ? "private" : "public" }), room.visibility === "public" ? tr("roomSettings.nowInviteCodeOnly") : tr("roomSettings.publicNowOthersCanRequest"))}
+                onPress={() =>
+                  room.visibility !== "public" && !isPlus
+                    ? setLock("public")
+                    : run(actions.updateRoomSettings(room.id, { visibility: room.visibility === "public" ? "private" : "public" }), room.visibility === "public" ? tr("roomSettings.nowInviteCodeOnly") : tr("roomSettings.publicNowOthersCanRequest"))
+                }
                 right={<Toggle on={room.visibility === "public"} accent={accent} />}
               />
             </Group>
@@ -439,6 +448,12 @@ function Body({ room, accent }: { room: Room; accent: string }) {
         </View>
       </Sheet>
 
+      <PlusLockedSheet
+        open={!!lock}
+        onClose={() => setLock(null)}
+        title={lock === "public" ? tr("roomSettings.plusPublicTitle") : tr("roomSettings.plusPhotoTitle")}
+        line={lock === "public" ? tr("roomSettings.plusPublicLine") : tr("roomSettings.plusPhotoLine")}
+      />
       <PlusLockedSheet
         open={plusOpen}
         onClose={() => {

@@ -25,18 +25,6 @@ name: 13 返回鍵
 - assertVisible:
     id: "create-step-1"
 - takeScreenshot: 13_back_keyboard_closed
-- tapOn:
-    id: "create-next"
-- extendedWaitUntil:
-    visible:
-      id: "create-step-2"
-    timeout: 5000
-- pressKey: back
-- waitForAnimationToEnd:
-    timeout: 1500
-- assertVisible:
-    id: "create-step-1"
-- takeScreenshot: 13_back_wizard_prev_step
 - pressKey: back
 - waitForAnimationToEnd:
     timeout: 1500

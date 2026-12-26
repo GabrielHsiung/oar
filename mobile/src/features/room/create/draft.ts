@@ -77,7 +77,7 @@ export const TEMPLATES: { id: string; label: string; emoji: string; line: string
     label: tr("common.custom"),
     emoji: "✨",
     line: tr("roomCreate.decideForYourselvesWhatTo"),
-    apply: { cover: "boat", mainTitle: "", mainKind: "check", daily: "1", goalMode: "none", goalTarget: "", period: 30 },
+    apply: { cover: "boat", mainTitle: "", mainKind: "check", daily: "1", goalMode: "per_member", goalTarget: "", period: 30 },
   },
 ]);
 
@@ -99,7 +99,8 @@ export function emptyDraft(): RoomDraft {
     unit: tr("roomCreate.chapters"),
     daily: "1",
     milestones: ["", "", ""],
-    goalMode: "none",
+    // 預設：每個人各自打卡、30 天（船會依大家的打卡往前）
+    goalMode: "per_member",
     goalTarget: "",
     period: 30,
     endDate: addDays(todayKey(), 29),
@@ -139,21 +140,24 @@ export function unitOf(d: RoomDraft): string {
 const positive = (v: string) => v.trim() !== "" && Number.isFinite(Number(v)) && Number(v) > 0;
 
 /** 每一步能不能往下（回傳要提示的一句話；null＝可以） */
-export function stepProblem(step: number, d: RoomDraft): string | null {
-  if (step === 0) {
-    if (!d.name.trim()) return tr("roomCreate.giveYourJourneyAName");
-  }
-  if (step === 1) {
-    if (!d.mainTitle.trim()) return tr("roomCreate.nameTheMainTask");
-    if (d.mainKind === "quantity" && !d.unit.trim()) return tr("roomCreate.amountsNeedAUnitLike");
-    if (d.mainKind === "checklist" && cleanMilestones(d).length === 0) return tr("roomCreate.writeAtLeastOneMilestone");
-  }
-  if (step === 2) {
-    if (needsDaily(d) && !positive(d.daily)) return tr("roomCreate.theDailyGoalNeedsTo");
-    if (needsGoalTarget(d) && !positive(d.goalTarget)) return tr("roomCreate.theSharedGoalNeedsTo");
-    if (d.mainKind === "checklist" && d.goalMode !== "total" && d.goalMode !== "none") return tr("roomCreate.milestoneChecklistsWorkBestWith");
-  }
+/** 能不能建立（回傳要提示的一句話；null＝可以）。單頁建房：只有名稱一定要填，每天做什麼沒填就用名稱 */
+export function stepProblem(_step: number, d: RoomDraft): string | null {
+  if (!d.name.trim()) return tr("roomCreate.giveYourJourneyAName");
+  if (d.mainKind === "quantity" && !d.unit.trim()) return tr("roomCreate.amountsNeedAUnitLike");
+  if (d.mainKind === "checklist" && cleanMilestones(d).length === 0) return tr("roomCreate.writeAtLeastOneMilestone");
+  if (needsDaily(d) && !positive(d.daily)) return tr("roomCreate.theDailyGoalNeedsTo");
+  if (needsGoalTarget(d) && d.goalTarget.trim() !== "" && !positive(d.goalTarget)) return tr("roomCreate.theSharedGoalNeedsTo");
+  if (d.mainKind === "checklist" && d.goalMode !== "total" && d.goalMode !== "none") return tr("roomCreate.milestoneChecklistsWorkBestWith");
   return null;
+}
+
+/** 目標沒填時自動算：每人目標＝天數×每天；共同目標＝再乘 4 人（沒結束日期以 30 天算） */
+function autoGoal(d: RoomDraft, days: number | null): number {
+  const n = days ?? 30;
+  const daily = needsDaily(d) ? Number(d.daily) || 1 : 1;
+  const per = d.mainKind === "time" ? (n * daily) / 60 : n * daily;
+  const v = d.goalMode === "total" ? per * 4 : per;
+  return Math.max(1, Math.round(v));
 }
 
 export function toCreateInput(d: RoomDraft): CreateRoomInput {
@@ -161,7 +165,7 @@ export function toCreateInput(d: RoomDraft): CreateRoomInput {
   const end = draftEnd(d, start);
   const unit = unitOf(d);
   const counts = d.goalMode !== "none";
-  const title = d.mainTitle.trim();
+  const title = d.mainTitle.trim() || d.name.trim();
   const milestones = cleanMilestones(d);
   const main: NewTaskInput =
     d.mainKind === "checklist"
@@ -169,16 +173,18 @@ export function toCreateInput(d: RoomDraft): CreateRoomInput {
       : d.mainKind === "check"
         ? { title, trackingType: "quantity", targetValue: 1, targetPeriod: "daily", unit: "次" /* i18n-exempt: stored value */, countsTowardRoom: counts, simpleCheck: true }
         : { title, trackingType: d.mainKind, targetValue: Number(d.daily), targetPeriod: "daily", unit, countsTowardRoom: counts };
+  const days = end ? Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86400000) + 1 : null;
+  const target = d.goalTarget.trim() ? Number(d.goalTarget) : autoGoal(d, days);
   const goalType = d.mainKind === "time" ? "time" : d.mainKind === "check" ? "count" : d.mainKind === "checklist" ? "checklist" : "quantity";
   const goalTarget =
     d.mainKind === "checklist"
       ? milestones.length
       : needsGoalTarget(d)
         ? d.mainKind === "time"
-          ? Math.round(Number(d.goalTarget) * 60)
-          : Number(d.goalTarget)
+          ? Math.round(target * 60)
+          : target
         : 1;
-  const days = end ? Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86400000) + 1 : null;
+
   return {
     name: d.name.trim().slice(0, NAME_MAX),
     description: "",

@@ -54,7 +54,9 @@ export const en: CoreMessages = {
       { emoji: "🌌", title: "Special room themes", detail: "Aurora, cherry blossoms, starry night… a whole new look for your room" },
       { emoji: "🖼️", title: "My photo frame", detail: "Polaroid, film, gold leaf… friends see it on every photo you share" },
       { emoji: "✨", title: "Special reactions & avatar rings", detail: "Exclusive reactions and avatar rings (coming soon)" },
-      { emoji: "🛠️", title: "Advanced settings", detail: "Finer control over timers, plans and recaps (coming soon)" },
+      { emoji: "🍅", title: "Pomodoro & recap quizzes", detail: "Focus rounds with auto breaks, and quizzes for your room" },
+      { emoji: "🗓️", title: "Flexible plans", detail: "Different tasks on different days, custom units and milestone checklists" },
+      { emoji: "🌍", title: "Public rooms & photo covers", detail: "Open your room to people who want to join, and use your own photo as the cover" },
     ],
   },
   frames: {

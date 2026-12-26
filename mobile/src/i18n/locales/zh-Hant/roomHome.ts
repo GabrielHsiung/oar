@@ -41,4 +41,6 @@ export const roomHome = {
   ofDone: "{count} 人裡 {done} 人完成了 ✨",
   memberA11y: "{name}，{v}{v2}",
   dayStreak: "，連續 {streak} 天",
+  plusQuizTitle: "出回顧小測驗是 Plus 功能",
+  plusQuizLine: "房主出題、大家作答看結果。回答別人出的題目免費。",
 };

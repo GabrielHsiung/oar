@@ -11,10 +11,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, Keyboard, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router, type Href } from "expo-router";
 import { Image } from "expo-image";
-import Animated, { FadeIn, FadeInRight, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 import { KeyboardAwareScrollView, KeyboardStickyView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check, ChevronLeft, ImagePlus, X } from "lucide-react-native";
+import { Check, ImagePlus, X } from "lucide-react-native";
 import { addDays, todayKey } from "@paipai/core/dates";
 import { canJoinAnotherRoom } from "@paipai/core/plans";
 import { getRoom } from "@paipai/core/selectors";
@@ -23,7 +23,7 @@ import { selectState, useActions, useData } from "@/data/store";
 import { haptics } from "@/lib/haptics";
 import { savePendingPhoto } from "@/lib/photos";
 import { palette, radii, shadow, useTheme } from "@/theme";
-import { spring, springOrTiming } from "@/theme/motion";
+import { spring } from "@/theme/motion";
 import { Button } from "@/ui/Button";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
@@ -37,21 +37,13 @@ import { GOAL_MODE_INFO } from "../labels";
 import { Confetti } from "../motion";
 import { isRoomLimitError, RoomLimitSheet } from "../PlusSheets";
 import { clearDraft, emptyDraft, hasInput, loadDraft, MAIN_KINDS, NAME_MAX, needsDaily, needsGoalTarget, saveDraft, stepProblem, TEMPLATES, toCreateInput, unitOf, type RoomDraft } from "./draft";
-import { localized, tr, useT } from "@/i18n";
+import { useT } from "@/i18n";
+import { usePlan } from "@/features/settings/hooks";
+import { PlusLockedSheet } from "../PlusSheets";
 
-const STEP_TITLES = localized(() => [tr("roomCreate.whatsItCalled"), tr("roomCreate.whatAreYouDoingTogether"), tr("roomCreate.goalTimeframe"), tr("roomCreate.done")]);
+/** 單頁建房：0＝填寫（名稱＋每天做什麼，其他收在「更多設定」），1＝完成 */
+const DONE = 1;
 const MODES: GoalMode[] = ["total", "per_member", "individual", "none"];
-
-function Dot({ on, done, accent }: { on: boolean; done: boolean; accent: string }) {
-  const { c } = useTheme();
-  const reduce = useReducedMotion();
-  const w = useSharedValue(on ? 26 : 8);
-  useEffect(() => {
-    w.value = springOrTiming(on ? 26 : 8, spring.snappy, reduce);
-  }, [on, reduce, w]);
-  const style = useAnimatedStyle(() => ({ width: w.value }));
-  return <Animated.View style={[styles.dot, { backgroundColor: on || done ? accent : c.line }, style]} />;
-}
 
 export function CreateRoomWizard() {
   const { tr } = useT();
@@ -87,26 +79,16 @@ export function CreateRoomWizard() {
     else router.replace("/rooms" as Href);
   };
   const tryClose = () => {
-    if (step < 3 && hasInput(d)) setQuit(true);
+    if (step < DONE && hasInput(d)) setQuit(true);
     else close();
   };
-  const back = () => {
-    if (step === 0 || step === 3) return tryClose();
-    haptics.select();
-    setStep((s) => s - 1);
-  };
+  const back = () => tryClose();
 
   // Android 返回鍵（鍵盤開著時系統會先收鍵盤，不會進到這裡）：第 2、3 步＝上一步；第 1 步有輸入＝先問要不要離開；
   // 面板開著時由面板自己的 Modal 處理；其他交給導覽（關掉這個 modal，回到底下的分頁）
   const backRef = useRef<() => boolean>(() => false);
   backRef.current = () => {
     if (quit || limit) return false;
-    if (step === 1 || step === 2) {
-      Keyboard.dismiss();
-      haptics.select();
-      setStep((s) => s - 1);
-      return true;
-    }
     if (step === 0 && hasInput(d)) {
       Keyboard.dismiss();
       setQuit(true);
@@ -145,7 +127,7 @@ export function CreateRoomWizard() {
     setBusy(false);
     haptics.success();
     setTimeout(() => haptics.heavy(), 300);
-    setStep(3);
+    setStep(DONE);
   };
 
   const next = () => {
@@ -155,8 +137,7 @@ export function CreateRoomWizard() {
       return;
     }
     haptics.select();
-    if (step === 2) void create();
-    else setStep((s) => s + 1);
+    void create();
   };
 
   const goRoom = () => {
@@ -167,37 +148,22 @@ export function CreateRoomWizard() {
   return (
     <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 4 }]} testID={`create-step-${step + 1}`}>
       <View style={styles.top}>
-        <PressableScale haptic="light" onPress={back} testID={step === 0 || step === 3 ? "create-close" : "create-back"} accessibilityLabel={step === 0 || step === 3 ? tr("common.off") : tr("roomCreate.back")} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
-          {step === 0 || step === 3 ? <X size={22} color={c.text} /> : <ChevronLeft size={24} color={c.text} />}
+        <PressableScale haptic="light" onPress={back} testID="create-close" accessibilityLabel={tr("common.off")} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
+          <X size={22} color={c.text} />
         </PressableScale>
-        <View style={styles.dots} accessibilityLabel={tr("roomCreate.stepOf4", { v: step + 1 })}>
-          {[0, 1, 2, 3].map((i) => (
-            <Dot key={i} on={i === step} done={i < step} accent={accent} />
-          ))}
-        </View>
-        {step > 0 && step < 3 ? (
-          <PressableScale haptic="light" onPress={tryClose} testID="create-close" accessibilityLabel={tr("common.off")} style={[styles.round, { backgroundColor: c.surface }, shadow("press", c.shadow)]}>
-            <X size={22} color={c.text} />
-          </PressableScale>
-        ) : (
-          <View style={{ width: 40 }} />
-        )}
+        <View style={{ width: 40 }} />
       </View>
 
-      {step < 3 ? (
+      {step < DONE ? (
         <>
           <KeyboardAwareScrollView ref={scrollRef} bottomOffset={96} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
-            <Animated.View key={step} entering={FadeInRight.duration(240)}>
-              <Text variant="title" style={{ marginTop: 8 }} accessibilityRole="header">
-                {STEP_TITLES[step]}
-              </Text>
-              {step === 0 && <StepName d={d} set={set} accent={accent} />}
-              {step === 1 && <StepWhat d={d} set={set} accent={accent} />}
-              {step === 2 && <StepGoal d={d} set={set} accent={accent} />}
-            </Animated.View>
+            <Text variant="title" style={{ marginTop: 8 }} accessibilityRole="header">
+              {tr("roomCreate.newJourney")}
+            </Text>
+            <StepQuick d={d} set={set} accent={accent} />
           </KeyboardAwareScrollView>
           <KeyboardStickyView offset={{ opened: insets.bottom }} style={[styles.footer, { paddingBottom: insets.bottom + 12, backgroundColor: c.bg }]}>
-            <Button title={step === 2 ? tr("roomCreate.createJourney") : tr("roomCreate.next")} onPress={next} busy={busy} testID={step === 2 ? "create-submit" : "create-next"} />
+            <Button title={tr("roomCreate.createJourney")} onPress={next} busy={busy} testID="create-submit" />
           </KeyboardStickyView>
         </>
       ) : (
@@ -228,13 +194,70 @@ const COVER_COLS = 3;
 const COVER_GAP = 10;
 const PAGE_PAD = 20;
 
+/** 單頁：名稱＋範本＋每天做什麼；計算方式、目標、期間、封面收在「更多設定」 */
+function StepQuick({ d, set, accent }: StepProps) {
+  const { tr } = useT();
+  const { c } = useTheme();
+  const [more, setMore] = useState(false);
+  return (
+    <View>
+      <Text variant="callout" color="textMuted" style={{ marginTop: 4 }}>
+        {tr("roomCreate.quickHint")}
+      </Text>
+      <View style={styles.chips}>
+        {TEMPLATES.map((t) => (
+          <Chip
+            key={t.id}
+            label={`${t.emoji} ${t.label}`}
+            on={d.template === t.id}
+            accent={accent}
+            onPress={() =>
+              set({
+                template: t.id,
+                ...t.apply,
+                // 名稱還沒填 → 先帶範本名稱（自訂不帶）
+                name: d.name.trim() || t.id === "custom" ? d.name : t.label,
+                cover: d.coverUri ? d.cover : (t.apply.cover ?? d.cover),
+              })
+            }
+            testID={`create-template-${t.id}`}
+          />
+        ))}
+      </View>
+      <SectionLabel style={{ marginTop: 22 }}>{tr("roomCreate.journeyName")}</SectionLabel>
+      <Field value={d.name} onChangeText={(name) => set({ name })} placeholder={tr("roomCreate.eGBibleStudyGroup")} maxLength={NAME_MAX} counter={d.name.length} big returnKeyType="done" accessibilityLabel={tr("roomCreate.journeyName")} testID="create-name" />
+      <SectionLabel>{tr("roomCreate.whatEveryDay")}</SectionLabel>
+      <Field value={d.mainTitle} onChangeText={(mainTitle) => set({ mainTitle })} placeholder={tr("roomCreate.eGDailyBibleReading")} maxLength={60} accessibilityLabel={tr("roomCreate.mainTaskName")} testID="create-main-title" />
+      <Text variant="caption" color="textMuted" style={{ marginTop: 8 }}>
+        {tr("roomCreate.defaultsLine", { days: d.period === "open" ? "∞" : d.period === "custom" ? "…" : d.period })}
+      </Text>
+
+      <PressableScale haptic="select" onPress={() => setMore((v) => !v)} style={[styles.moreRow, { borderColor: c.line }]} accessibilityRole="button" accessibilityState={{ expanded: more }} testID="create-more">
+        <Text variant="callout" style={{ color: accent, fontWeight: "700" }}>
+          {more ? tr("roomCreate.lessSettings") : tr("roomCreate.moreSettings")}
+        </Text>
+      </PressableScale>
+      {more && (
+        <Animated.View entering={FadeIn.duration(200)}>
+          <StepWhat d={d} set={set} accent={accent} />
+          <StepGoal d={d} set={set} accent={accent} />
+          <StepName d={d} set={set} accent={accent} />
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
 function StepName({ d, set, accent }: StepProps) {
   const { tr } = useT();
   const { c } = useTheme();
   const { width } = useWindowDimensions();
   const tileW = Math.floor((width - PAGE_PAD * 2 - COVER_GAP * (COVER_COLS - 1)) / COVER_COLS);
   const tileH = Math.round(tileW / 1.4);
+  const { isPlus } = usePlan();
+  const [lock, setLock] = useState(false);
   const pick = async () => {
+    if (!isPlus) return setLock(true);
     const uri = await pickCoverPhoto();
     if (uri) {
       haptics.light();
@@ -243,13 +266,8 @@ function StepName({ d, set, accent }: StepProps) {
   };
   return (
     <View>
-      <Text variant="callout" color="textMuted" style={{ marginTop: 4 }}>
-        {tr("roomCreate.pickANameEveryoneWill")}
-      </Text>
-      <View style={{ marginTop: 16 }}>
-        <Field value={d.name} onChangeText={(name) => set({ name })} placeholder={tr("roomCreate.eGBibleStudyGroup")} maxLength={NAME_MAX} counter={d.name.length} big autoFocus={!d.name} returnKeyType="done" accessibilityLabel={tr("roomCreate.journeyName")} testID="create-name" />
-      </View>
-      <SectionLabel style={{ marginTop: 28 }}>{tr("roomCreate.cover")}</SectionLabel>
+      <PlusLockedSheet open={lock} onClose={() => setLock(false)} title={tr("roomSettings.plusPhotoTitle")} line={tr("roomSettings.plusPhotoLine")} />
+      <SectionLabel>{tr("roomCreate.cover")}</SectionLabel>
       <View style={styles.covers}>
         {COVER_KEYS.map((k: CoverKey) => {
           const on = !d.coverUri && d.cover === k;
@@ -280,33 +298,19 @@ function StepName({ d, set, accent }: StepProps) {
   );
 }
 
+/** 數量（自訂單位）和里程碑清單是 Plus；打勾和計時免費 */
+const PLUS_KINDS: string[] = ["quantity", "checklist"];
+
 function StepWhat({ d, set, accent }: StepProps) {
   const { tr } = useT();
   const { c } = useTheme();
+  const { isPlus } = usePlan();
+  const [locked, setLocked] = useState(false);
   return (
     <View>
-      <Text variant="callout" color="textMuted" style={{ marginTop: 4 }}>
-        {tr("roomCreate.pickATemplateYouCan")}
-      </Text>
-      <View style={styles.templates}>
-        {TEMPLATES.map((t) => (
-          <OptionCard
-            key={t.id}
-            title={t.label}
-            hint={t.line}
-            emoji={t.emoji}
-            on={d.template === t.id}
-            accent={accent}
-            onPress={() => set({ template: t.id, ...t.apply, cover: d.coverUri ? d.cover : (t.apply.cover ?? d.cover) })}
-            testID={`create-template-${t.id}`}
-            style={t.id === "custom" ? { width: "100%" } : styles.half}
-          />
-        ))}
-      </View>
-      {d.template && (
-        <Animated.View entering={FadeIn.duration(200)}>
-          <SectionLabel style={{ marginTop: 26 }}>{tr("roomCreate.mainTask")}</SectionLabel>
-          <Field value={d.mainTitle} onChangeText={(mainTitle) => set({ mainTitle })} placeholder={tr("roomCreate.eGDailyBibleReading")} maxLength={60} accessibilityLabel={tr("roomCreate.mainTaskName")} testID="create-main-title" />
+      <PlusLockedSheet open={locked} onClose={() => setLocked(false)} title={tr("roomCreate.plusKindTitle")} line={tr("roomCreate.plusKindLine")} />
+      {(
+        <Animated.View>
           <SectionLabel>{tr("roomCreate.howItsCounted")}</SectionLabel>
           <View style={styles.templates}>
             {MAIN_KINDS.map((k) => (
@@ -317,8 +321,11 @@ function StepWhat({ d, set, accent }: StepProps) {
                 emoji={k.emoji}
                 on={d.mainKind === k.kind}
                 accent={accent}
+                locked={PLUS_KINDS.includes(k.kind) && !isPlus}
                 onPress={() =>
-                  set({
+                  PLUS_KINDS.includes(k.kind) && !isPlus
+                    ? setLocked(true)
+                    : set({
                     mainKind: k.kind,
                     daily: k.kind === "time" ? "30" : k.kind === "quantity" ? "1" : "1",
                     goalMode: k.kind === "checklist" ? "total" : d.goalMode,
@@ -390,7 +397,7 @@ function StepGoal({ d, set, accent }: StepProps) {
           <SectionLabel>{d.goalMode === "per_member" ? tr("roomCreate.goalPerPerson") : tr("roomCreate.sharedGoal")}</SectionLabel>
           <View style={styles.inline}>
             <View style={{ width: 120 }}>
-              <Field value={d.goalTarget} onChangeText={(v) => set({ goalTarget: v.replace(/[^0-9.]/g, "") })} keyboardType="decimal-pad" placeholder="0" style={{ textAlign: "center", fontWeight: "800", fontSize: 20 }} accessibilityLabel={tr("roomCreate.goal")} />
+              <Field value={d.goalTarget} onChangeText={(v) => set({ goalTarget: v.replace(/[^0-9.]/g, "") })} keyboardType="decimal-pad" placeholder={tr("roomCreate.goalAuto")} style={{ textAlign: "center", fontWeight: "800", fontSize: 20 }} accessibilityLabel={tr("roomCreate.goal")} />
             </View>
             <Text variant="bodyStrong" color="textMuted">
               {d.mainKind === "time" ? tr("common.hr") : unit}
@@ -492,6 +499,7 @@ function StepDone({ roomName, code, cover, photo, onShare, onEnter }: { roomName
 }
 
 const styles = StyleSheet.create({
+  moreRow: { marginTop: 22, paddingVertical: 14, alignItems: "center", borderRadius: 14, borderWidth: 1, borderStyle: "dashed" },
   root: { flex: 1 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, height: 52 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },

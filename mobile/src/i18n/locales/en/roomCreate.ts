@@ -84,4 +84,13 @@ export const roomCreate: Messages["roomCreate"] = {
   milestonesWellPushForwardTogether: "Milestones we'll push forward together.",
   daysOfTogether: "{days} days of “{title}” together",
   together: "“{title}” together",
+  newJourney: "Start a new journey",
+  quickHint: "Just a name and you're off — you can change the rest later",
+  whatEveryDay: "What will you do each day?",
+  defaultsLine: "Default: one photo a day counts as done, {days} days, and the boat moves as everyone checks in",
+  moreSettings: "More settings (counting, goal, length, cover)",
+  lessSettings: "Hide more settings",
+  plusKindTitle: "This is a Paipai Plus counting option",
+  plusKindLine: "Custom units (pages, chapters, km…) and milestone checklists are Plus. Check-offs and timers are free.",
+  goalAuto: "Auto",
 };

@@ -212,4 +212,6 @@ export const roomTasks = {
   addedOn: "{where}多了「{title}」",
   addedTitlePrivate: "加好了「{title}」（只有你看得到）",
   addedOnPrivate: "{where}多了「{title}」（只有你看得到）",
+  plusScheduleTitle: "每週不同天的任務是 Plus 功能",
+  plusScheduleLine: "像「週一三五跑步、週二四重訓」這種排法要 Plus。每天、平日、只做一次免費就能用。",
 };

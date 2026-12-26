@@ -83,4 +83,13 @@ export const roomCreate = {
   milestonesWellPushForwardTogether: "大家一起推進的里程碑。",
   daysOfTogether: "{days} 天一起「{title}」",
   together: "一起「{title}」",
+  newJourney: "開一段新旅程",
+  quickHint: "填名字就能出發，其他之後都能改",
+  whatEveryDay: "每天要做什麼？",
+  defaultsLine: "預設：每天拍一張就算完成，{days} 天，船會跟著大家的打卡往前划",
+  moreSettings: "更多設定（計算方式、目標、天數、封面）",
+  lessSettings: "收起更多設定",
+  plusKindTitle: "這是拍拍 Plus 的進階計算方式",
+  plusKindLine: "自訂單位（頁、章、公里…）和里程碑清單是 Plus 才有。打勾和計時免費就能用。",
+  goalAuto: "自動",
 };

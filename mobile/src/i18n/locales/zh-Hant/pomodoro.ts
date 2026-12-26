@@ -43,4 +43,6 @@ export const pomodoro = {
   youllGetANotificationWhen: "時間到會跳通知（App 在背景也會）。只有專注時間會算進紀錄；切換一般／番茄不會重新計時。",
   useThePomodoroTimer: "用番茄鐘計時",
   theresNoTimerRunning: "沒有進行中的計時。",
+  plusTitle: "番茄鐘是 Plus 功能",
+  plusLine: "專注 25 分鐘、休息 5 分鐘自動輪替。一般計時免費就能用。",
 };

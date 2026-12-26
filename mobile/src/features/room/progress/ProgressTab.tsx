@@ -25,7 +25,6 @@ import { Avatar } from "@/ui/Avatar";
 import { PressableScale } from "@/ui/PressableScale";
 import { Text } from "@/ui/Text";
 import { CountUp } from "../motion";
-import { SegmentedTabs } from "../SegmentedTabs";
 import { DAY_NAMES } from "../tasks/schedule";
 import { JournalSheet } from "./JournalSheet";
 import { RecapEntry } from "@/features/recap/RecapEntry";
@@ -122,12 +121,12 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
     return out;
   }, [state, room.id, me, last, room.startDate]);
 
-  const [seg, setSeg] = useState<"room" | "mine">("room");
   const hidden = hiddenUsers(state);
   const journal = visibleJournal(state, room.id).filter((j) => !hidden.has(j.userId));
   // 只列「寫了字」的心得：只有照片（內容是 📷）的已經在下面的照片牆，不在這裡重複出現一張相機圖示
   const written = journal.filter((j) => j.content.trim() && j.content !== "📷");
-  const shownJournal = seg === "room" ? written.filter((j) => j.visibility === "room") : written.filter((j) => j.userId === me && j.visibility === "private");
+  // 私人心得、「今天的小問題」已拿掉：只列分享到房間的心得（舊的私人心得還在資料裡，只是不再列出）
+  const shownJournal = written.filter((j) => j.visibility === "room");
   const photos = useMemo(() => snapFeed(state, room.id).slice(0, 30), [state, room.id]);
   const [journalOpen, setJournalOpen] = useState<{ entry: JournalEntry | null } | null>(null);
   const [comments, setComments] = useState<CommentTarget | null>(null);
@@ -246,37 +245,12 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
         </View>
       )}
 
-      {room.status === "active" && (
-        <PressableScale haptic="light" scaleTo={0.98} onPress={() => setJournalOpen({ entry: null })} style={[styles.card, { backgroundColor: palette.sun100 }]} accessibilityLabel={tr("roomProgress.writeAJournalEntry", { promptFor: promptFor(today) })}>
-          <Text variant="micro" style={{ color: palette.sun700 }}>
-            {tr("roomProgress.todaysLittleQuestion")}
-          </Text>
-          <Text variant="headline" style={{ marginTop: 4 }}>
-            {promptFor(today)}
-          </Text>
-          <Text variant="caption" color="textMuted" style={{ marginTop: 6 }}>
-            {tr("roomProgress.tapToWriteAFew")}
-          </Text>
-        </PressableScale>
+      {shownJournal.length > 0 && (
+        <Text variant="section" style={{ paddingHorizontal: 20, marginTop: 22 }}>
+          {tr("roomProgress.sharedInRoom")}
+        </Text>
       )}
-
-      <View style={{ paddingHorizontal: 16, marginTop: 18 }}>
-        <SegmentedTabs
-          tabs={[
-            { key: "room", label: tr("roomProgress.sharedInRoom") },
-            { key: "mine", label: tr("roomProgress.justMine") },
-          ]}
-          value={seg}
-          onChange={setSeg}
-          accent={accent}
-        />
-      </View>
       <View style={{ paddingHorizontal: 16, gap: 10, marginTop: 12 }}>
-        {shownJournal.length === 0 && (
-          <Text variant="callout" color="textMuted" align="center" style={{ paddingVertical: 16 }}>
-            {seg === "room" ? tr("roomProgress.noOneHasSharedA") : tr("roomProgress.onlyYouCanSeeThe")}
-          </Text>
-        )}
         {shownJournal.slice(0, 20).map((j) => {
           const p = profiles.get(j.userId);
           return (

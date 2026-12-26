@@ -29,6 +29,8 @@ import { SegmentedTabs } from "../SegmentedTabs";
 import { SchedulePicker } from "./SchedulePicker";
 import { DEFAULT_SCHEDULE, scheduleFromTask, scheduleToInput, scheduleValid, scheduleWords, shortDate, type ScheduleValue } from "./schedule";
 import { localized, tr, useT } from "@/i18n";
+import { usePlan } from "@/features/settings/hooks";
+import { PlusLockedSheet } from "../PlusSheets";
 
 type FormKind = TrackingType | "check";
 const KINDS: { kind: FormKind; label: string; hint: string; emoji: string }[] = localized(() => [
@@ -97,6 +99,8 @@ export const TaskFormSheet = memo(function TaskFormSheet({
   const [items, setItems] = useState<string[]>([]);
   const [itemDraft, setItemDraft] = useState("");
   const [touched, setTouched] = useState(false);
+  const { isPlus } = usePlan();
+  const [plusLock, setPlusLock] = useState(false);
 
   // 每次打開都從頭（編輯：帶入那個任務）
   useEffect(() => {
@@ -379,7 +383,10 @@ export const TaskFormSheet = memo(function TaskFormSheet({
               accent={accent}
               from={room.startDate}
               to={room.endDate ?? undefined}
+              lockedKinds={isPlus ? [] : ["days", "perWeek"]}
+              onLocked={() => setPlusLock(true)}
             />
+            <PlusLockedSheet open={plusLock} onClose={() => setPlusLock(false)} title={tr("roomTasks.plusScheduleTitle")} line={tr("roomTasks.plusScheduleLine")} />
           </>
         )}
 

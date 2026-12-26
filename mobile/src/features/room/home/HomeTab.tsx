@@ -2,7 +2,7 @@
  * 房間首頁段（RN-UX §6.2）上→下：今天團隊、照片（橫捲不自動播）、共同進度、初衷、回顧／小測驗（原生 /room/[id]/quiz/…）、動態。
  * 每個區塊沒有內容時就不出現（照片沒有→一張「拍第一張」細卡）。
  */
-import { memo, useEffect, useMemo, useState } from "react";
+import { type ReactNode, memo, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { router, type Href } from "expo-router";
 import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
@@ -45,10 +45,12 @@ import { ACTIVITY_EMOJI, activityText, CHEERS, SYSTEM_ACTIVITIES } from "../labe
 import { CountUp, useFirstAppear } from "../motion";
 import { PhotoStrip } from "./PhotoStrip";
 import { Voyage } from "./Voyage";
+import { usePlan } from "@/features/settings/hooks";
+import { PlusLockedSheet } from "../PlusSheets";
 import { teamLine, TeamRow } from "./TeamRow";
 import { tr, useT } from "@/i18n";
 
-export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap }: { room: Room; accent: string; onGoTasks: () => void; onSnap: () => void }) {
+export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap, tasks }: { room: Room; accent: string; onGoTasks: () => void; onSnap: () => void; /** 今天的任務（原本的「任務」分頁，併進首頁） */ tasks?: ReactNode }) {
   const { tr } = useT();
   const { c } = useTheme();
   const state = useData(selectState)!;
@@ -61,6 +63,7 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap }
 
   const [poke, setPoke] = useState<PokePerson | null>(null);
   const [comments, setComments] = useState<CommentTarget | null>(null);
+
 
   const openPerson = (t: TeamMemberToday) => {
     const today = todayKey();
@@ -92,6 +95,12 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap }
         </Text>
         <TeamRow team={team} me={me} onPerson={openPerson} onMe={onGoTasks} />
       </Animated.View>
+
+      {tasks && (
+        <Animated.View entering={enter(1)} style={{ marginTop: 18, marginHorizontal: -16 }}>
+          {tasks}
+        </Animated.View>
+      )}
 
       <Animated.View entering={enter(1)} style={{ marginTop: 22 }}>
         <Text variant="section" style={styles.h}>
@@ -162,7 +171,7 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap }
       <Activities room={room} profiles={profiles} />
 
       <PokeSheet person={poke} onClose={() => setPoke(null)} />
-      <CommentsSheet target={comments} onClose={() => setComments(null)} />
+<CommentsSheet target={comments} onClose={() => setComments(null)} />
     </View>
   );
 });
@@ -176,6 +185,8 @@ const openQuizRoute = (roomId: string, quizId: string) => router.push({ pathname
  * 房主另外有「＋ 出一份小回顧」。都沒有就不出現。
  */
 const QuizCard = memo(function QuizCard({ room, openQuizId, admin }: { room: Room; openQuizId: string | null; admin: boolean }) {
+  const { isPlus } = usePlan();
+  const [quizLock, setQuizLock] = useState(false);
   const { tr } = useT();
   const { c } = useTheme();
   const state = useData(selectState)!;
@@ -214,11 +225,12 @@ const QuizCard = memo(function QuizCard({ room, openQuizId, admin }: { room: Roo
           <ChevronRight size={20} color={c.textFaint} />
         </PressableScale>
       )}
+      <PlusLockedSheet open={quizLock} onClose={() => setQuizLock(false)} title={tr("roomHome.plusQuizTitle")} line={tr("roomHome.plusQuizLine")} />
       {admin && room.status === "active" && (
         <PressableScale
           haptic="light"
           scaleTo={0.98}
-          onPress={() => router.push({ pathname: "/room/[roomId]/quiz/new", params: { roomId: room.id } } as Href)}
+          onPress={() => (isPlus ? router.push({ pathname: "/room/[roomId]/quiz/new", params: { roomId: room.id } } as Href) : setQuizLock(true))}
           style={[styles.card, styles.rowCard, styles.dashed, { borderColor: c.line }]}
           accessibilityLabel={tr("roomHome.makeAQuickRecap")}
         >
