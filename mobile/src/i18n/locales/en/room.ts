@@ -28,7 +28,7 @@ export const room: Messages["room"] = {
   justLooking: "Just looking",
   home: "Home",
   chat: "Chat",
-  progress: "Progress",
+  progress: "Recap",
   journeyComplete: "Journey complete 🎉",
   setsOffInDays: p("Sets off in {notYet} days", { one: "Sets off in {notYet} day" }),
   day: "Day {journeyDay}{v}",

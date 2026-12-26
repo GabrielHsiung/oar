@@ -27,7 +27,7 @@ export const room = {
   justLooking: "先看看就好",
   home: "首頁",
   chat: "聊天",
-  progress: "進度",
+  progress: "回顧",
   journeyComplete: "旅程完成 🎉",
   setsOffInDays: p("{notYet} 天後出發"),
   day: "第 {journeyDay} 天{v}",

@@ -20,11 +20,7 @@ name: 05 房間
     direction: DOWN
     duration: 600
 
-# 任務
-- tapOn:
-    id: "tab-tasks"
-- waitForAnimationToEnd:
-    timeout: 2000
+# 任務（已併進首頁）
 - takeScreenshot: 05_room_tasks
 # 「加任務」在任務清單最下面（任務多時要捲）；往下捲時浮動「拍一張」會收起，不會擋到
 # 從畫面下方往上滑（畫面中間是橫向的日期列，從那裡滑在小螢幕上捲不動）

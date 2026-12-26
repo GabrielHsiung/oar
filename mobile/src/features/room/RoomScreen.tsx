@@ -54,10 +54,10 @@ import { TasksTab } from "./tasks/TasksTab";
 import { useRoomColors } from "./theme";
 import { localized, tr, useT } from "@/i18n";
 
+/** 3 個分頁：首頁（含今天的任務）／聊天／回顧（「tasks」保留給舊連結，會導到首頁） */
 export type RoomTab = "home" | "tasks" | "chat" | "progress";
 const TABS: { key: RoomTab; label: string }[] = localized(() => [
   { key: "home", label: tr("room.home") },
-  { key: "tasks", label: tr("common.tasks") },
   { key: "chat", label: tr("room.chat") },
   { key: "progress", label: tr("room.progress") },
 ]);
@@ -83,7 +83,8 @@ export function RoomScreen({ roomId, initialTab }: { roomId: string; initialTab?
   return <RoomBody room={room} initialTab={initialTab} />;
 }
 
-function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: RoomTab }) {
+function RoomBody({ room, initialTab: tabArg = "home" }: { room: Room; initialTab?: RoomTab }) {
+  const initialTab: RoomTab = tabArg === "tasks" ? "home" : tabArg;
   const { tr } = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
@@ -198,7 +199,7 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
   const goSettings = () => router.push({ pathname: "/room/[roomId]/settings", params: { roomId: room.id } } as Href);
   const goMission = () => router.push({ pathname: "/room/[roomId]/mission", params: { roomId: room.id } } as Href);
   const onSnap = useCallback(() => snapInRoom(room.id), [room.id]);
-  const goTasks = useCallback(() => setTab("tasks"), [setTab]);
+  const goTasks = useCallback(() => setTab("home"), [setTab]);
 
   const active = room.status === "active";
   const left = daysLeft(room.endDate);
@@ -215,14 +216,14 @@ function RoomBody({ room, initialTab = "home" }: { room: Room; initialTab?: Room
 
   const panes = useMemo(
     () => ({
-      home: <HomeTab room={room} accent={colors.primary} onGoTasks={goTasks} onSnap={onSnap} />,
-      tasks: <TasksTab room={room} accent={colors.primary} />,
+      home: <HomeTab room={room} accent={colors.primary} onGoTasks={goTasks} onSnap={onSnap} tasks={<TasksTab room={room} accent={colors.primary} />} />,
+      tasks: null,
       progress: <ProgressTab room={room} accent={colors.primary} />,
     }),
     [room, colors.primary, goTasks, onSnap],
   );
 
-  const scrollTabs: RoomTab[] = ["home", "tasks", "progress"];
+  const scrollTabs: RoomTab[] = ["home", "progress"];
   const contentMin = height - barH - TABS_H;
 
   return (
