@@ -19,7 +19,10 @@ export const PhotoImage = memo(function PhotoImage({
   fit = "cover",
   priority,
   onLoad,
+  blur,
 }: {
+  /** 模糊半徑（分享圖的背景用） */
+  blur?: number;
   photoRef: string | null | undefined;
   recyclingKey?: string;
   /** 作者頭像色：佔位底色 */
@@ -46,6 +49,7 @@ export const PhotoImage = memo(function PhotoImage({
           style={StyleSheet.absoluteFill}
           accessibilityIgnoresInvertColors
           onLoad={onLoad}
+          blurRadius={blur}
         />
       )}
     </View>

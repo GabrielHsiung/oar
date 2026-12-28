@@ -24,6 +24,8 @@ import { reactorNames } from "@/features/feed/useFeedItems";
 import { ReactionBar } from "./ReactionBar";
 import { ReactionPickerSheet } from "./ReactionPickerSheet";
 import { ReactorsSheet } from "./ReactorsSheet";
+import { PostStoryShare, type StoryShareTarget } from "@/features/share/PostStoryShare";
+import { CircleFadingPlus } from "lucide-react-native";
 import type { ID, PostComment, PostKind, Profile } from "@paipai/core/types";
 import { haptics } from "@/lib/haptics";
 import { palette, radii, useTheme } from "@/theme";
@@ -95,6 +97,16 @@ export const CommentsSheet = memo(function CommentsSheet({
     state && shown ? reactionsOf(state, shown.kind, shown.id) : [];
   const names = reactions.length ? reactorNames(reactions, profiles, me) : "";
   const [picker, setPicker] = useState(false);
+  // 做成限時動態圖：時間和日期從那筆紀錄／心得找
+  const [story, setStory] = useState<StoryShareTarget | null>(null);
+  const openStory = () => {
+    if (!shown?.photo || !state) return;
+    const rec = shown.kind === "record" ? state.records.find((x) => x.id === shown.id) : undefined;
+    const jr = shown.kind === "journal" ? state.journalEntries.find((x) => x.id === shown.id) : undefined;
+    const createdAt = rec?.createdAt ?? jr?.createdAt ?? new Date().toISOString();
+    const date = rec?.recordDate ?? jr?.entryDate ?? createdAt.slice(0, 10);
+    setStory({ photo: shown.photo, userId: shown.userId, roomId: shown.roomId, caption: shown.caption, createdAt, date });
+  };
   const [who, setWho] = useState(false);
   const react = useCallback(
     (emoji: string) => {
@@ -215,7 +227,14 @@ export const CommentsSheet = memo(function CommentsSheet({
           ListHeaderComponent={
             shown?.large ? (
               <View style={{ marginBottom: 8 }}>
-                {shown.photo && <PhotoImage photoRef={shown.photo} tone={author?.avatarTone} style={styles.bigPhoto} />}
+                {shown.photo && (
+                  <View>
+                    <PhotoImage photoRef={shown.photo} tone={author?.avatarTone} style={styles.bigPhoto} />
+                    <PressableScale haptic="light" scaleTo={0.9} onPress={openStory} style={styles.storyBtn} accessibilityLabel={tr("share.storyButton")} testID="comments-story">
+                      <CircleFadingPlus size={22} color={palette.ink900} />
+                    </PressableScale>
+                  </View>
+                )}
                 <View style={styles.bigHead}>
                   <Avatar profile={author} size={28} />
                   <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
@@ -429,6 +448,7 @@ function Composer({
 
 const styles = StyleSheet.create({
   bigPhoto: { width: "100%", aspectRatio: 1, borderRadius: 16 },
+  storyBtn: { position: "absolute", right: 12, bottom: 12, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.92)" },
   bigHead: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12 },
   reactions: { paddingHorizontal: 16, paddingBottom: 6 },
   head: {
