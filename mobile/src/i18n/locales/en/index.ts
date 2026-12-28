@@ -29,6 +29,7 @@ import { ui } from "./ui";
 import { widgets } from "./widgets";
 import { storycards } from "./storycards";
 import { share } from "./share";
+import { focus } from "./focus";
 import { notify } from "./notify";
 import { recap } from "./recap";
 import { review } from "./review";
@@ -68,6 +69,7 @@ export const en: Messages = {
   widgets,
   storycards,
   share,
+  focus,
   notify,
   recap,
   review,

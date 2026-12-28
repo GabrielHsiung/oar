@@ -14,6 +14,8 @@ export type PeriodKind = 7 | 21 | 30 | "custom" | "open";
 
 export interface RoomDraft {
   name: string;
+  /** 公開房（Plus，建立前要看過守則） */
+  isPublic: boolean;
   cover: CoverKey;
   /** 相簿選的封面（本機檔；建好房間後才存成照片參照） */
   coverUri: string | null;
@@ -90,6 +92,7 @@ export const MAIN_KINDS: { kind: MainKind; label: string; hint: string; emoji: s
 
 export function emptyDraft(): RoomDraft {
   return {
+    isPublic: false,
     name: "",
     cover: "boat",
     coverUri: null,

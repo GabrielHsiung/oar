@@ -11,13 +11,15 @@
 import { memo, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring } from "react-native-reanimated";
-import { Check, Ellipsis, Lock, Pause, Play, Plus, SkipForward, X } from "lucide-react-native";
+import { Check, Ellipsis, Lock, Maximize2, Pause, Play, Plus, SkipForward, X } from "lucide-react-native";
 import { todayKey } from "@paipai/core/dates";
 import { formatAmount, formatMinutes, formatNumber, unitLabel } from "@paipai/core/format";
 import { scheduleLabel, type TaskDayProgress } from "@paipai/core/selectors";
-import type { ChecklistItem, ID, Task, TaskRecord, TaskSession } from "@paipai/core/types";
+import type { ChecklistItem, CoverKey, ID, Task, TaskRecord, TaskSession } from "@paipai/core/types";
 import { ElapsedText } from "@/features/camera/ElapsedText";
 import { PomoCountdown, PomodoroSheet, PomoModeSwitch, PomoStrip, usePomodoro } from "@/features/pomodoro";
+import { TimerScene } from "@/features/timer/TimerScene";
+import { FocusMode } from "@/features/timer/FocusMode";
 import { haptics } from "@/lib/haptics";
 import { palette, radii, shadow, useTheme } from "@/theme";
 import { dur, spring } from "@/theme/motion";
@@ -49,6 +51,8 @@ export interface TaskCardModel {
   session: TaskSession | null;
   /** 我有其他任務在計時 */
   busyElsewhere: boolean;
+  /** 房間封面（計時動畫的場景） */
+  cover: CoverKey;
   daily: boolean;
   plan: boolean;
   readOnly: boolean;
@@ -194,8 +198,16 @@ function RunningTime({ m, h, session, offsetMs, fg, muted }: { m: TaskCardModel;
   const resting = !!pst && pst.phase !== "work";
   const paused = session.status === "paused";
   const big = { color: fg, fontSize: 34, lineHeight: 40, fontWeight: "800" as const };
+  const [focus, setFocus] = useState(false);
   return (
     <View>
+      {/* 依房間封面的計時動畫（讀書翻頁、跑步、划船…）；點一下或右上角放大＝全螢幕專注模式 */}
+      <PressableScale haptic="light" scaleTo={0.98} onPress={() => setFocus(true)} accessibilityLabel={tr("focus.enter")} testID="timer-scene" style={{ marginBottom: 6 }}>
+        <TimerScene cover={m.cover} running={!paused && !resting} height={92} />
+        <View style={styles.maxBtn}>
+          <Maximize2 size={16} color="#fff" />
+        </View>
+      </PressableScale>
       <View style={styles.timeRow}>
         <View style={{ flex: 1 }}>
           <Text variant="micro" style={{ color: resting ? palette.leaf300 : paused ? palette.sun400 : palette.coral400 }}>
@@ -225,6 +237,18 @@ function RunningTime({ m, h, session, offsetMs, fg, muted }: { m: TaskCardModel;
       </View>
       {pst && <PomoStrip session={session} pomo={pomo} onSettings={() => setSheet(true)} style={{ alignSelf: "flex-start", marginTop: 10 }} />}
       <PomodoroSheet open={sheet} onClose={() => setSheet(false)} session={session} title={task.title} />
+      <FocusMode
+        open={focus}
+        onClose={() => setFocus(false)}
+        task={task}
+        session={session}
+        cover={m.cover}
+        todayMinutes={p.value}
+        offsetMs={offsetMs}
+        onPause={h.pause}
+        onResume={h.resume}
+        onArrive={() => h.finish(task)}
+      />
     </View>
   );
 }
@@ -382,6 +406,7 @@ function ChecklistBody({ m, h, accent, itemDone }: { m: TaskCardModel; h: TaskCa
 }
 
 const styles = StyleSheet.create({
+  maxBtn: { position: "absolute", right: 0, top: 0, width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.16)" },
   card: { borderRadius: radii.card, padding: 16, borderWidth: 0 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   more: { width: 36, height: 36, alignItems: "center", justifyContent: "center", marginTop: -6, marginRight: -8 },

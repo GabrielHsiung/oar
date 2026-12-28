@@ -68,6 +68,8 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
   /* ───────── 面板 ───────── */
   const [form, setForm] = useState<{ task: Task | null } | null>(null);
   const [finishOpen, setFinishOpen] = useState(false);
+  /** 抵達面板打開時幫忙暫停的 → 沒抵達就關掉要恢復 */
+  const pausedForFinish = useRef(false);
   const [num, setNum] = useState<NumberTarget | null>(null);
   const [note, setNote] = useState<{ task: Task; date: DateKey } | null>(null);
   const [addItem, setAddItem] = useState<AddItemTarget | null>(null);
@@ -112,7 +114,14 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
       resume: () => {
         if (!fail(latest.current.actions.resumeTimer())) haptics.light();
       },
-      finish: () => setFinishOpen(true),
+      // 按「抵達」：時間先停在這一刻（不然填備註、拍照的時候還在跑）；取消的話再接著跑
+      finish: () => {
+        const L = latest.current;
+        const running = L.state.sessions.find((x) => x.userId === L.state.currentUserId && x.status === "running");
+        pausedForFinish.current = !!running;
+        if (running) L.actions.pauseTimer();
+        setFinishOpen(true);
+      },
       plusOne: (task) => {
         const L = latest.current;
         const r =
@@ -181,6 +190,7 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
       progress: taskDayProgress(state, task, me, task.trackingType === "checklist" && !daily ? today : date),
       session: session && session.taskId === task.id ? session : null,
       busyElsewhere: !!session && session.taskId !== task.id,
+      cover: room.cover,
       daily,
       plan: isPlanTask(state, task),
       readOnly: readOnly || (future && task.trackingType !== "checklist"),
@@ -301,7 +311,17 @@ export const TasksTab = memo(function TasksTab({ room, accent }: { room: Room; a
       </View>
 
       <TaskFormSheet open={!!form} onClose={() => setForm(null)} room={room} task={form?.task ?? null} presetDate={date} accent={accent} />
-      <FinishSheet open={finishOpen} onClose={() => setFinishOpen(false)} session={session} task={sessionTask} accent={accent} />
+      <FinishSheet
+        open={finishOpen}
+        onClose={() => {
+          setFinishOpen(false);
+          // 還有計時（沒有真的抵達）而且是我們剛剛暫停的 → 接著跑
+          const L = latest.current;
+          const still = L.state.sessions.find((x) => x.userId === L.state.currentUserId && x.status === "paused");
+          if (pausedForFinish.current && still) L.actions.resumeTimer();
+          pausedForFinish.current = false;
+        }}
+        session={session} task={sessionTask} accent={accent} />
       <NumberSheet target={num} onClose={() => setNum(null)} room={room} />
       <NoteSheet target={note} onClose={() => setNote(null)} room={room} />
       <AddItemSheet target={addItem} onClose={() => setAddItem(null)} room={room} accent={accent} />
