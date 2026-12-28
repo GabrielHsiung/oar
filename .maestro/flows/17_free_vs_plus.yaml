@@ -1,0 +1,96 @@
+# 免費帳號 vs Plus 帳號：Plus 功能的鎖（番茄鐘、數量計算、公開房）與 Plus 後可以用
+appId: app.paipai.social
+name: 17 免費與 Plus
+---
+- runFlow: ../subflows/launch.yaml
+
+# ── 免費帳號 ──
+- openLink: "app.paipai.social://demo"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "tab-rooms"
+- waitForAnimationToEnd:
+    timeout: 2500
+- tapOn:
+    id: "rooms-room-room-bible"
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element:
+      text: ".*番茄.*"
+    direction: DOWN
+    timeout: 8000
+- tapOn:
+    text: ".*番茄.*"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 17_free_pomo_locked
+- assertVisible:
+    text: "番茄鐘是 Plus 功能"
+- tapOn:
+    text: "先看看就好"
+- waitForAnimationToEnd:
+    timeout: 1500
+
+# 房間設定 → 公開房間（免費：設成公開 → 鎖；示範房間本來是公開，先關再開）
+- tapOn:
+    id: "room-menu"
+- tapOn:
+    text: "房間設定"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- tapOn:
+    text: "公開房間"
+- waitForAnimationToEnd:
+    timeout: 1500
+- tapOn:
+    text: "公開房間"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 17_free_public_locked
+- assertVisible:
+    text: "開公開房是 Plus 功能"
+- tapOn:
+    text: "先看看就好"
+
+# ── Plus 帳號 ──
+- openLink: "app.paipai.social://demo?plus=1"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "tab-rooms"
+- waitForAnimationToEnd:
+    timeout: 2500
+- tapOn:
+    id: "rooms-room-room-bible"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "room-menu"
+- tapOn:
+    text: "房間設定"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2500
+- tapOn:
+    text: "公開房間"
+- waitForAnimationToEnd:
+    timeout: 1500
+- tapOn:
+    text: "公開房間"
+- waitForAnimationToEnd:
+    timeout: 800
+- takeScreenshot: 17_plus_rules
+- assertVisible:
+    id: "public-rules"
+- extendedWaitUntil:
+    visible:
+      text: "我已閱讀並同意遵守"
+    timeout: 6000
+- tapOn:
+    id: "public-rules-agree"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 17_plus_public_on

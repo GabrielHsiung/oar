@@ -41,9 +41,12 @@ export default function AboutScreen() {
         <Row icon={FileText} iconColor={ICON.gray} title={tr("settings.termsOfService")} onPress={() => router.push({ pathname: "/settings/legal/[doc]", params: { doc: "terms" } })} />
       </Group>
 
-      <Group>
-        <Row icon={Globe} iconColor={ICON.sea} title={tr("settings.openTheWebVersion")} subtitle={tr("settings.friendsWithoutTheAppCan")} onPress={() => openWeb("/")} />
-      </Group>
+      {/* 網頁版本身不需要「打開網頁版」 */}
+      {Platform.OS !== "web" && (
+        <Group>
+          <Row icon={Globe} iconColor={ICON.sea} title={tr("settings.openTheWebVersion")} subtitle={tr("settings.friendsWithoutTheAppCan")} onPress={() => openWeb("/")} />
+        </Group>
+      )}
 
       <Text variant="micro" color="textFaint" align="center" style={{ marginTop: 30 }}>
         {tr("settings.s2026Paipai")}
