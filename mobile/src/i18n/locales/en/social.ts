@@ -137,4 +137,6 @@ export const social: Messages["social"] = {
   pr_agree: "I've read and agree to follow these rules",
   pr_notNow: "Not now",
   commentsCount: "{n} comments",
+  prevPhoto: "Previous",
+  nextPhoto: "Next",
 };
