@@ -93,4 +93,6 @@ export const roomCreate: Messages["roomCreate"] = {
   plusKindTitle: "This is a Paipai Plus counting option",
   plusKindLine: "Custom units (pages, chapters, km…) and milestone checklists are Plus. Check-offs and timers are free.",
   goalAuto: "Auto",
+  whoCanJoin: "Who can join",
+  inviteOnlyHint: "Only people with the invite code can join",
 };

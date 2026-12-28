@@ -8,7 +8,7 @@
  * 超過免費方案房間數：第 4 步前跳 RoomLimitSheet。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, Keyboard, StyleSheet, View, useWindowDimensions } from "react-native";
+import { BackHandler, Keyboard, StyleSheet, View, useWindowDimensions, Switch } from "react-native";
 import { router, type Href } from "expo-router";
 import { Image } from "expo-image";
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
@@ -40,6 +40,7 @@ import { clearDraft, emptyDraft, hasInput, loadDraft, MAIN_KINDS, NAME_MAX, need
 import { useT } from "@/i18n";
 import { usePlan } from "@/features/settings/hooks";
 import { PlusLockedSheet } from "../PlusSheets";
+import { PublicRulesSheet } from "@/features/social/PublicRulesSheet";
 
 /** 單頁建房：0＝填寫（名稱＋每天做什麼，其他收在「更多設定」），1＝完成 */
 const DONE = 1;
@@ -118,6 +119,8 @@ export function CreateRoomWizard() {
       return;
     }
     const id = r.roomId;
+    // 公開房：建好後再設成公開（已經看過守則、確認是 Plus）
+    if (d.isPublic) actions.updateRoomSettings(id, { visibility: "public" });
     if (d.coverUri) {
       const ref = await savePendingPhoto(d.coverUri, id).catch(() => null);
       if (ref) actions.updateRoomSettings(id, { coverPhoto: ref });
@@ -242,8 +245,42 @@ function StepQuick({ d, set, accent }: StepProps) {
           <StepWhat d={d} set={set} accent={accent} />
           <StepGoal d={d} set={set} accent={accent} />
           <StepName d={d} set={set} accent={accent} />
+          <PublicRow d={d} set={set} accent={accent} />
         </Animated.View>
       )}
+    </View>
+  );
+}
+
+/** 公開房：Plus；打開前要看完守則（3 秒） */
+function PublicRow({ d, set, accent }: StepProps) {
+  const { tr } = useT();
+  const { c } = useTheme();
+  const { isPlus } = usePlan();
+  const [lock, setLock] = useState(false);
+  const [rules, setRules] = useState(false);
+  const toggle = () => {
+    if (d.isPublic) return set({ isPublic: false });
+    if (!isPlus) return setLock(true);
+    setRules(true);
+  };
+  return (
+    <View style={{ marginTop: 26 }}>
+      <SectionLabel>{tr("roomCreate.whoCanJoin")}</SectionLabel>
+      <PressableScale haptic="select" onPress={toggle} style={[styles.publicRow, { backgroundColor: c.surface, borderColor: d.isPublic ? accent : c.line }]} accessibilityRole="switch" accessibilityState={{ checked: d.isPublic }} testID="create-public">
+        <View style={{ flex: 1 }}>
+          <Text variant="bodyStrong">
+            {tr("roomSettings.publicRoom")}
+            {!isPlus ? " ✨Plus" : ""}
+          </Text>
+          <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
+            {d.isPublic ? tr("roomSettings.anyoneCanRequestToJoin") : tr("roomCreate.inviteOnlyHint")}
+          </Text>
+        </View>
+        <Switch value={d.isPublic} onValueChange={toggle} trackColor={{ true: accent, false: c.line }} />
+      </PressableScale>
+      <PlusLockedSheet open={lock} onClose={() => setLock(false)} title={tr("roomSettings.plusPublicTitle")} line={tr("roomSettings.plusPublicLine")} />
+      <PublicRulesSheet open={rules} onClose={() => setRules(false)} mode="owner" onAgree={() => set({ isPublic: true })} />
     </View>
   );
 }
@@ -499,6 +536,7 @@ function StepDone({ roomName, code, cover, photo, onShare, onEnter }: { roomName
 }
 
 const styles = StyleSheet.create({
+  publicRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 16, borderWidth: 1.5 },
   moreRow: { marginTop: 22, paddingVertical: 14, alignItems: "center", borderRadius: 14, borderWidth: 1, borderStyle: "dashed" },
   root: { flex: 1 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, height: 52 },

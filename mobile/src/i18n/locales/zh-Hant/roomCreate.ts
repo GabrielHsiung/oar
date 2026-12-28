@@ -92,4 +92,6 @@ export const roomCreate = {
   plusKindTitle: "這是拍拍 Plus 的進階計算方式",
   plusKindLine: "自訂單位（頁、章、公里…）和里程碑清單是 Plus 才有。打勾和計時免費就能用。",
   goalAuto: "自動",
+  whoCanJoin: "誰可以加入",
+  inviteOnlyHint: "只有拿到邀請碼的人能加入",
 };
