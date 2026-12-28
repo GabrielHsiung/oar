@@ -8,6 +8,7 @@ import { Modal, Platform, Share, StyleSheet, View, useWindowDimensions } from "r
 import * as Sharing from "expo-sharing";
 import { StatusBar } from "expo-status-bar";
 import { captureRef } from "react-native-view-shot";
+import { shareImageWeb, sharePreparedWeb } from "@/lib/webShare";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CircleFadingPlus, X } from "lucide-react-native";
 import { getProfile, getRoom } from "@paipai/core/selectors";
@@ -63,9 +64,19 @@ export const PostStoryShare = memo(function PostStoryShare({ target, onClose }: 
     if (busy || !canvas.current) return;
     setBusy(true);
     haptics.light();
+    const key = `post-story:${t?.photo ?? ""}`;
     try {
+      if (Platform.OS === "web") {
+        // 網頁版：上一次被 Safari 擋（離點擊太久）→ 這次點擊直接分享做好的圖
+        const again = await sharePreparedWeb(key, tr("share.toStory"));
+        if (again) return;
+      }
       const uri = await captureRef(canvas as unknown as Parameters<typeof captureRef>[0], { format: "png", quality: 1, width: 1080, height: 1920, result: "tmpfile" });
-      if (await Sharing.isAvailableAsync().catch(() => false)) {
+      if (Platform.OS === "web") {
+        const r = await shareImageWeb(uri, { title: tr("share.toStory"), key });
+        if (r === "blocked") toast(tr("web.shareTapAgain"));
+        else if (r === "downloaded") toast(tr("web.imageDownloaded"));
+      } else if (await Sharing.isAvailableAsync().catch(() => false)) {
         await Sharing.shareAsync(uri, { mimeType: "image/png", UTI: "public.png", dialogTitle: tr("share.toStory") });
       } else if (Platform.OS === "ios") {
         await Share.share({ url: uri });
