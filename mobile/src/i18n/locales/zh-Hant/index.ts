@@ -28,6 +28,7 @@ import { system } from "./system";
 import { ui } from "./ui";
 import { widgets } from "./widgets";
 import { storycards } from "./storycards";
+import { share } from "./share";
 import { notify } from "./notify";
 import { recap } from "./recap";
 import { review } from "./review";
@@ -65,6 +66,7 @@ export const zhHant = {
   ui,
   widgets,
   storycards,
+  share,
   notify,
   recap,
   review,

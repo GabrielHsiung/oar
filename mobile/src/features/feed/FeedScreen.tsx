@@ -38,6 +38,7 @@ import { useFriends } from "@/features/stories/useFriends";
 import { StoriesRow } from "@/features/stories/StoriesRow";
 import { TAB_BAR_HEIGHT } from "@/features/nav/TabBar";
 import { onTabReselect } from "@/features/nav/tabReselect";
+import { PostStoryShare, type StoryShareTarget } from "@/features/share/PostStoryShare";
 import { FeedSkeleton } from "./FeedSkeleton";
 import { PostCard, type PostCardHandlers } from "./PostCard";
 import { RoomChips } from "./RoomChips";
@@ -83,6 +84,7 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
       }),
     [],
   );
+  const [story, setStory] = useState<StoryShareTarget | null>(null);
   const [limit, setLimit] = useState(PAGE);
   const data = useMemo(() => items.slice(0, limit), [items, limit]);
   const { me, friends } = useFriends(state);
@@ -127,6 +129,7 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
       onWho: setWho,
       onAvatar: (item) => router.push({ pathname: "/story/[userId]", params: { userId: item.post.userId } }),
       onRoom: (item) => router.push({ pathname: "/room/[roomId]", params: { roomId: item.post.roomId } } as Href),
+      onStory: (item) => setStory({ photo: item.post.photo, userId: item.post.userId, roomId: item.post.roomId, caption: item.post.caption, createdAt: item.post.createdAt, date: item.post.date }),
     }),
     [react],
   );
@@ -249,6 +252,7 @@ export function FeedScreen({ initialRoomId = null }: { initialRoomId?: ID | null
 
       <UndoBar />
 
+      <PostStoryShare target={story} onClose={() => setStory(null)} />
       <CommentsSheet target={comments} onClose={() => setComments(null)} />
       <ReactionPickerSheet
         open={!!picker}

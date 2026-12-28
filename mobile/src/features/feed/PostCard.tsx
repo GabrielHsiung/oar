@@ -12,7 +12,7 @@ import { Pressable, StyleSheet, Text as RNText, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CloudUpload, Ellipsis, Heart, MessageCircle, SmilePlus } from "lucide-react-native";
+import { CloudUpload, Ellipsis, Heart, MessageCircle, SmilePlus, CircleFadingPlus } from "lucide-react-native";
 import { formatDateShort } from "@paipai/core/dates";
 import { formatMinutes } from "@paipai/core/format";
 import { haptics } from "@/lib/haptics";
@@ -37,6 +37,8 @@ export interface PostCardHandlers {
   onWho: (item: FeedItem) => void;
   onAvatar: (item: FeedItem) => void;
   onRoom: (item: FeedItem) => void;
+  /** 做成限時動態圖分享 */
+  onStory: (item: FeedItem) => void;
 }
 
 export const PostCard = memo(function PostCard({ item, width, h, canStory }: { item: FeedItem; width: number; h: PostCardHandlers; canStory: boolean }) {
@@ -183,6 +185,9 @@ export const PostCard = memo(function PostCard({ item, width, h, canStory }: { i
           ) : (
             <SmilePlus size={26} strokeWidth={2.1} color={c.text} />
           )}
+        </PressableScale>
+        <PressableScale haptic="light" scaleTo={0.85} hitSlop={6} onPress={() => h.onStory(item)} accessibilityLabel={tr("share.storyButton")} style={styles.action} testID={`feed-post-${post.id}-story`}>
+          <CircleFadingPlus size={25} strokeWidth={2.1} color={c.text} />
         </PressableScale>
         <View style={{ flex: 1 }} />
         <Text variant="caption" color="textFaint" tabular>
