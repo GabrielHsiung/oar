@@ -9,6 +9,7 @@ import { activeRoomCount, canJoinAnotherRoom, limitsOf, myLimits, ROOM_LIMIT_MES
 import { checklistFor, getRoom, getTask, isAdmin, itemDoneOn, personalTarget, recordsFor, roomProgress, sessionElapsedSeconds } from "../selectors";
 import { getPlatform } from "../platform";
 import { DEFAULT_NUDGE } from "./nudge-text";
+import { normalizeEmoji } from "./mappers";
 import type {
   ActivityLog,
   AppNotification,
@@ -63,15 +64,34 @@ export const LIMITS = {
 } as const;
 
 /** 表情回應：只留第一個「字」（含膚色、ZWJ 組合的表情），資料庫上限 16 個字元 */
+
+
 export function firstGrapheme(text: string): string {
   const t = text.trim();
   if (!t) return "";
   try {
     const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
     const first = seg.segment(t)[Symbol.iterator]().next().value?.segment ?? "";
-    return [...first].length <= 16 ? first : [...first].slice(0, 1).join("");
+    return normalizeEmoji([...first].length <= 16 ? first : [...first].slice(0, 1).join(""));
   } catch {
-    return [...t].slice(0, 1).join("");
+    // 沒有 Intl.Segmenter（Android 的 Hermes）：自己把後面接著的變體選擇符、膚色、ZWJ 組合、國旗、keycap 一起算進同一個字。
+    // 以前只取第一個字元，「❤️」會變成「❤」→ 按愛心卻跑到第三格、再點才回到第一格。
+    const cps = [...t];
+    let out = cps[0];
+    let i = 1;
+    const isRI = (c: string) => /[\u{1F1E6}-\u{1F1FF}]/u.test(c);
+    if (isRI(out) && cps[1] && isRI(cps[1])) return normalizeEmoji(out + cps[1]);
+    while (i < cps.length) {
+      const c = cps[i];
+      if (/[\uFE0E\uFE0F\u20E3\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]/u.test(c)) {
+        out += c;
+        i++;
+      } else if (c === "\u200D" && cps[i + 1]) {
+        out += c + cps[i + 1];
+        i += 2;
+      } else break;
+    }
+    return normalizeEmoji(out);
   }
 }
 

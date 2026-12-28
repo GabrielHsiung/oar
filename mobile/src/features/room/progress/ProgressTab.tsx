@@ -16,6 +16,7 @@ import { dayStatus, hiddenUsers, roomStreak, snapFeed, visibleJournal, weekOf, w
 import type { DateKey, JournalEntry, PrototypeState, Room } from "@paipai/core/types";
 import { selectState, useData } from "@/data/store";
 import { CommentsSheet, type CommentTarget } from "@/features/social/CommentsSheet";
+import { ZoomThumb } from "@/features/social/PhotoLightbox";
 import { PhotoImage } from "@/features/social/PhotoImage";
 import { postTime } from "@/features/social/time";
 import { router, type Href } from "expo-router";
@@ -282,7 +283,7 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
                 <Text variant="body" style={{ flex: 1 }} numberOfLines={6}>
                   {j.content}
                 </Text>
-                {!!j.photo && <PhotoImage photoRef={j.photo} recyclingKey={j.id} tone={p?.avatarTone} style={styles.entryThumb} />}
+                {!!j.photo && <ZoomThumb photoRef={j.photo} tone={p?.avatarTone} style={styles.entryThumb} />}
               </View>
             </PressableScale>
           );

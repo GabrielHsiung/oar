@@ -5,7 +5,7 @@
  * 送出：樂觀插入（core actions）、清空、捲到底、Light 觸感。最多 300 字。
  * 一個畫面只放一個（feed／限時動態各一）：用 target 打開，null 關閉。
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from "react";
 import {
   FlatList,
   StyleSheet,
@@ -24,6 +24,7 @@ import { reactorNames } from "@/features/feed/useFeedItems";
 import { ReactionBar } from "./ReactionBar";
 import { ReactionPickerSheet } from "./ReactionPickerSheet";
 import { ReactorsSheet } from "./ReactorsSheet";
+import { ZoomThumb } from "./PhotoLightbox";
 import { PostStoryShare, type StoryShareTarget } from "@/features/share/PostStoryShare";
 import { CircleFadingPlus } from "lucide-react-native";
 import type { ID, PostComment, PostKind, Profile } from "@paipai/core/types";
@@ -97,6 +98,7 @@ export const CommentsSheet = memo(function CommentsSheet({
     state && shown ? reactionsOf(state, shown.kind, shown.id) : [];
   const names = reactions.length ? reactorNames(reactions, profiles, me) : "";
   const [picker, setPicker] = useState(false);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   // 做成限時動態圖：時間和日期從那筆紀錄／心得找
   const [story, setStory] = useState<StoryShareTarget | null>(null);
   const openStory = () => {
@@ -175,13 +177,7 @@ export const CommentsSheet = memo(function CommentsSheet({
               }}
             >
               <View style={styles.head}>
-                {shown.photo && (
-                  <PhotoImage
-                    photoRef={shown.photo}
-                    tone={author?.avatarTone}
-                    style={styles.thumb}
-                  />
-                )}
+                {shown.photo && <ZoomThumb photoRef={shown.photo} tone={author?.avatarTone} style={styles.thumb} testID="comments-thumb" />}
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyStrong" numberOfLines={1}>
                     {shown.userId === me ? tr("common.me") : name}
@@ -200,7 +196,7 @@ export const CommentsSheet = memo(function CommentsSheet({
                   replies={comments.length}
                   onReact={react}
                   onMore={() => setPicker(true)}
-                  onReply={() => undefined}
+                  onReply={() => inputRef.current?.focus()}
                   onWho={() => setWho(true)}
                 />
               </View>
@@ -209,6 +205,7 @@ export const CommentsSheet = memo(function CommentsSheet({
         }
         footer={
           <Composer
+            inputRef={inputRef}
             placeholder={placeholder}
             onSend={(t) => sendRef.current(t)}
           />
@@ -229,7 +226,7 @@ export const CommentsSheet = memo(function CommentsSheet({
               <View style={{ marginBottom: 8 }}>
                 {shown.photo && (
                   <View>
-                    <PhotoImage photoRef={shown.photo} tone={author?.avatarTone} style={styles.bigPhoto} />
+                    <ZoomThumb photoRef={shown.photo} tone={author?.avatarTone} style={styles.bigPhoto} testID="comments-big-photo" />
                     <PressableScale haptic="light" scaleTo={0.9} onPress={openStory} style={styles.storyBtn} accessibilityLabel={tr("share.storyButton")} testID="comments-story">
                       <CircleFadingPlus size={22} color={palette.ink900} />
                     </PressableScale>
@@ -247,12 +244,15 @@ export const CommentsSheet = memo(function CommentsSheet({
                   </Text>
                 )}
                 <View style={{ marginTop: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line, paddingBottom: 6 }}>
-                  <ReactionBar reactions={reactions} names={names} replies={comments.length} onReact={react} onMore={() => setPicker(true)} onReply={() => undefined} onWho={() => setWho(true)} />
+                  <ReactionBar reactions={reactions} names={names} replies={comments.length} onReact={react} onMore={() => setPicker(true)} onReply={() => inputRef.current?.focus()} onWho={() => setWho(true)} />
                 </View>
+                <Text variant="caption" color="textMuted" style={{ marginTop: 14, fontWeight: "700" }}>
+                  {comments.length ? tr("social.commentsCount", { n: comments.length }) : tr("social.noCommentsYetSaySomething")}
+                </Text>
               </View>
             ) : undefined
           }
-          ListEmptyComponent={
+          ListEmptyComponent={shown?.large ? undefined : 
             <View style={styles.empty}>
               <Mascot mood="wave" size={72} />
               <Text
@@ -392,7 +392,9 @@ const CommentRow = memo(function CommentRow({
 function Composer({
   placeholder,
   onSend,
+  inputRef,
 }: {
+  inputRef?: RefObject<ComponentRef<typeof TextInput> | null>;
   placeholder: string;
   onSend: (t: string) => boolean;
 }) {
@@ -409,6 +411,7 @@ function Composer({
     >
       <View style={[styles.inputBox, { backgroundColor: c.surfaceMuted }]}>
         <TextInput
+          ref={inputRef}
           testID="comments-input"
           value={text}
           onChangeText={(t) => setText(t.slice(0, MAX))}

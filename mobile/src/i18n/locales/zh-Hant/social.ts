@@ -135,4 +135,5 @@ export const social = {
   pr_agreeWait: "請先閱讀（{n}）",
   pr_agree: "我已閱讀並同意遵守",
   pr_notNow: "先不要",
+  commentsCount: "{n} 則留言",
 };
