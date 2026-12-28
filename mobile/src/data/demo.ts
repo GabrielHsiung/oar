@@ -107,6 +107,11 @@ export const demo = {
   },
   /** 回到全新的示範資料 */
   reset: () => commit(freshDemoState()),
+  /** 測試用：把示範使用者切成 Plus／免費（app.paipai.social://demo?plus=1） */
+  setPlus: (on: boolean) => {
+    const s = demo.get();
+    commit({ ...s, profiles: s.profiles.map((p) => (p.id === s.currentUserId ? { ...p, plan: on ? "plus" : "free", planUntil: on ? new Date(Date.now() + 30 * 86400000).toISOString() : null } : p)) });
+  },
 };
 
 function buildDemoActions(): PrototypeActions {

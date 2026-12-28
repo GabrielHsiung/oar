@@ -12,7 +12,7 @@ import { Pressable, StyleSheet, Text as RNText, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CloudUpload, Ellipsis, Heart, MessageCircle, SmilePlus, CircleFadingPlus } from "lucide-react-native";
+import { CloudUpload, Ellipsis, Heart, MessageCircle, SmilePlus, Send } from "lucide-react-native";
 import { formatDateShort } from "@paipai/core/dates";
 import { formatMinutes } from "@paipai/core/format";
 import { haptics } from "@/lib/haptics";
@@ -187,7 +187,7 @@ export const PostCard = memo(function PostCard({ item, width, h, canStory }: { i
           )}
         </PressableScale>
         <PressableScale haptic="light" scaleTo={0.85} hitSlop={6} onPress={() => h.onStory(item)} accessibilityLabel={tr("share.storyButton")} style={styles.action} testID={`feed-post-${post.id}-story`}>
-          <CircleFadingPlus size={25} strokeWidth={2.1} color={c.text} />
+          <Send size={24} strokeWidth={2.1} color={c.text} />
         </PressableScale>
         <View style={{ flex: 1 }} />
         <Text variant="caption" color="textFaint" tabular>

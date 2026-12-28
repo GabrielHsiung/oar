@@ -26,7 +26,7 @@ import { ReactionPickerSheet } from "./ReactionPickerSheet";
 import { ReactorsSheet } from "./ReactorsSheet";
 import { ZoomThumb } from "./PhotoLightbox";
 import { PostStoryShare, type StoryShareTarget } from "@/features/share/PostStoryShare";
-import { CircleFadingPlus } from "lucide-react-native";
+import { Send } from "lucide-react-native";
 import type { ID, PostComment, PostKind, Profile } from "@paipai/core/types";
 import { haptics } from "@/lib/haptics";
 import { palette, radii, useTheme } from "@/theme";
@@ -228,7 +228,7 @@ export const CommentsSheet = memo(function CommentsSheet({
                   <View>
                     <ZoomThumb photoRef={shown.photo} tone={author?.avatarTone} style={styles.bigPhoto} testID="comments-big-photo" />
                     <PressableScale haptic="light" scaleTo={0.9} onPress={openStory} style={styles.storyBtn} accessibilityLabel={tr("share.storyButton")} testID="comments-story">
-                      <CircleFadingPlus size={22} color={palette.ink900} />
+                      <Send size={21} color={palette.ink900} />
                     </PressableScale>
                   </View>
                 )}
