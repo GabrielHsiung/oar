@@ -44,4 +44,6 @@ export const roomHome: Messages["roomHome"] = {
   dayStreak: ", {streak}-day streak",
   plusQuizTitle: "Making recap quizzes is a Plus feature",
   plusQuizLine: "Owners write questions and everyone answers. Answering quizzes is free.",
+  seeAllActivity: "See all {n}",
+  showLess: "Show less",
 };

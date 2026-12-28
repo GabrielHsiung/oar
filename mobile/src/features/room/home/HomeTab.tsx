@@ -341,8 +341,11 @@ const Activities = memo(function Activities({ room, profiles }: { room: Room; pr
   const actions = useActions();
   const toast = useToast();
   const hidden = hiddenUsers(state);
-  const list = roomActivities(state, room.id, 20).filter((a) => !hidden.has(a.userId));
-  if (!list.length) return null;
+  const all = roomActivities(state, room.id, 30).filter((a) => !hidden.has(a.userId));
+  // 首頁只放最新 5 則，其他點「看全部」再展開（不然活躍的房間整頁會拉得很長）
+  const [expanded, setExpanded] = useState(false);
+  const list = expanded ? all : all.slice(0, 5);
+  if (!all.length) return null;
   const me = state.currentUserId;
 
   const cheer = (a: ActivityLog, type: ReactionType) => {
@@ -412,12 +415,20 @@ const Activities = memo(function Activities({ room, profiles }: { room: Room; pr
             </View>
           );
         })}
+        {all.length > 5 && (
+          <PressableScale haptic="select" onPress={() => setExpanded((v) => !v)} style={[styles.moreActs, { borderTopColor: c.line }]} testID="room-activity-more" accessibilityRole="button">
+            <Text variant="callout" style={{ color: c.primary, fontWeight: "700" }}>
+              {expanded ? tr("roomHome.showLess") : tr("roomHome.seeAllActivity", { n: all.length })}
+            </Text>
+          </PressableScale>
+        )}
       </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
+  moreActs: { alignItems: "center", paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth },
   voyage: { marginBottom: 14 },
   wrap: { paddingTop: 12 },
   h: { paddingHorizontal: 20, marginBottom: 10 },

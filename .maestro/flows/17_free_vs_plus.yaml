@@ -45,6 +45,12 @@ name: 17 免費與 Plus
     text: "公開房間"
 - waitForAnimationToEnd:
     timeout: 1500
+# 免費帳號關掉公開：先提醒之後要再公開需要 Plus
+- takeScreenshot: 17_free_private_warn
+- tapOn:
+    text: "改成只有邀請碼"
+- waitForAnimationToEnd:
+    timeout: 1500
 - tapOn:
     text: "公開房間"
 - waitForAnimationToEnd:
