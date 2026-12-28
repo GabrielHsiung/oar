@@ -86,4 +86,7 @@ export const roomSettings: Messages["roomSettings"] = {
   plusPublicLine: "Strangers can ask to join a public room, so it takes more looking after. Inviting friends with a code is free.",
   plusPhotoTitle: "Using your own photo as the cover is Plus",
   plusPhotoLine: "The built-in illustrated covers are free.",
+  privateWarnTitle: "Switch to invite-code only?",
+  privateWarnBody: "Public rooms are a Plus feature. You're on the free plan, so making it public again later will need Plus.",
+  privateWarnConfirm: "Switch to invite only",
 };

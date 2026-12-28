@@ -262,6 +262,8 @@ function Body({ room, accent }: { room: Room; accent: string }) {
   /** 公開房、自訂封面照片＝Plus */
   const [lock, setLock] = useState<"public" | "photo" | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
+  /** 免費帳號把公開房關掉：之後要再公開得要 Plus → 先提醒 */
+  const [privateWarn, setPrivateWarn] = useState(false);
 
   const run = (r: { ok: boolean; error?: string }, msg: string) => {
     if (!r.ok) {
@@ -409,6 +411,8 @@ function Body({ room, accent }: { room: Room; accent: string }) {
                     ? setLock("public")
                     : room.visibility !== "public"
                     ? setRulesOpen(true)
+                    : !isPlus
+                    ? setPrivateWarn(true)
                     : run(
                         actions.updateRoomSettings(room.id, {
                           visibility:
@@ -855,6 +859,17 @@ function Body({ room, accent }: { room: Room; accent: string }) {
         </View>
       </Sheet>
 
+      <ConfirmSheet
+        open={privateWarn}
+        title={tr("roomSettings.privateWarnTitle")}
+        body={tr("roomSettings.privateWarnBody")}
+        confirm={tr("roomSettings.privateWarnConfirm")}
+        onClose={() => setPrivateWarn(false)}
+        onConfirm={() => {
+          setPrivateWarn(false);
+          run(actions.updateRoomSettings(room.id, { visibility: "private" }), tr("roomSettings.nowInviteCodeOnly"));
+        }}
+      />
       <PublicRulesSheet
         open={rulesOpen}
         onClose={() => setRulesOpen(false)}

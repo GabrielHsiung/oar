@@ -84,4 +84,7 @@ export const roomSettings = {
   plusPublicLine: "公開房可以讓陌生人申請加入，房主要多花心思管理。用邀請碼找朋友免費。",
   plusPhotoTitle: "用自己的照片當封面是 Plus 功能",
   plusPhotoLine: "內建的插畫封面免費就能挑。",
+  privateWarnTitle: "確定改成只有邀請碼能加入？",
+  privateWarnBody: "開公開房是 Plus 功能。你現在是免費版，關掉之後要再公開，就需要升級 Plus。",
+  privateWarnConfirm: "改成只有邀請碼",
 };

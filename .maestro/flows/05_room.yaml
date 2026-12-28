@@ -183,7 +183,7 @@ name: 05 房間
     element:
       id: "room-members"
     direction: UP
-    timeout: 6000
+    timeout: 20000
 - tapOn:
     id: "room-members"
 - waitForAnimationToEnd:

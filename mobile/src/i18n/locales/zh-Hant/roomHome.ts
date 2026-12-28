@@ -43,4 +43,6 @@ export const roomHome = {
   dayStreak: "，連續 {streak} 天",
   plusQuizTitle: "出回顧小測驗是 Plus 功能",
   plusQuizLine: "房主出題、大家作答看結果。回答別人出的題目免費。",
+  seeAllActivity: "看全部 {n} 則",
+  showLess: "收起",
 };
