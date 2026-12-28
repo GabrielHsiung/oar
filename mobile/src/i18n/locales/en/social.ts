@@ -136,4 +136,5 @@ export const social: Messages["social"] = {
   pr_agreeWait: "Please read first ({n})",
   pr_agree: "I've read and agree to follow these rules",
   pr_notNow: "Not now",
+  commentsCount: "{n} comments",
 };
