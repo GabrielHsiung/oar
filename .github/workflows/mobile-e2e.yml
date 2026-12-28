@@ -270,6 +270,8 @@ jobs:
           find "$RUN" -type f -name 'logcat*.txt' -size +40M | while read -r f; do tail -c 20000000 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
           ls -1d [0-9]*/ 2>/dev/null | sed 's#/##' | sort -n | head -n -3 | xargs -r git rm -rq --
           echo "$RUN ${{ github.sha }}" > LATEST
+          # 截圖分支不要讓 Vercel 去部署（不然每次都寄「部署失敗」信）
+          echo '{"git":{"deploymentEnabled":false}}' > vercel.json
           git add -A
           git commit -qm "e2e $RUN (${{ github.sha }})" || true
           git push -q origin HEAD:e2e-shots --force
