@@ -136,4 +136,6 @@ export const social = {
   pr_agree: "我已閱讀並同意遵守",
   pr_notNow: "先不要",
   commentsCount: "{n} 則留言",
+  prevPhoto: "上一張",
+  nextPhoto: "下一張",
 };

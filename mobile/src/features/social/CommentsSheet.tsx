@@ -16,8 +16,7 @@ import {
 import Animated, {
   FadeIn,
   LinearTransition,
-  useReducedMotion,
-} from "react-native-reanimated";
+  useReducedMotion, runOnJS } from "react-native-reanimated";
 import { ArrowUp, Ellipsis } from "lucide-react-native";
 import { commentsOf, getProfile, reactionsOf } from "@paipai/core/selectors";
 import { reactorNames } from "@/features/feed/useFeedItems";
@@ -26,7 +25,8 @@ import { ReactionPickerSheet } from "./ReactionPickerSheet";
 import { ReactorsSheet } from "./ReactorsSheet";
 import { ZoomThumb } from "./PhotoLightbox";
 import { PostStoryShare, type StoryShareTarget } from "@/features/share/PostStoryShare";
-import { Send } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, Send } from "lucide-react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import type { ID, PostComment, PostKind, Profile } from "@paipai/core/types";
 import { haptics } from "@/lib/haptics";
 import { palette, radii, useTheme } from "@/theme";
@@ -55,6 +55,8 @@ export interface CommentTarget {
   caption: string;
   /** 大圖模式（照片牆點進來）：照片放大在最上面、可以捲，下面是表情和留言 */
   large?: boolean;
+  /** 同一串照片（照片牆、照片列）：大圖模式可以左右滑看上一張／下一張 */
+  siblings?: CommentTarget[];
 }
 
 const MAX = 300;
@@ -74,6 +76,7 @@ export const CommentsSheet = memo(function CommentsSheet({
   const { state, actions } = useSocialStore();
   const listRef = useRef<{
     scrollToEnd: (o?: { animated?: boolean }) => void;
+    scrollToOffset?: (o: { offset: number; animated?: boolean }) => void;
   } | null>(null);
   // 關閉動畫期間還要畫得出內容：記住最後一個 target
   const [shown, setShown] = useState<CommentTarget | null>(target);
@@ -83,6 +86,35 @@ export const CommentsSheet = memo(function CommentsSheet({
   useEffect(() => {
     if (target) setShown(target);
   }, [target]);
+
+  // 左右滑換上一篇／下一篇（大圖模式＋有 siblings）
+  const sibs = shown?.siblings ?? null;
+  const idx = sibs && shown ? sibs.findIndex((x) => x.id === shown.id) : -1;
+  const go = useCallback(
+    (dir: 1 | -1) => {
+      if (!sibs || idx < 0) return;
+      const next = sibs[idx + dir];
+      if (!next) {
+        haptics.warning();
+        return;
+      }
+      haptics.select();
+      setShown({ ...next, large: true, siblings: sibs });
+      listRef.current?.scrollToOffset?.({ offset: 0, animated: false });
+    },
+    [sibs, idx],
+  );
+  const swipe = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetX([-18, 18])
+        .failOffsetY([-14, 14])
+        .onEnd((e) => {
+          if (e.translationX < -50 || e.velocityX < -600) runOnJS(go)(1);
+          else if (e.translationX > 50 || e.velocityX > 600) runOnJS(go)(-1);
+        }),
+    [go],
+  );
 
   const comments =
     state && shown ? commentsOf(state, shown.kind, shown.id) : NONE;
@@ -225,12 +257,33 @@ export const CommentsSheet = memo(function CommentsSheet({
             shown?.large ? (
               <View style={{ marginBottom: 8 }}>
                 {shown.photo && (
-                  <View>
+                  <GestureDetector gesture={swipe}>
+                  <Animated.View key={shown.id} entering={FadeIn.duration(160)}>
                     <ZoomThumb photoRef={shown.photo} tone={author?.avatarTone} style={styles.bigPhoto} testID="comments-big-photo" />
+                    {sibs && sibs.length > 1 && idx >= 0 && (
+                      <>
+                        <View style={styles.counter} pointerEvents="none">
+                          <Text variant="micro" style={{ color: palette.white, fontWeight: "700" }}>
+                            {idx + 1} / {sibs.length}
+                          </Text>
+                        </View>
+                        {idx > 0 && (
+                          <PressableScale haptic={false} onPress={() => go(-1)} hitSlop={8} style={[styles.navBtn, { left: 10 }]} accessibilityLabel={tr("social.prevPhoto")} testID="comments-prev">
+                            <ChevronLeft size={22} color={palette.ink900} />
+                          </PressableScale>
+                        )}
+                        {idx < sibs.length - 1 && (
+                          <PressableScale haptic={false} onPress={() => go(1)} hitSlop={8} style={[styles.navBtn, { right: 10 }]} accessibilityLabel={tr("social.nextPhoto")} testID="comments-next">
+                            <ChevronRight size={22} color={palette.ink900} />
+                          </PressableScale>
+                        )}
+                      </>
+                    )}
                     <PressableScale haptic="light" scaleTo={0.9} onPress={openStory} style={styles.storyBtn} accessibilityLabel={tr("share.storyButton")} testID="comments-story">
                       <Send size={21} color={palette.ink900} />
                     </PressableScale>
-                  </View>
+                  </Animated.View>
+                  </GestureDetector>
                 )}
                 <View style={styles.bigHead}>
                   <Avatar profile={author} size={28} />
@@ -451,6 +504,8 @@ function Composer({
 
 const styles = StyleSheet.create({
   bigPhoto: { width: "100%", aspectRatio: 1, borderRadius: 16 },
+  counter: { position: "absolute", top: 10, alignSelf: "center", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.45)" },
+  navBtn: { position: "absolute", top: "50%", marginTop: -20, width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.85)" },
   storyBtn: { position: "absolute", right: 12, bottom: 12, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.92)" },
   bigHead: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12 },
   reactions: { paddingHorizontal: 16, paddingBottom: 6 },

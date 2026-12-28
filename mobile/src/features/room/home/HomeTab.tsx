@@ -2,6 +2,7 @@
  * 房間首頁段（RN-UX §6.2）上→下：今天團隊、照片（橫捲不自動播）、共同進度、初衷、回顧／小測驗（原生 /room/[id]/quiz/…）、動態。
  * 每個區塊沒有內容時就不出現（照片沒有→一張「拍第一張」細卡）。
  */
+import { toTargets } from "@/features/social/siblings";
 import { type ReactNode, memo, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { router, type Href } from "expo-router";
@@ -78,7 +79,7 @@ export const HomeTab = memo(function HomeTab({ room, accent, onGoTasks, onSnap, 
   };
 
   const openPost = (post: FeedPost) =>
-    setComments({ kind: post.kind, id: post.id, roomId: post.roomId, userId: post.userId, photo: post.photo, caption: post.caption, large: true });
+    setComments({ kind: post.kind, id: post.id, roomId: post.roomId, userId: post.userId, photo: post.photo, caption: post.caption, large: true, siblings: toTargets(feed) });
 
   const quizzes = roomQuizzes(state, room.id).filter((q) => !q.closesOn || q.closesOn >= todayKey());
   const openQuiz = quizzes.find((q) => !quizScore(state, q.id).submitted) ?? null;

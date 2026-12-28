@@ -8,6 +8,7 @@
  * 結語 → 成果卡（畫面上的就是分享出去的圖；view-shot 擷取＋系統分享）＋「建立下一段旅程」。
  * 第一次出現依序浮現；骨架形狀和真的一樣；房間不見了 → 海豹＋回到旅程。
  */
+import { toTargets } from "@/features/social/siblings";
 import { memo, useMemo, useRef, useState, type ComponentRef } from "react";
 import { ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router, type Href } from "expo-router";
@@ -175,7 +176,7 @@ function Body({ summary, y, onScroll }: { summary: JourneySummary; y: SharedValu
         {photos.length > 0 && (
           <Animated.View entering={enter(3)}>
             <Section title={tr("summary.highlights", { photoCount: summary.photoCount })} />
-            <Collage photos={photos} onOpen={(p) => setComments({ kind: p.kind, id: p.id, roomId: p.roomId, userId: p.userId, photo: p.photo, caption: p.caption, large: true })} />
+            <Collage photos={photos} onOpen={(p) => setComments({ kind: p.kind, id: p.id, roomId: p.roomId, userId: p.userId, photo: p.photo, caption: p.caption, large: true, siblings: toTargets(photos) })} />
           </Animated.View>
         )}
 

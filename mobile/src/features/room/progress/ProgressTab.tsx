@@ -6,6 +6,7 @@
  * - 日誌：今天的提示卡（四問輪播一題）＋日誌列表（房間共享／我的私人）＋照片牆（3 欄）
  * 私人內容只在「我的私人」出現。
  */
+import { toTargets } from "@/features/social/siblings";
 import { memo, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
@@ -301,7 +302,7 @@ export const ProgressTab = memo(function ProgressTab({ room, accent }: { room: R
                 key={p.id}
                 haptic="light"
                 scaleTo={0.97}
-                onPress={() => setComments({ kind: p.kind, id: p.id, roomId: p.roomId, userId: p.userId, photo: p.photo, caption: p.caption, large: true })}
+                onPress={() => setComments({ kind: p.kind, id: p.id, roomId: p.roomId, userId: p.userId, photo: p.photo, caption: p.caption, large: true, siblings: toTargets(photos) })}
                 accessibilityLabel={tr("roomProgress.photo", { v: p.caption ? tr("roomProgress.captionSuffix", { caption: p.caption }) : "" })}
               >
                 <PhotoImage photoRef={p.photo} recyclingKey={p.id} tone={profiles.get(p.userId)?.avatarTone} style={{ width: cell, height: cell, borderRadius: 10 }} />
