@@ -5,6 +5,11 @@ name: 09 拍拍 Plus
 - runFlow: ../subflows/launch.yaml
 - tapOn:
     id: "tab-me"
+- scrollUntilVisible:
+    element:
+      text: "拍拍 Plus.*"
+    direction: DOWN
+    timeout: 10000
 - tapOn:
     text: "拍拍 Plus.*"
 - waitForAnimationToEnd:

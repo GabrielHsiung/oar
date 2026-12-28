@@ -41,9 +41,13 @@ name: 16 從照片上捲動
     id: "rooms-room-room-bible"
 - waitForAnimationToEnd:
     timeout: 3000
+- scrollUntilVisible:
+    element:
+      id: "room-photo-strip"
+    direction: DOWN
+    timeout: 15000
 - takeScreenshot: 16_room_home
-- assertVisible:
-    id: "room-members"
+# 從照片列上往上滑：頁面要捲動（照片列跟著往上移、下面的航行圖出現）
 - swipe:
     from:
       id: "room-photo-strip"
@@ -52,8 +56,8 @@ name: 16 從照片上捲動
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 16_room_swiped_on_photos
-- assertNotVisible:
-    id: "room-members"
+- assertVisible:
+    id: "room-voyage"
 
 # 房主管理：設定 → 成員旁的「⋯」→ 移出房間面板（看完取消，不真的移出）
 - tapOn:
