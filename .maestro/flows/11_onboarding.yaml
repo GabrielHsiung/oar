@@ -33,9 +33,9 @@ name: 11 介紹頁
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: 11_onboarding_2
-- swipe:
-    direction: LEFT
-    duration: 400
+- tapOn:
+    id: "onboarding-next"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: 11_onboarding_3
@@ -46,6 +46,10 @@ name: 11 介紹頁
     timeout: 1500
 - takeScreenshot: 11_onboarding_4
 # 最後一頁：「知道了」（看介紹是從設定打開的）
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-start"
+    timeout: 4000
 - tapOn:
     id: "onboarding-start"
 - waitForAnimationToEnd:

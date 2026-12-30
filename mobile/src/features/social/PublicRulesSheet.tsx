@@ -3,7 +3,7 @@
  * 「同意」按鈕前 3 秒不能按（倒數），確定有看過才繼續。
  */
 import { memo, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { ShieldAlert } from "lucide-react-native";
 import { palette, radii, useTheme } from "@/theme";
 import { Button } from "@/ui/Button";
@@ -28,6 +28,8 @@ export const PublicRulesSheet = memo(function PublicRulesSheet({
   const { tr } = useT();
   const { c } = useTheme();
   const [left, setLeft] = useState(WAIT_S);
+  // 小螢幕也要看得到底下兩顆按鈕：守則區最多佔螢幕一半，其餘可以捲
+  const { height } = useWindowDimensions();
 
   // 每次打開都重新倒數
   useEffect(() => {
@@ -47,7 +49,7 @@ export const PublicRulesSheet = memo(function PublicRulesSheet({
 
   return (
     <Sheet open={open} onClose={onClose} scrollable testID="public-rules">
-      <ScrollView style={{ maxHeight: 520 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ maxHeight: Math.min(520, height * 0.5) }} showsVerticalScrollIndicator persistentScrollbar>
         <View style={styles.head}>
           <View style={[styles.icon, { backgroundColor: palette.coral100 }]}>
             <ShieldAlert size={22} color={palette.coral700} />
