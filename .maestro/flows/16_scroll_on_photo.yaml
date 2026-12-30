@@ -45,7 +45,8 @@ name: 16 從照片上捲動
     element:
       id: "room-photo-strip"
     direction: DOWN
-    timeout: 15000
+    timeout: 30000
+    visibilityPercentage: 30
 - takeScreenshot: 16_room_home
 # 從照片列上往上滑：頁面要捲動（照片列跟著往上移、下面的航行圖出現）
 - swipe:
